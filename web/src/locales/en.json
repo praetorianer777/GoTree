@@ -23,6 +23,7 @@
     "research": "Research",
     "transcribe": "Transcribe",
     "chart": "Wall chart",
+    "stories": "Stories",
     "heirlooms": "Heirlooms",
     "stats": "Statistics",
     "map": "Migration map"
@@ -687,7 +688,8 @@
     "DEAT_one": "died",
     "DEAT_other": "died",
     "yearsAgo_one": "{{count}} year ago",
-    "yearsAgo_other": "{{count}} years ago"
+    "yearsAgo_other": "{{count}} years ago",
+    "stories": "Stories from this day"
   },
   "sharing": {
     "intro": "A share link lets relatives browse the tree without an account. They can only look, never change anything, and living people stay private. You can withdraw a link at any time.",
@@ -982,6 +984,67 @@
       "heritage": "Heritage (sepia, serif)",
       "modern": "Modern (coloured title band)"
     }
+  },
+  "story": {
+    "intro": "Diary entries, memories and anecdotes, told in the family’s own words — what happened and how it felt.",
+    "new": "New story",
+    "edit": "Edit story",
+    "delete": "Delete story",
+    "deleteConfirm": "Delete “{{title}}”? Its recordings and photos stay in the media list.",
+    "search": "Search the stories’ titles and text",
+    "filters": "Filter stories",
+    "filterPerson": "About or told by",
+    "all": "All",
+    "year": "Year",
+    "count_one": "{{count}} story",
+    "count_other": "{{count}} stories",
+    "none": "No stories recorded yet.",
+    "personNone": "No stories about this person yet.",
+    "forPerson": "Stories",
+    "title": "Title",
+    "text": "Story",
+    "textHint": "Markdown works: **bold**, *italic*, # headings, - lists and > quotes.",
+    "noText": "No text yet.",
+    "date": "When",
+    "kind": "Kind",
+    "kinds": {
+      "diary": "Diary entry",
+      "memory": "Memory",
+      "anecdote": "Anecdote",
+      "other": "Other"
+    },
+    "mood": "Mood",
+    "moodUnset": "Not set",
+    "moods": {
+      "positive": "Happy",
+      "negative": "Sad",
+      "informative": "Factual"
+    },
+    "author": "Told or written by",
+    "toldBy": "Told by",
+    "by": "by {{name}}",
+    "about": "Who it is about",
+    "noLinks": "Not linked to anyone yet.",
+    "addLinkPerson": "Find a person",
+    "linkWhat": "Link to",
+    "addLink": "Add link",
+    "removeLink": "Remove {{name}}",
+    "allLinked": "Everything about this person is linked already.",
+    "linkFamily": "Family of {{names}}",
+    "linkEvent": "{{event}} of {{names}}",
+    "privacyLegend": "Who may read it",
+    "privacy": {
+      "family": "Family",
+      "private": "Private"
+    },
+    "privacyHint": {
+      "family": "Everyone with access to the tree, share links and exports.",
+      "private": "Only those who may edit the tree; left out of share links and exports."
+    },
+    "media": "Recordings and photos",
+    "recording": "Recording",
+    "hasRecording": "with recording",
+    "transcript": "Transcript"
   },
   "heirloom": {
     "intro": "Objects handed down in the family — a watch, a chest, a family Bible — with who held them and how they got them.",

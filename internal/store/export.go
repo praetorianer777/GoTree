@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +47,7 @@ type Export struct {
 }
 
 // extensionTags are GoTree's own tags, declared in a GEDCOM 7 header.
-var extensionTags = []string{"_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_LOC", "_MILT", "_MREL", "_STAT", "_TO"}
+var extensionTags = []string{"_AUTH", "_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_LOC", "_MILT", "_MOOD", "_MREL", "_PRIV", "_STAT", "_STORY", "_TO"}
 
 const extensionDocs = "https://github.com/praetorianer777/GoTree/blob/main/docs/gedcom-extensions.md#"
 
@@ -113,6 +114,10 @@ type exporter struct {
 	media    map[string][]int64          // "entity:id" → media ids
 	xrefMap  map[string]string           // original GEDCOM xref → exported xref
 	dangling int
+
+	stories     []exportStory
+	storyPtrs   map[string][]int64 // "entity:id" → story ids
+	hiddenMedia map[int64]bool     // media of private stories left out
 }
 
 type placeInfo struct {
@@ -401,6 +406,9 @@ func (ex *exporter) build(ctx context.Context) error {
 	subm := &gedcom.Node{Xref: "U1", Tag: "SUBM", Children: []*gedcom.Node{node("NAME", submitterName)}}
 
 	records := []*gedcom.Node{head, subm}
+	if err := ex.selectStories(ctx); err != nil {
+		return err
+	}
 	partnerOf := map[int64][]int64{}
 	childOf := map[int64][]exportChildRef{}
 	for _, f := range ex.families {
@@ -449,6 +457,7 @@ func (ex *exporter) build(ctx context.Context) error {
 		return err
 	}
 	records = append(records, heirlooms...)
+	records = append(records, ex.storyRecords()...)
 	if ex.opt.WithMedia {
 		objs, err := ex.mediaRecords(ctx)
 		if err != nil {
@@ -525,6 +534,7 @@ func (ex *exporter) personRecord(p exportPerson, events []exportEvent, partnerFa
 		add(r, "NOTE", p.notes)
 		ex.citations(r, "person", p.id)
 		ex.mediaRefs(r, "person", p.id)
+		ex.storyRefs(r, "person", p.id)
 	}
 	for _, c := range childFams {
 		famc := pointer("FAMC", familyXref(c.familyID))
@@ -614,6 +624,7 @@ func (ex *exporter) eventNode(e exportEvent) *gedcom.Node {
 	ex.status(n, e.status, e.statusReason)
 	ex.citations(n, "event", e.id)
 	ex.mediaRefs(n, "event", e.id)
+	ex.storyRefs(n, "event", e.id)
 	n.Children = append(n.Children, ex.kept(e.extra)...)
 	// 5.5.1 marks an event that happened without details with "Y".
 	if n.Value == "" && len(n.Children) == 0 && !ex.opt.Version7 {
@@ -694,6 +705,9 @@ func (ex *exporter) citations(n *gedcom.Node, entity string, id int64) {
 
 func (ex *exporter) mediaRefs(n *gedcom.Node, entity string, id int64) {
 	for _, m := range ex.media[fmt.Sprintf("%s:%d", entity, id)] {
+		if ex.hiddenMedia[m] {
+			continue
+		}
 		n.Children = append(n.Children, pointer("OBJE", fmt.Sprintf("O%d", m)))
 	}
 }
@@ -783,6 +797,7 @@ func (ex *exporter) familyRecord(f exportFamily, events []exportEvent) *gedcom.N
 		add(r, "NOTE", f.notes)
 		ex.citations(r, "family", f.id)
 		ex.mediaRefs(r, "family", f.id)
+		ex.storyRefs(r, "family", f.id)
 		r.Children = append(r.Children, ex.kept(f.extra)...)
 	}
 	return r
@@ -866,6 +881,9 @@ func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 		var sha, mime, kind, title string
 		if err := rows.Scan(&id, &sha, &mime, &kind, &title); err != nil {
 			return nil, err
+		}
+		if ex.hiddenMedia[id] {
+			continue
 		}
 		path := "media/" + sha + mediaExt[mime]
 		file := node("FILE", path)
@@ -1000,4 +1018,123 @@ func (ex *exporter) heirloomRecords(ctx context.Context) ([]*gedcom.Node, error)
 		ex.out.Counts["heirlooms"]++
 	}
 	return out, nil
+}
+
+type exportStory struct {
+	id                                     int64
+	title, body, date, kind, mood, privacy string
+	place, author                          sql.NullInt64
+}
+
+// selectStories decides which stories the export contains. Private stories
+// go only into a full export by someone who may edit the tree; a story
+// about, or by, someone left out or reduced to their name is left out, and
+// so are the recordings and photos of every story left out.
+func (ex *exporter) selectStories(ctx context.Context) error {
+	ex.storyPtrs, ex.hiddenMedia = map[string][]int64{}, map[int64]bool{}
+	rows, err := ex.s.DB.QueryContext(ctx, `
+		SELECT id, title, body, date_raw, kind, mood, privacy, place_id, author_person_id
+		FROM stories WHERE tree_id = ? ORDER BY date_sort IS NULL, date_sort, id`, ex.a.TreeID)
+	if err != nil {
+		return err
+	}
+	var all []exportStory
+	for rows.Next() {
+		var st exportStory
+		if err := rows.Scan(&st.id, &st.title, &st.body, &st.date, &st.kind, &st.mood, &st.privacy, &st.place, &st.author); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, st)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	ids := make([]int64, len(all))
+	for i, st := range all {
+		ids[i] = st.id
+	}
+	links := map[int64][]StoryLink{}
+	for start := 0; start < len(ids); start += 500 {
+		part, err := ex.s.storyLinks(ctx, ex.s.DB, ex.a, ids[start:min(start+500, len(ids))])
+		if err != nil {
+			return err
+		}
+		maps.Copy(links, part)
+	}
+	full := func(id int64) bool { return ex.included[id] && !ex.nameOnly[id] }
+	var left []int64
+	for _, st := range all {
+		private := st.privacy == StoryPrivate && !(ex.opt.Privacy == PrivacyAll && ex.a.CanEdit())
+		if private || !storyShown(links[st.id], st.author, full) {
+			left = append(left, st.id)
+			continue
+		}
+		ex.stories = append(ex.stories, st)
+		for _, l := range links[st.id] {
+			key := fmt.Sprintf("%s:%d", l.EntityType, l.EntityID)
+			ex.storyPtrs[key] = append(ex.storyPtrs[key], st.id)
+		}
+	}
+	for start := 0; start < len(left); start += 500 {
+		part := left[start:min(start+500, len(left))]
+		rows, err := ex.s.DB.QueryContext(ctx, `
+			SELECT media_id FROM media_links WHERE entity_type = 'story' AND entity_id IN (`+placeholders(len(part))+`)`, int64Args(part)...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			ex.hiddenMedia[id] = true
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func storyXref(id int64) string { return fmt.Sprintf("T%d", id) }
+
+// storyRefs points a person, family or event at the stories about it.
+func (ex *exporter) storyRefs(n *gedcom.Node, entity string, id int64) {
+	for _, st := range ex.storyPtrs[fmt.Sprintf("%s:%d", entity, id)] {
+		n.Children = append(n.Children, pointer("_STORY", storyXref(st)))
+	}
+}
+
+// storyRecords writes the selected stories as _STORY records (see
+// docs/gedcom-extensions.md).
+func (ex *exporter) storyRecords() []*gedcom.Node {
+	var out []*gedcom.Node
+	for _, st := range ex.stories {
+		r := &gedcom.Node{Xref: storyXref(st.id), Tag: "_STORY"}
+		add(r, "TITL", st.title)
+		add(r, "TEXT", st.body)
+		ex.date(r, st.date)
+		if st.place.Valid {
+			if pi, ok := ex.places[st.place.Int64]; ok {
+				add(r, "PLAC", pi.fullName)
+			}
+		}
+		add(r, "TYPE", st.kind)
+		add(r, "_MOOD", st.mood)
+		if st.author.Valid {
+			r.Children = append(r.Children, pointer("_AUTH", personXref(st.author.Int64)))
+		}
+		if st.privacy == StoryPrivate {
+			add(r, "_PRIV", StoryPrivate)
+		}
+		ex.citations(r, "story", st.id)
+		ex.mediaRefs(r, "story", st.id)
+		out = append(out, r)
+		ex.out.Counts["stories"]++
+	}
+	return out
 }

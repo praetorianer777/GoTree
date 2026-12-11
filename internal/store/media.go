@@ -121,7 +121,7 @@ type PortraitInput struct {
 	RegionID *int64 `json:"regionId"`
 }
 
-var mediaEntityTables = map[string]string{"person": "persons", "event": "events", "family": "families", "source": "sources", "heirloom": "heirlooms"}
+var mediaEntityTables = map[string]string{"person": "persons", "event": "events", "family": "families", "source": "sources", "heirloom": "heirlooms", "story": "stories"}
 
 func (s *Store) checkMediaLink(ctx context.Context, q queryer, a Actor, l MediaLinkInput) error {
 	table, ok := mediaEntityTables[l.EntityType]
@@ -228,7 +228,7 @@ func (s *Store) getMedia(ctx context.Context, q queryer, a Actor, id int64) (Med
 	err := q.QueryRowContext(ctx, `
 		SELECT id, sha256, orientation, mime, kind, size, original_name, width, height, title, date_raw, description,
 			transcript, taken_at, gps_lat, gps_lng, created_at, updated_at
-		FROM media WHERE id = ? AND tree_id = ?`, id, a.TreeID).Scan(
+		FROM media m WHERE id = ? AND tree_id = ?`+hiddenMedia(a), id, a.TreeID).Scan(
 		&m.ID, &m.SHA256, &m.Orientation, &m.Mime, &m.Kind, &m.Size, &m.OriginalName, &w, &h, &m.Title, &m.DateRaw,
 		&m.Description, &m.Transcript, &m.TakenAt, &lat, &lng, &m.CreatedAt, &m.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -303,6 +303,7 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 				WHEN 'event' THEN (SELECT type || CASE WHEN custom_label <> '' THEN ':' || custom_label ELSE '' END FROM events WHERE id = l.entity_id)
 				WHEN 'source' THEN (SELECT title FROM sources WHERE id = l.entity_id)
 				WHEN 'heirloom' THEN (SELECT name FROM heirlooms WHERE id = l.entity_id)
+				WHEN 'story' THEN (SELECT title FROM stories WHERE id = l.entity_id)
 			END
 		FROM media_links l WHERE l.media_id = ? ORDER BY l.entity_type, l.entity_id`, mediaID)
 	if err != nil {
@@ -344,7 +345,7 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 		switch l.EntityType {
 		case "event":
 			l.Label = extra[i] + "|" + name
-		case "source", "heirloom":
+		case "source", "heirloom", "story":
 			l.Label = extra[i]
 		default:
 			l.Label = name
@@ -363,13 +364,13 @@ func (s *Store) ListMedia(ctx context.Context, a Actor, entityType string, entit
 	var err error
 	if entityType == "" {
 		rows, err = s.DB.QueryContext(ctx, `
-			SELECT id, kind, mime, title, width, height FROM media WHERE tree_id = ?
+			SELECT id, kind, mime, title, width, height FROM media m WHERE tree_id = ?`+hiddenMedia(a)+`
 			ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, a.TreeID, limit, max(offset, 0))
 	} else {
 		rows, err = s.DB.QueryContext(ctx, `
 			SELECT m.id, m.kind, m.mime, m.title, m.width, m.height
 			FROM media_links l JOIN media m ON m.id = l.media_id
-			WHERE m.tree_id = ? AND l.entity_type = ? AND l.entity_id = ?
+			WHERE m.tree_id = ? AND l.entity_type = ? AND l.entity_id = ?`+hiddenMedia(a)+`
 			ORDER BY l.sort_order, m.id LIMIT ? OFFSET ?`, a.TreeID, entityType, entityID, limit, max(offset, 0))
 	}
 	if err != nil {
@@ -648,4 +649,14 @@ func (s *Store) Region(ctx context.Context, a Actor, mediaID, regionID int64) (M
 		return MediaRegion{}, ErrNotFound
 	}
 	return r, err
+}
+
+// hiddenMedia is a condition on media m that leaves out, for those who may
+// not edit the tree, recordings and photos of private stories.
+func hiddenMedia(a Actor) string {
+	if a.CanEdit() {
+		return ""
+	}
+	return ` AND NOT EXISTS (SELECT 1 FROM media_links pl JOIN stories ps ON ps.id = pl.entity_id
+		WHERE pl.media_id = m.id AND pl.entity_type = 'story' AND ps.privacy = 'private')`
 }

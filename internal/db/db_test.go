@@ -149,3 +149,57 @@ func TestHeirloomMigrationKeepsLinks(t *testing.T) {
 		t.Errorf("%d links left after deleting the person", n)
 	}
 }
+
+// Migration 10 rebuilds media_links and citation_links again, now with
+// heirloom links in them.
+func TestStoryMigrationKeepsLinks(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 9); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO heirlooms (id, tree_id, name, created_at, updated_at) VALUES (1, 1, 'Ring', '', '')`,
+		`INSERT INTO sources (id, tree_id, title, created_at, updated_at) VALUES (1, 1, 's', '', '')`,
+		`INSERT INTO citations (id, tree_id, source_id, created_at, updated_at) VALUES (1, 1, 1, '', '')`,
+		`INSERT INTO citation_links (citation_id, entity_type, entity_id) VALUES (1, 'heirloom', 1)`,
+		`INSERT INTO media (id, tree_id, sha256, mime, kind, size, original_name, created_at, updated_at) VALUES (1, 1, printf('%064d', 0), 'image/jpeg', 'image', 1, 'a.jpg', '', '')`,
+		`INSERT INTO media_links (media_id, entity_type, entity_id, sort_order) VALUES (1, 'heirloom', 1, 2)`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = conn.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM citation_links) + (SELECT count(*) FROM media_links WHERE sort_order = 2)`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d of 2 links survived", n)
+	}
+	for _, q := range []string{
+		`INSERT INTO stories (id, tree_id, title, created_at, updated_at) VALUES (1, 1, 'Story', '', '')`,
+		`INSERT INTO media_links (media_id, entity_type, entity_id) VALUES (1, 'story', 1)`,
+		`INSERT INTO citation_links (citation_id, entity_type, entity_id) VALUES (1, 'story', 1)`,
+		`DELETE FROM heirlooms WHERE id = 1`,
+		`DELETE FROM stories WHERE id = 1`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	_ = conn.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM citation_links) + (SELECT count(*) FROM media_links)`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d links left after deleting the heirloom and the story", n)
+	}
+}

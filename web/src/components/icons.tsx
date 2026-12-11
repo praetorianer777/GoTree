@@ -103,6 +103,13 @@ export const TranscribeIcon = () => (
   </Icon>
 )
 
+export const BookIcon = () => (
+  <Icon>
+    <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z" />
+    <path d="M4 21a2 2 0 0 1 2-2h13v2H6M9 7h6M9 11h4" />
+  </Icon>
+)
+
 export const HeirloomIcon = () => (
   <Icon>
     <circle cx="12" cy="13" r="7" />
