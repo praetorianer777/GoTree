@@ -203,12 +203,12 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 	})
 }
 
-// requireBrowserSession refuses API tokens, so a leaked token cannot be
-// used to mint more of them.
+// requireBrowserSession refuses API tokens, so a leaked token can neither
+// mint more of them nor download the instance backup.
 func requireBrowserSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if sessionFrom(r.Context()).TokenID != 0 {
-			writeError(w, http.StatusForbidden, "API tokens cannot manage API tokens; sign in")
+			writeError(w, http.StatusForbidden, "API tokens cannot do this; sign in")
 			return
 		}
 		next.ServeHTTP(w, r)

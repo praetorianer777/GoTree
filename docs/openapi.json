@@ -238,7 +238,7 @@
             }
           },
           "403": {
-            "description": "Only administrators can download a backup.",
+            "description": "Not an administrator, or the request used an API token.",
             "content": {
               "application/json": {
                 "schema": {
@@ -249,11 +249,14 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Needs a signed-in browser session of an administrator; API tokens, including an administrator's, get 403."
       }
     },
     "/api/calendar-feeds": {

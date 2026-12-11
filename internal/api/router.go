@@ -64,6 +64,9 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.requireSession)
 			r.Use(requireBrowserSession)
 			s.apiTokenRoutes(r)
+			// The backup covers the whole instance, password hashes included,
+			// which is more than a token bound to one tree may reach.
+			r.Get("/backup", s.backup)
 		})
 
 		r.Group(func(r chi.Router) {
@@ -76,7 +79,6 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/import/gedcom", s.importGEDCOM)
 			r.Get("/export/gedcom", s.exportGEDCOM)
 			r.Get("/export/verify", s.verifyExport)
-			r.Get("/backup", s.backup)
 			s.shareLinkRoutes(r)
 			s.calendarFeedRoutes(r)
 			s.researchRoutes(r)

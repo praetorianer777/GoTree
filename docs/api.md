@@ -1,7 +1,7 @@
 # The GoTree API
 
 Everything the web app does goes through a JSON API under `/api`. Scripts and companion apps, such as
-a diary app that sends confirmed entries or a nightly backup job, can use the same API with an
+a diary app that sends confirmed entries or a nightly export, can use the same API with an
 **API token**.
 
 The full description is an OpenAPI 3.1 document. A running GoTree serves it at `/api/openapi.json`;
@@ -36,18 +36,16 @@ curl -fsS -H "Authorization: Bearer $TOKEN" "$GOTREE/api/persons?q=Weber"
 Some things only work with a signed-in browser session, never with a token:
 
 - creating, listing and revoking tokens (`/api/tokens`), so a leaked token cannot make more;
+- the backup download (`/api/backup`), because it covers the whole instance, password hashes
+  included; use `GET /api/export/gedcom` and the media endpoints to back up a tree from a script;
 - owner-only actions such as share links, because a token acts at most as an editor.
-
-The backup download (`/api/backup`) covers the whole instance and needs an administrator. A token of
-an administrator can download it, so a backup job can run unattended; give such a token a name that
-says so, and keep it as safe as the password.
 
 ### Errors and throttling
 
 | Status | Meaning |
 | ------ | ------- |
 | 401 | The token is unknown, expired or revoked. |
-| 403 | The token may not do this, e.g. a read token writing, or any token calling `/api/tokens`. |
+| 403 | The token may not do this, e.g. a read token writing, or any token calling `/api/tokens` or `/api/backup`. |
 | 422 | Invalid input; `fields` names each invalid field. |
 | 429 | Too many failed token attempts from this address; wait for `Retry-After` seconds. |
 

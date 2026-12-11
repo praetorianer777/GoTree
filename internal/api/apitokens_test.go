@@ -171,3 +171,17 @@ func TestOpenAPIIsServed(t *testing.T) {
 		t.Error("bearer auth is not described")
 	}
 }
+
+func TestTokensCannotDownloadTheBackup(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	for _, role := range []string{"read", "edit"} {
+		status, body := bearer(t, ts, createToken(c, "Admin "+role, role).Token)("GET", "/api/backup", nil)
+		if status != http.StatusForbidden {
+			t.Errorf("admin %s token: status %d, want 403: %s", role, status, body)
+		}
+	}
+	if status, _ := c.do("GET", "/api/backup", nil); status != http.StatusOK {
+		t.Errorf("admin session: status %d, want 200", status)
+	}
+}
