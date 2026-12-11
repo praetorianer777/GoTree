@@ -93,7 +93,6 @@ describe('tree page', () => {
     expect(within(chart).getByText('Est. 1890')).toBeInTheDocument()
     expect(within(chart).getByText('Generation I · Parents')).toBeInTheDocument()
     expect(within(chart).getByText('Generation III · Children')).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Leafy look' })).toBeNull()
     expect(localStorage.getItem('gotree.treeStyle')).toBe('lineage')
 
     unmount()

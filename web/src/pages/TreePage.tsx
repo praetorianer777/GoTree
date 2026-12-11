@@ -15,11 +15,9 @@ import { indexGraph } from '../tree/model'
 import { PersonPanel } from '../tree/PersonPanel'
 import { TreeCanvas } from '../tree/TreeCanvas'
 import { TreeList } from '../tree/TreeList'
-import type { TreeLook } from '../tree/nodeTypes'
 
 const views: TreeView[] = ['pedigree', 'descendants', 'hourglass', 'family']
 const rootKey = 'gotree.treeRoot'
-const lookKey = 'gotree.treeLook'
 const styleKey = 'gotree.treeStyle'
 
 type TreeStyle = 'classic' | 'lineage'
@@ -41,7 +39,6 @@ function save(key: string, value: string) {
   }
 }
 
-const storedLook = (): TreeLook => (stored(lookKey) === 'plain' ? 'plain' : 'leafy')
 const storedStyle = (): TreeStyle => (stored(styleKey) === 'lineage' ? 'lineage' : 'classic')
 
 function remembered(): number | null {
@@ -60,7 +57,6 @@ export function TreePage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const genId = useId()
-  const [look, setLook] = useState<TreeLook>(storedLook)
   const [style, setStyle] = useState<TreeStyle>(storedStyle)
   const modeName = useId()
   const styleName = useId()
@@ -187,21 +183,6 @@ export function TreePage() {
             />
             {t('tree.bloodOnly')}
           </label>
-          {mode === 'chart' && !lineage && (
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-5"
-                checked={look === 'leafy'}
-                onChange={(e) => {
-                  const next = e.target.checked ? 'leafy' : 'plain'
-                  setLook(next)
-                  save(lookKey, next)
-                }}
-              />
-              {t('tree.leafy')}
-            </label>
-          )}
         </div>
       </div>
 
@@ -257,7 +238,7 @@ export function TreePage() {
                 selectedId={selectedId}
                 onSelect={(id) => set({ sel: String(id) })}
                 onCenter={centerOn}
-                look={lineage ? 'lineage' : look}
+                lineageStyle={lineage}
                 title={auth.data?.tree?.name}
               />
             </div>

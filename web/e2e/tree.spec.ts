@@ -114,5 +114,7 @@ test('lineage style in the light and dark themes', async ({ page }) => {
 
   await page.getByLabel('Theme').selectOption('light')
   await page.getByText('Classic', { exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: 'Leafy look' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Classic' })).toBeChecked()
+  await expect(chart.getByText('Generation I · Grandparents')).toBeHidden()
+  await expect(chart.getByRole('button', { name: new RegExp(`^Hans ${surname}`) })).toBeVisible()
 })

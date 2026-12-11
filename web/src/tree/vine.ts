@@ -20,7 +20,7 @@ export interface Vine {
   curls: string[]
 }
 
-/** Colours of the vines, for the light and the dark theme. */
+/** Colours of the vines on the printed wall chart. */
 export interface Palette {
   stem: string
   leaves: [string, string, string]
@@ -31,12 +31,6 @@ export const lightPalette: Palette = {
   stem: '#5f7440',
   leaves: ['#4f7a3a', '#6a9448', '#88a85a'],
   heart: '#be123c',
-}
-
-export const darkPalette: Palette = {
-  stem: '#a3b97c',
-  leaves: ['#5f8a4a', '#7aa35a', '#9cba72'],
-  heart: '#fb7185',
 }
 
 /** An ivy-like leaf 9 units long, stem at the origin, pointing right. */

@@ -8,7 +8,6 @@ import {
   LineageUnknown,
 } from './lineageNodes'
 import { JunctionNode, PersonNode, RepeatNode, UnknownNode } from './nodes'
-import { VineEdge } from './VineEdge'
 
 export const nodeTypes = {
   person: PersonNode,
@@ -22,10 +21,5 @@ export const nodeTypes = {
   'lineage-generation': GenerationLabel,
   'lineage-frame': LineageFrame,
 }
-export const edgeTypes = { vine: VineEdge, lineage: LineageEdge }
+export const edgeTypes = { lineage: LineageEdge }
 
-/**
- * How the chart looks: vines between parchment cards, plain connector
- * lines, or a printed generational lineage with gold connectors.
- */
-export type TreeLook = 'leafy' | 'plain' | 'lineage'
