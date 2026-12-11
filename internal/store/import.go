@@ -123,8 +123,17 @@ type importer struct {
 	// pedigree[child][family] is the FAMC.PEDI relation of a child.
 	pedigree map[string]map[string]string
 	deferred []deferredParticipant
+	// storyLinks are _STORY pointers on people, families and events,
+	// linked once the stories are read.
+	storyLinks []deferredStoryLink
 
 	insertPerson, insertEvent, insertName, insertFTS *sql.Stmt
+}
+
+type deferredStoryLink struct {
+	entityType string
+	entityID   int64
+	node       *gedcom.Node
 }
 
 type deferredParticipant struct {
@@ -223,6 +232,7 @@ func clearTree(ctx context.Context, tx *sql.Tx, treeID int64) error {
 		`DELETE FROM families WHERE tree_id = ?`,
 		`UPDATE persons SET portrait_media_id = NULL, portrait_region_id = NULL WHERE tree_id = ?`,
 		`DELETE FROM heirlooms WHERE tree_id = ?`,
+		`DELETE FROM stories WHERE tree_id = ?`,
 		`DELETE FROM persons WHERE tree_id = ?`,
 		`DELETE FROM citations WHERE tree_id = ?`,
 		`DELETE FROM sources WHERE tree_id = ?`,
@@ -319,6 +329,17 @@ func (im *importer) run(ctx context.Context) error {
 			return err
 		}
 	}
+	stories := map[string]int64{}
+	for _, r := range byTag["_STORY"] {
+		id, err := im.story(ctx, r)
+		if err != nil {
+			return err
+		}
+		stories[r.Xref] = id
+	}
+	if err := im.linkStories(ctx, stories); err != nil {
+		return err
+	}
 	for _, p := range im.deferred {
 		pid, ok := im.persons[p.xref]
 		if !ok {
@@ -332,7 +353,7 @@ func (im *importer) run(ctx context.Context) error {
 	}
 	for tag, recs := range byTag {
 		switch tag {
-		case "INDI", "FAM", "SOUR", "REPO", "NOTE", "SNOTE", "_HEIRLOOM":
+		case "INDI", "FAM", "SOUR", "REPO", "NOTE", "SNOTE", "_HEIRLOOM", "_STORY":
 		case "SUBM", "SUBN":
 			for range recs {
 				im.tag(tag, TagDropped, "GoTree writes its own submitter")
@@ -716,6 +737,8 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 			citations = append(citations, c)
 		case c.Tag == "ASSO" && sharedEventRela.MatchString(c.Text("RELA")):
 			assos = append(assos, c)
+		case c.Tag == "_STORY" && c.Pointer != "":
+			// Linked once the person exists, by deferStories.
 		case c.Tag == "FAMC":
 			if _, ok := im.doc.RecordByXref(c.Pointer); !ok && c.Pointer != "VOID" {
 				im.broken(c, "the family")
@@ -737,6 +760,7 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 	im.persons[r.Xref] = pid
 	im.report.Counts["persons"]++
 	im.mapped("INDI")
+	im.deferStories("INDI", r, "person", pid)
 
 	allNames := []string{primary.given, primary.surname, primary.nickname}
 	for i, n := range others {
@@ -846,6 +870,10 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 			citations = append(citations, c)
 		case "ASSO":
 			assos = append(assos, c)
+		case "_STORY":
+			if c.Pointer == "" {
+				im.other(path, c, &kept)
+			}
 		default:
 			im.other(path, c, &kept)
 		}
@@ -871,6 +899,7 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 	eid, _ := res.LastInsertId()
 	im.report.Counts["events"]++
 	im.mapped(path)
+	im.deferStories(path, e, "event", eid)
 	for _, c := range citations {
 		if err := im.citation(ctx, path, c, "event", eid); err != nil {
 			return 0, err
@@ -1009,6 +1038,7 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 			im.mapped("FAM." + c.Tag)
 		case c.Tag == "SOUR":
 			citations = append(citations, c)
+		case c.Tag == "_STORY" && c.Pointer != "":
 		default:
 			im.other("FAM", c, &kept)
 		}
@@ -1033,6 +1063,7 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 	im.families[r.Xref] = fid
 	im.report.Counts["families"]++
 	im.mapped("FAM")
+	im.deferStories("FAM", r, "family", fid)
 
 	for i, c := range children {
 		cid, ok := im.persons[c.Pointer]
@@ -1193,4 +1224,110 @@ func (im *importer) heirloom(ctx context.Context, r *gedcom.Node) error {
 	im.mapped(path)
 	im.report.Counts["heirlooms"]++
 	return nil
+}
+
+func (im *importer) deferStories(path string, n *gedcom.Node, entityType string, id int64) {
+	for _, c := range n.Children {
+		if c.Tag == "_STORY" && c.Pointer != "" {
+			im.storyLinks = append(im.storyLinks, deferredStoryLink{entityType, id, c})
+			im.mapped(path + "._STORY")
+		}
+	}
+}
+
+// linkStories adds the deferred story links, in the order of the file.
+func (im *importer) linkStories(ctx context.Context, stories map[string]int64) error {
+	next := map[int64]int{}
+	for _, l := range im.storyLinks {
+		sid, ok := stories[l.node.Pointer]
+		if !ok {
+			im.broken(l.node, "the story")
+			continue
+		}
+		res, err := im.tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO story_links (story_id, entity_type, entity_id, sort_order) VALUES (?, ?, ?, ?)`,
+			sid, l.entityType, l.entityID, next[sid])
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			next[sid]++
+		}
+	}
+	return nil
+}
+
+// story reads a GoTree _STORY record (docs/gedcom-extensions.md).
+func (im *importer) story(ctx context.Context, r *gedcom.Node) (int64, error) {
+	const path = "_STORY"
+	in := StoryInput{Kind: "other", Privacy: StoryFamily}
+	var citations []*gedcom.Node
+	var notes []string
+	for _, c := range r.Children {
+		switch c.Tag {
+		case "TITL":
+			in.Title = c.Value
+		case "TEXT":
+			in.Text = c.Value
+		case "DATE":
+			in.Date = dateText(c)
+		case "PLAC":
+			var ignored []keptNode
+			p, err := im.place(ctx, c, path, &ignored)
+			if err != nil {
+				return 0, err
+			}
+			if p.Valid {
+				in.PlaceID = &p.Int64
+			}
+			continue
+		case "TYPE":
+			if oneOf(c.Value, storyKinds...) {
+				in.Kind = c.Value
+			}
+		case "_MOOD":
+			if oneOf(c.Value, storyMoods...) {
+				in.Mood = c.Value
+			}
+		case "_AUTH":
+			if id, ok := im.persons[c.Pointer]; ok {
+				in.AuthorID = &id
+			} else {
+				im.broken(c, "the author")
+			}
+		case "_PRIV":
+			if c.Value == StoryPrivate {
+				in.Privacy = StoryPrivate
+			}
+		case "NOTE", "SNOTE":
+			notes = append(notes, im.noteText(c))
+		case "SOUR":
+			citations = append(citations, c)
+			continue
+		default:
+			im.tag(path+"."+c.Tag, TagDropped, "not part of a story in GoTree")
+			continue
+		}
+		im.mapped(path + "." + c.Tag)
+	}
+	if len(notes) > 0 {
+		in.Text = joinNotes(append([]string{in.Text}, notes...))
+	}
+	in.normalize()
+	if in.Title == "" {
+		in.Title = "?"
+	}
+	in.Title = truncate(in.Title, 200)
+	id, err := insertStory(ctx, im.tx, im.a, in, r.Xref, im.now)
+	if err != nil {
+		return 0, err
+	}
+	for _, c := range citations {
+		if err := im.citation(ctx, path, c, "story", id); err != nil {
+			return 0, err
+		}
+	}
+	im.mapped(path)
+	im.report.Counts["stories"]++
+	return id, nil
 }

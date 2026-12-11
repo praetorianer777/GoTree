@@ -24,6 +24,8 @@ func (s *Server) shareRoutes(r chi.Router) {
 		r.Get("/", s.shareInfo)
 		r.Get("/persons", s.sharePersons)
 		r.Get("/persons/{id}", s.sharePerson)
+		r.Get("/persons/{id}/stories", s.shareStories)
+		r.Get("/stories/{id}", s.shareStory)
 		r.Get("/tree/{id}", s.shareTree)
 		r.Get("/onthisday", s.shareOnThisDay)
 	})

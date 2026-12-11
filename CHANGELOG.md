@@ -9,6 +9,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Stories: diary entries, memories and anecdotes in Markdown with a date, place, kind, mood and
+  author, linked to people, families and events, with recordings and their transcripts, photos and
+  sources; a list with search and filters by person, kind, mood and year, a section on each person
+  page and in share links, and stories in "On this day". Private stories are only for those who may
+  edit the tree and stay out of share links and exports; GEDCOM files carry the others as
+  documented _STORY records that GoTree reads back (#55)
+
 - Statistics: lifespan by decade of birth, age at first and later marriages, children per family,
   the most common surnames and given names and how given names changed by decade, each chart with
   its numbers; migration map: watch the family move through their dated events on an

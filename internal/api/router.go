@@ -69,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 			s.researchRoutes(r)
 			s.transcriptionRoutes(r)
 			s.heirloomRoutes(r)
+			s.storyRoutes(r)
 			s.statsRoutes(r)
 		})
 
