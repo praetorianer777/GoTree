@@ -24,7 +24,7 @@ export function ThemeSwitch() {
           setTheme(next)
           saveTheme(next)
         }}
-        className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+        className="min-h-11 rounded-lg border border-slate-500 bg-white px-2 text-sm dark:border-slate-500 dark:bg-slate-900"
       >
         <option value="system">{t('theme.system')}</option>
         <option value="light">{t('theme.light')}</option>

@@ -42,7 +42,7 @@ function Messages({ hintId, errorId, hint, error }: { hintId: string; errorId: s
 const controlClass = (error?: string) =>
   [
     'mt-1 block w-full rounded-lg border bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100',
-    error ? 'border-red-700 dark:border-red-400' : 'border-slate-400 dark:border-slate-600',
+    error ? 'border-red-700 dark:border-red-400' : 'border-slate-500 dark:border-slate-500',
   ].join(' ')
 
 export function SelectField({

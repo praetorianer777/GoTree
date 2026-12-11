@@ -35,7 +35,7 @@ export function HeirloomsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="heirloom-status"
-          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-base dark:border-slate-600 dark:bg-slate-900"
+          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
         />
       </search>
       <p id="heirloom-status" role="status" className="text-sm text-slate-600 dark:text-slate-400">

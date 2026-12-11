@@ -146,7 +146,7 @@ export function MapPage() {
             </h2>
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable regions must be reachable by keyboard (WCAG 2.1.1) */}
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- same reason */}
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-labelledby={tableId}>
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-labelledby={tableId} data-reflow-exempt>
               <table className="w-full">
                 <thead>
                   <tr>

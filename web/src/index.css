@@ -38,6 +38,18 @@
     color-scheme: dark;
   }
 
+  /* Long names and places break rather than push a phone screen sideways;
+     "anywhere" also lets flex and grid items shrink below the longest word. */
+  body {
+    overflow-wrap: anywhere;
+  }
+
+  /* Lines of running text stay short enough to read, however wide the page. */
+  p,
+  blockquote {
+    max-width: 60rem;
+  }
+
   :focus-visible {
     outline: 3px solid var(--color-brand-500);
     outline-offset: 2px;
@@ -72,4 +84,10 @@
 
 .gt-marker-approx {
   border-style: dashed;
+}
+
+/* React Flow's grey attribution panel leaves the focus outline of its link
+   below 3:1 on the dark canvas; a panel in the forest-floor colour keeps it. */
+.react-flow.dark {
+  --xy-attribution-background-color: rgb(15 21 16 / 0.8);
 }
