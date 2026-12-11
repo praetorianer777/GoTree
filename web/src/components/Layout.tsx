@@ -58,6 +58,12 @@ export function Layout() {
       ? {}
       : {
           '/': () => {
+            // A page with its own search box, like the tree chart, keeps "/" for it.
+            const local = document.querySelector<HTMLElement>('[data-page-search]')
+            if (local) {
+              local.focus()
+              return
+            }
             navigate('/people')
             setTimeout(() => document.getElementById('people-search')?.focus(), 50)
           },

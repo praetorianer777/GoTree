@@ -78,7 +78,7 @@
     "title": "Keyboard shortcuts",
     "intro": "Shortcuts work when no text field has focus.",
     "key": "shortcut {{key}}",
-    "search": "Search people",
+    "search": "Search people; on the tree chart, find a person in it",
     "newPerson": "New person",
     "edit": "Edit the person",
     "addEvent": "Add a life event",
@@ -297,6 +297,14 @@
     },
     "generations": "Generations",
     "centerOn": "Center on",
+    "search": {
+      "label": "Find a person in the chart",
+      "placeholder": "Find a person (/)",
+      "results": "People found",
+      "shown": "In the chart",
+      "others": "Elsewhere in the tree",
+      "found": "{{shown}} in the chart, {{others}} elsewhere in the tree."
+    },
     "bloodOnly": "Blood relatives only",
     "display": "Display as",
     "mode": {

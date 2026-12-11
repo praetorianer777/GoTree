@@ -118,3 +118,50 @@ test('lineage style in the light and dark themes', async ({ page }) => {
   await expect(chart.getByText('Generation I · Grandparents')).toBeHidden()
   await expect(chart.getByRole('button', { name: new RegExp(`^Hans ${surname}`) })).toBeVisible()
 })
+
+test('find a person from inside the chart, in both styles', async ({ page }) => {
+  await login(page)
+  const { surname, paul, hans } = await family(page)
+
+  await page.goto(`/tree?root=${paul}&view=pedigree&gen=1`)
+  const chart = page.getByRole('group', { name: 'Family tree chart' })
+  await expect(chart.getByRole('button', { name: new RegExp(`^♂?Paul ${surname}`) })).toBeVisible()
+
+  // "/" focuses the box; the people in the chart come first, the rest of the tree after them.
+  await page.keyboard.press('/')
+  const box = chart.getByRole('combobox', { name: 'Find a person in the chart' })
+  await expect(box).toBeFocused()
+  await box.fill(surname)
+  const list = chart.getByRole('listbox', { name: 'People found' })
+  const inChart = list.getByRole('group', { name: 'In the chart' })
+  const elsewhere = list.getByRole('group', { name: 'Elsewhere in the tree' })
+  await expect(inChart.getByRole('option')).toHaveCount(3)
+  await expect(elsewhere.getByRole('option', { name: `Mia ${surname}` })).toBeVisible()
+  await expect(elsewhere.getByRole('option', { name: `Hans ${surname}` })).toHaveCount(0)
+  await expectAccessible(page)
+
+  await box.fill(`hans ${surname}`)
+  await expect(inChart.getByRole('option')).toHaveCount(1)
+  await box.press('ArrowDown')
+  await box.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`sel=${hans}`))
+  await expect(chart.getByRole('button', { name: new RegExp(`^♂?Hans ${surname}`) })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: `Hans ${surname}` })).toBeVisible()
+  await expect(box).toHaveValue('')
+
+  // Escape clears the box and goes back to the chart.
+  await page.keyboard.press('/')
+  await box.fill('Lena')
+  await box.press('Escape')
+  await expect(box).toHaveValue('')
+  await expect(page.locator(':focus')).toHaveAttribute('data-tree-person', /.+/)
+
+  // Someone outside the chart becomes the center person.
+  await page.getByText('Lineage', { exact: true }).click()
+  await box.click()
+  await box.fill(`Mia ${surname}`)
+  await elsewhere.getByRole('option', { name: `Mia ${surname}` }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Tree of Mia ${surname}` })).toBeVisible()
+  await expect(chart.getByRole('button', { name: new RegExp(`^Mia ${surname} Center of the tree`) })).toBeVisible()
+  await expectAccessible(page)
+})
