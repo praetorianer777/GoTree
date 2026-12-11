@@ -5,14 +5,29 @@ import { GopherCredit } from './GopherCredit'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getAuthState, logout } from '../api/client'
 import { useShortcuts } from '../hooks/useShortcuts'
-import { Button } from './Button'
+import { AccountMenu } from './AccountMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
-import { ThemeSwitch } from './ThemeSwitch'
 import { UpdateNotice } from './UpdateNotice'
-import { ChartIcon, CheckIcon, HeirloomIcon, MapIcon, HomeIcon, LinkIcon, PeopleIcon, PhotoIcon, ResearchIcon, ShareIcon, TranscribeIcon, SourceIcon, TransferIcon, TreeIcon } from './icons'
+import {
+  ChartIcon,
+  CheckIcon,
+  HeirloomIcon,
+  MapIcon,
+  HomeIcon,
+  LinkIcon,
+  PeopleIcon,
+  PhotoIcon,
+  ResearchIcon,
+  ShareIcon,
+  TranscribeIcon,
+  SourceIcon,
+  TransferIcon,
+  TreeIcon,
+} from './icons'
 
 // The phone bar has room for five; the rest appear from md up and are
-// reachable on phones through the pages that use them.
+// reachable on phones through the pages that use them. A `short` label fits
+// the narrow phone columns at the 14px minimum without wrapping into three lines.
 const navItems = [
   { to: '/', key: 'nav.dashboard', Icon: HomeIcon, end: true, phone: true },
   { to: '/people', key: 'nav.people', Icon: PeopleIcon, end: false, phone: true },
@@ -27,7 +42,14 @@ const navItems = [
   { to: '/relationship', key: 'nav.relationship', Icon: LinkIcon, end: false, phone: false },
   { to: '/quality', key: 'nav.quality', Icon: CheckIcon, end: false, phone: false },
   { to: '/sharing', key: 'nav.sharing', Icon: ShareIcon, end: false, phone: false },
-  { to: '/import-export', key: 'nav.importExport', Icon: TransferIcon, end: false, phone: true },
+  {
+    to: '/import-export',
+    key: 'nav.importExport',
+    short: 'nav.importExportShort',
+    Icon: TransferIcon,
+    end: false,
+    phone: true,
+  },
 ] as const
 
 export function Layout() {
@@ -85,22 +107,15 @@ export function Layout() {
         {t('app.skipToContent')}
       </a>
 
-      <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-3 border-b border-slate-200 bg-slate-100/95 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+      <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-3 border-b border-slate-200 bg-slate-100/95 px-4 backdrop-blur md:px-6 dark:border-slate-800 dark:bg-slate-950/95">
         <img src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8 rounded-md" />
         <span className="text-lg font-semibold text-brand-700 dark:text-brand-100">{t('app.name')}</span>
         {auth.data?.tree && (
           <span className="hidden truncate text-slate-600 sm:inline dark:text-slate-400">· {auth.data.tree.name}</span>
         )}
         {user && (
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <ThemeSwitch />
-            <span className="sr-only">{t('app.signedInAs', { name: user.displayName || user.username })}</span>
-            <span aria-hidden="true" className="hidden text-sm text-slate-600 sm:inline dark:text-slate-400">
-              {user.displayName || user.username}
-            </span>
-            <Button variant="secondary" onClick={() => logoutMutation.mutate()} busy={logoutMutation.isPending}>
-              {t('app.logOut')}
-            </Button>
+          <div className="ml-auto">
+            <AccountMenu name={user.displayName || user.username} onLogOut={() => logoutMutation.mutate()} />
           </div>
         )}
       </header>
@@ -111,25 +126,36 @@ export function Layout() {
           className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-slate-100 pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-950 md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:w-60 md:shrink-0 md:border-t-0 md:border-r md:pb-0"
         >
           <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1 md:p-3">
-            {navItems.map(({ to, key, Icon, end, phone }) => (
-              <li key={to} className={phone ? undefined : 'hidden md:block'}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    [
-                      'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm',
-                      isActive
-                        ? 'text-brand-700 md:bg-brand-50 dark:text-brand-100 md:dark:bg-slate-800'
-                        : 'text-slate-600 hover:text-slate-900 md:hover:bg-slate-200 dark:text-slate-300 dark:hover:text-white md:dark:hover:bg-slate-900',
-                    ].join(' ')
-                  }
-                >
-                  <Icon />
-                  <span className="text-center leading-tight">{t(key)}</span>
-                </NavLink>
-              </li>
-            ))}
+            {navItems.map((item) => {
+              const { to, key, Icon, end, phone } = item
+              const short = 'short' in item ? item.short : undefined
+              return (
+                <li key={to} className={phone ? undefined : 'hidden md:block'}>
+                  <NavLink
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      [
+                        'flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1 text-sm font-medium md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-2',
+                        isActive
+                          ? 'text-brand-700 md:bg-brand-50 dark:text-brand-100 md:dark:bg-slate-800'
+                          : 'text-slate-600 hover:text-slate-900 md:hover:bg-slate-200 dark:text-slate-300 dark:hover:text-white md:dark:hover:bg-slate-900',
+                      ].join(' ')
+                    }
+                  >
+                    <Icon />
+                    {short ? (
+                      <>
+                        <span className="text-center md:hidden">{t(short)}</span>
+                        <span className="hidden md:inline">{t(key)}</span>
+                      </>
+                    ) : (
+                      <span className="text-center">{t(key)}</span>
+                    )}
+                  </NavLink>
+                </li>
+              )
+            })}
           </ul>
           <GopherCredit className="hidden px-6 pt-4 pb-6 md:block" />
         </nav>

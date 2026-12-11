@@ -5,7 +5,7 @@ const link = 'underline hover:text-slate-900 dark:hover:text-white'
 /** The CC BY 4.0 attribution the logo needs wherever it is shown. */
 export function GopherCredit({ className = '' }: { className?: string }) {
   return (
-    <p className={`text-xs text-slate-600 dark:text-slate-400 ${className}`}>
+    <p className={`text-legal text-slate-600 dark:text-slate-400 ${className}`}>
       <Trans
         i18nKey="app.gopherCredit"
         components={{

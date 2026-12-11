@@ -1,6 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mockApi, renderApp } from '../test/render'
+import { ThemeSwitch } from './ThemeSwitch'
 
 describe('theme switch', () => {
   afterEach(() => {
@@ -8,10 +8,9 @@ describe('theme switch', () => {
     document.documentElement.classList.remove('dark')
   })
 
-  it('switches to dark and back to the system theme', async () => {
-    mockApi({})
-    renderApp('/')
-    const select = await screen.findByLabelText('Theme')
+  it('switches to dark and back to the system theme', () => {
+    render(<ThemeSwitch />)
+    const select = screen.getByLabelText('Theme')
     expect(select).toHaveValue('system')
 
     fireEvent.change(select, { target: { value: 'dark' } })
