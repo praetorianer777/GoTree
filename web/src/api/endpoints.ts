@@ -1,5 +1,7 @@
 import { del, getJSON, postJSON, putJSON, uploadFile } from './client'
 import type {
+  ApiToken,
+  ApiTokenInput,
   EventInput,
   Family,
   FamilyInput,
@@ -159,6 +161,10 @@ export const listCalendarFeeds = (signal?: AbortSignal) => getJSON<CalendarFeed[
 export const createCalendarFeed = (input: { label: string; includeLiving: boolean }) =>
   postJSON<CalendarFeed>('/calendar-feeds', input)
 export const revokeCalendarFeed = (id: number) => del(`/calendar-feeds/${id}`)
+
+export const listApiTokens = (signal?: AbortSignal) => getJSON<ApiToken[]>('/tokens', signal)
+export const createApiToken = (input: ApiTokenInput) => postJSON<ApiToken>('/tokens', input)
+export const revokeApiToken = (id: number) => del(`/tokens/${id}`)
 
 export type ResearchQuery = { status?: string; person?: number; task?: number; limit?: number }
 const researchQs = (f: ResearchQuery) =>

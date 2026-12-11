@@ -9,7 +9,7 @@ import { Button } from './Button'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { ThemeSwitch } from './ThemeSwitch'
 import { UpdateNotice } from './UpdateNotice'
-import { BookIcon, ChartIcon, CheckIcon, HeirloomIcon, MapIcon, HomeIcon, LinkIcon, PeopleIcon, PhotoIcon, ResearchIcon, ShareIcon, TranscribeIcon, SourceIcon, TransferIcon, TreeIcon } from './icons'
+import { BookIcon, ChartIcon, CheckIcon, HeirloomIcon, MapIcon, HomeIcon, LinkIcon, PeopleIcon, PhotoIcon, ResearchIcon, SettingsIcon, ShareIcon, TranscribeIcon, SourceIcon, TransferIcon, TreeIcon } from './icons'
 
 // The phone bar has room for five; the rest appear from md up and are
 // reachable on phones through the pages that use them.
@@ -29,6 +29,7 @@ const navItems = [
   { to: '/quality', key: 'nav.quality', Icon: CheckIcon, end: false, phone: false },
   { to: '/sharing', key: 'nav.sharing', Icon: ShareIcon, end: false, phone: false },
   { to: '/import-export', key: 'nav.importExport', Icon: TransferIcon, end: false, phone: true },
+  { to: '/settings', key: 'nav.settings', Icon: SettingsIcon, end: false, phone: false },
 ] as const
 
 export function Layout() {

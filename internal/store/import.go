@@ -227,8 +227,8 @@ func (s *Store) importInto(ctx context.Context, a Actor, mode string, report *Im
 		}
 		summary, _ := json.Marshal(map[string]any{"source": report.Source, "version": report.Version, "counts": report.Counts})
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO change_log (tree_id, user_id, entity_type, entity_id, action, after_json, at)
-			VALUES (?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.TreeID, string(summary), s.now())
+			INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, after_json, at)
+			VALUES (?, ?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.tokenName(), a.TreeID, string(summary), s.now())
 		return err
 	})
 }

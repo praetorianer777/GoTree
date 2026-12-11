@@ -26,7 +26,8 @@
     "stories": "Stories",
     "heirlooms": "Heirlooms",
     "stats": "Statistics",
-    "map": "Migration map"
+    "map": "Migration map",
+    "settings": "Settings"
   },
   "dashboard": {
     "title": "Welcome to GoTree",
@@ -1171,5 +1172,42 @@
     "legendMarker": "People at a place",
     "legendApproximate": "Place shown at an enclosing place",
     "legendTrail": "Moves so far; older ones fade"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "apiTokens": {
+    "title": "API tokens",
+    "intro": "An API token lets a script or a companion app, such as a diary app or a backup job, use GoTree on your behalf in this tree. It can never do more than you can, and changes made with it are recorded under its name.",
+    "docs": "The API is described at /api/openapi.json.",
+    "new": "New API token",
+    "create": "Create token",
+    "count_one": "{{count}} API token",
+    "count_other": "{{count}} API tokens",
+    "name": "Name",
+    "nameHint": "What uses it, e.g. “Voice diary on my phone”. Changes made with the token show this name.",
+    "role": "Access",
+    "role_read": "Read only",
+    "roleReadHint": "Can look at everything in the tree but not change anything.",
+    "role_edit": "Read and edit",
+    "roleEditHint": "Can also add and change people, media and stories, like you.",
+    "expiresOn": "Works until (optional)",
+    "expiresOnHint": "The token stops working after this day. Leave empty to keep it until you revoke it.",
+    "createdTitle": "API token “{{name}}” is ready",
+    "createdHint": "Copy the token now and put it into the app or script. For safety GoTree keeps only a fingerprint of it, so it cannot be shown again later.",
+    "tokenLabel": "API token",
+    "copy": "Copy token",
+    "copied": "Copied.",
+    "done": "Done",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke API token",
+    "revokeConfirm": "Revoke “{{name}}”? Anything using it loses access immediately. This cannot be undone; you can create a new token instead.",
+    "revoked": "revoked",
+    "revokedOn": "revoked on {{date}}",
+    "created": "created {{date}}",
+    "expires": "works until {{date}}",
+    "noExpiry": "no end date",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "not used yet"
   }
 }

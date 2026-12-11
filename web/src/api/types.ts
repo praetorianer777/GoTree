@@ -542,6 +542,26 @@ export interface CalendarFeed {
   token?: string
 }
 
+export type ApiTokenRole = 'read' | 'edit'
+
+export interface ApiToken {
+  id: number
+  name: string
+  role: ApiTokenRole
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  /** Only present right after creating the token. */
+  token?: string
+}
+
+export interface ApiTokenInput {
+  name: string
+  role: ApiTokenRole
+  expiresOn: string
+}
+
 export type ResearchEntity = 'person' | 'source' | 'place'
 export type TaskStatus = 'open' | 'in_progress' | 'done'
 export type TaskPriority = 'low' | 'normal' | 'high'

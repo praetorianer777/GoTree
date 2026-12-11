@@ -26,17 +26,23 @@ type User struct {
 // as downloading backups.
 const UserRoleAdmin = "admin"
 
-// Session is an authenticated browser session.
+// Session is an authenticated browser session, or a request made with an
+// API token.
 type Session struct {
 	User   User
 	TreeID int64
-	// TreeRole is the user's role in TreeID.
+	// TreeRole is the user's role in TreeID; for a token, the lower of the
+	// token's role and the user's.
 	TreeRole string
+	// TokenID and TokenName identify the API token; zero and empty for a
+	// browser session.
+	TokenID   int64
+	TokenName string
 }
 
 // Actor returns the actor for operations performed in this session.
 func (s Session) Actor() Actor {
-	return Actor{UserID: s.User.ID, TreeID: s.TreeID, Role: s.TreeRole}
+	return Actor{UserID: s.User.ID, TreeID: s.TreeID, Role: s.TreeRole, TokenName: s.TokenName}
 }
 
 // SessionTTL is how long a session stays valid without being used.
