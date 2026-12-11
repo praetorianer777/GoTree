@@ -92,14 +92,14 @@ export function StoryDialog({ story, about, onClose, onSaved }: Props) {
           onChange={(e) => setText(e.target.value)}
           error={fields.text}
         />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <TextField
-            label={t('story.date')}
-            hint={t('date.hint')}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            error={fields.date}
-          />
+        <TextField
+          label={t('story.date')}
+          hint={t('date.hint')}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          error={fields.date}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
             label={t('story.kind')}
             value={kind}
