@@ -9,6 +9,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
+  through GEDCOM. Shared events keep everyone who took part with their role, children keep their
+  relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
+  confidence, and photos come along from the package or a zip of the media folder, matched by path,
+  name or checksum, with Gramps' photo regions as face tags. The report lists media files that
+  were not in the upload and everything GoTree had no place for (#58)
+
 - API tokens for scripts and companion apps: create them under Settings with a name, read or edit
   access (never more than your own) and an optional end date; each is bound to one tree, shown once,
   stored only as a hash, shows when it was last used and can be revoked. Send it as
