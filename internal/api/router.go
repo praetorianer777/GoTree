@@ -61,6 +61,7 @@ func (s *Server) Handler() http.Handler {
 			s.mediaRoutes(r)
 			s.qualityRoutes(r)
 			r.Post("/import/gedcom", s.importGEDCOM)
+			r.Post("/import/gramps", s.importGramps)
 			r.Get("/export/gedcom", s.exportGEDCOM)
 			r.Get("/export/verify", s.verifyExport)
 			r.Get("/backup", s.backup)

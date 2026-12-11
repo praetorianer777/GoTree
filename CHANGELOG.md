@@ -9,6 +9,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
+  through GEDCOM. Shared events keep everyone who took part with their role, children keep their
+  relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
+  confidence, and photos come along from the package or a zip of the media folder, matched by path,
+  name or checksum, with Gramps' photo regions as face tags. The report lists media files that
+  were not in the upload and everything GoTree had no place for (#58)
+
 - Stories: diary entries, memories and anecdotes in Markdown with a date, place, kind, mood and
   author, linked to people, families and events, with recordings and their transcripts, photos and
   sources; a list with search and filters by person, kind, mood and year, a section on each person

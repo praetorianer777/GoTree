@@ -15,6 +15,8 @@ SQLite file — no database server, no cloud account.
 - Photos and documents attached to people and events
 - Pedigree, descendant, hourglass and family-group views with pan & zoom
 - GEDCOM 5.5.1 and 7.0 import and export
+- Gramps import (`.gramps` XML or a `.gpkg` package) with shared events, place hierarchy,
+  citations, photos and their face regions
 - Relationship calculator ("how is A related to B?")
 - Single user today, data model ready for multiple users and trees
 

@@ -145,35 +145,11 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 				return err
 			}
 		}
-		var id int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ?`, a.TreeID, in.SHA256).Scan(&id)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			title := strings.TrimSuffix(in.OriginalName, extOf(in.OriginalName))
-			now := s.now()
-			res, err := tx.ExecContext(ctx, `
-				INSERT INTO media (tree_id, sha256, mime, kind, size, original_name, width, height, orientation, title,
-					taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				a.TreeID, in.SHA256, in.Mime, in.Kind, in.Size, in.OriginalName, in.Width, in.Height, max(in.Orientation, 1),
-				title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID))
-			if err != nil {
-				return err
-			}
-			id, _ = res.LastInsertId()
-			for _, r := range in.Regions {
-				if validRegion(r) {
-					if _, err := tx.ExecContext(ctx, `
-						INSERT INTO media_regions (media_id, name, x, y, w, h, source) VALUES (?, ?, ?, ?, ?, ?, 'xmp')`,
-						id, truncate(r.Name, 200), r.X, r.Y, r.W, r.H); err != nil {
-						return err
-					}
-				}
-			}
-			created = true
-		case err != nil:
+		id, isNew, err := s.insertMedia(ctx, tx, a, in)
+		if err != nil {
 			return err
 		}
+		created = isNew
 		if link != nil {
 			if err := insertMediaLink(ctx, tx, id, *link); err != nil {
 				return err
@@ -188,6 +164,37 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 		return nil
 	})
 	return m, created, err
+}
+
+// insertMedia adds a stored file to the tree, or finds the medium that
+// already has the same content.
+func (s *Store) insertMedia(ctx context.Context, tx *sql.Tx, a Actor, in NewMedia) (id int64, created bool, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ?`, a.TreeID, in.SHA256).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, false, err
+	}
+	title := strings.TrimSuffix(in.OriginalName, extOf(in.OriginalName))
+	now := s.now()
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO media (tree_id, sha256, mime, kind, size, original_name, width, height, orientation, title,
+			taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.TreeID, in.SHA256, in.Mime, in.Kind, in.Size, in.OriginalName, in.Width, in.Height, max(in.Orientation, 1),
+		title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID))
+	if err != nil {
+		return 0, false, err
+	}
+	id, _ = res.LastInsertId()
+	for _, r := range in.Regions {
+		if validRegion(r) {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO media_regions (media_id, name, x, y, w, h, source) VALUES (?, ?, ?, ?, ?, ?, 'xmp')`,
+				id, truncate(r.Name, 200), r.X, r.Y, r.W, r.H); err != nil {
+				return 0, false, err
+			}
+		}
+	}
+	return id, true, nil
 }
 
 func extOf(name string) string {
