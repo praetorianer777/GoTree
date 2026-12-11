@@ -83,3 +83,36 @@ test('add a relative from the chart', async ({ page }) => {
     page.getByRole('group', { name: 'Family tree chart' }).getByRole('button', { name: new RegExp(`Tom ${surname}`) }),
   ).toBeVisible()
 })
+
+test('lineage style in the light and dark themes', async ({ page }) => {
+  await login(page)
+  const { surname, paul } = await family(page)
+
+  await page.goto(`/tree?root=${paul}&view=hourglass&gen=2`)
+  await page.getByText('Lineage', { exact: true }).click()
+  const chart = page.getByRole('group', { name: 'Family tree chart' })
+  await expect(chart.getByRole('button', { name: new RegExp(`^Hans ${surname} Father`) })).toBeVisible()
+  await expect(chart.getByRole('button', { name: new RegExp(`^Mia ${surname} Daughter`) })).toBeVisible()
+  await expect(chart.getByText('Generation I · Grandparents')).toBeVisible()
+  await expect(chart.getByText('A generational lineage')).toBeVisible()
+  await expectAccessible(page)
+
+  // Arrow keys and selection work as in the classic style.
+  const paulCard = chart.getByRole('button', { name: new RegExp(`^Paul ${surname} Center of the tree`) })
+  await paulCard.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator(':focus')).not.toHaveAttribute('data-tree-person', String(paul))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: /(Hans|Maria) / })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Lineage' })).toBeChecked()
+  await page.getByLabel('Theme').selectOption('dark')
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(chart.getByRole('button', { name: new RegExp(`^Hans ${surname} Father`) })).toBeVisible()
+  await expectAccessible(page)
+
+  await page.getByLabel('Theme').selectOption('light')
+  await page.getByText('Classic', { exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Leafy look' })).toBeVisible()
+})

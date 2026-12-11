@@ -32,7 +32,7 @@ const hidden = { opacity: 0, pointerEvents: 'none' as const }
 // off its own selection); the cards are buttons and must stay clickable.
 const interactive = { pointerEvents: 'auto' as const }
 
-function Handles() {
+export function Handles() {
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} style={hidden} />

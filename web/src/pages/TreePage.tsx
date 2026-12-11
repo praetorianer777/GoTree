@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { getAuthState } from '../api/client'
 import { getTree, listPersons } from '../api/endpoints'
 import type { PersonRef } from '../api/types'
 import { SelectField } from '../components/Field'
@@ -9,6 +10,7 @@ import { PageHeading } from '../components/PageHeading'
 import { fullName } from '../lib/people'
 import { PersonPicker } from '../people/PersonPicker'
 import { layoutTree, type TreeView } from '../tree/layout'
+import { LINEAGE_SIZES } from '../tree/lineage'
 import { indexGraph } from '../tree/model'
 import { PersonPanel } from '../tree/PersonPanel'
 import { TreeCanvas } from '../tree/TreeCanvas'
@@ -18,22 +20,29 @@ import type { TreeLook } from '../tree/nodeTypes'
 const views: TreeView[] = ['pedigree', 'descendants', 'hourglass', 'family']
 const rootKey = 'gotree.treeRoot'
 const lookKey = 'gotree.treeLook'
+const styleKey = 'gotree.treeStyle'
 
-function storedLook(): TreeLook {
+type TreeStyle = 'classic' | 'lineage'
+const styles: TreeStyle[] = ['classic', 'lineage']
+
+function stored(key: string): string | null {
   try {
-    return localStorage.getItem(lookKey) === 'plain' ? 'plain' : 'leafy'
+    return localStorage.getItem(key)
   } catch {
-    return 'leafy'
+    return null
   }
 }
 
-function saveLook(look: TreeLook) {
+function save(key: string, value: string) {
   try {
-    localStorage.setItem(lookKey, look)
+    localStorage.setItem(key, value)
   } catch {
     // Without storage the choice lasts until the page is reloaded.
   }
 }
+
+const storedLook = (): TreeLook => (stored(lookKey) === 'plain' ? 'plain' : 'leafy')
+const storedStyle = (): TreeStyle => (stored(styleKey) === 'lineage' ? 'lineage' : 'classic')
 
 function remembered(): number | null {
   try {
@@ -44,12 +53,19 @@ function remembered(): number | null {
   }
 }
 
+const segment =
+  'flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md font-medium has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand-500'
+
 export function TreePage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const genId = useId()
   const [look, setLook] = useState<TreeLook>(storedLook)
+  const [style, setStyle] = useState<TreeStyle>(storedStyle)
   const modeName = useId()
+  const styleName = useId()
+  const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
+  const lineage = style === 'lineage'
 
   const view = (views.includes(params.get('view') as TreeView) ? params.get('view') : 'pedigree') as TreeView
   const generations = Math.min(10, Math.max(1, Number(params.get('gen')) || 4))
@@ -97,8 +113,8 @@ export function TreePage() {
 
   const index = useMemo(() => (tree.data ? indexGraph(tree.data) : null), [tree.data])
   const layout = useMemo(
-    () => (index ? layoutTree(index, { view, generations, bloodOnly }) : null),
-    [index, view, generations, bloodOnly],
+    () => (index ? layoutTree(index, { view, generations, bloodOnly, sizes: lineage ? LINEAGE_SIZES : undefined }) : null),
+    [index, view, generations, bloodOnly, lineage],
   )
   const root = index?.persons.get(index.rootId) ?? null
   const selected = selectedId !== null ? (index?.persons.get(selectedId) ?? null) : null
@@ -171,7 +187,7 @@ export function TreePage() {
             />
             {t('tree.bloodOnly')}
           </label>
-          {mode === 'chart' && (
+          {mode === 'chart' && !lineage && (
             <label className="flex min-h-11 items-center gap-2">
               <input
                 type="checkbox"
@@ -180,7 +196,7 @@ export function TreePage() {
                 onChange={(e) => {
                   const next = e.target.checked ? 'leafy' : 'plain'
                   setLook(next)
-                  saveLook(next)
+                  save(lookKey, next)
                 }}
               />
               {t('tree.leafy')}
@@ -189,18 +205,37 @@ export function TreePage() {
         </div>
       </div>
 
-      <fieldset className="flex gap-1 rounded-lg border border-slate-300 p-1 dark:border-slate-700">
-        <legend className="sr-only">{t('tree.display')}</legend>
-        {(['chart', 'list'] as const).map((m) => (
-          <label
-            key={m}
-            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md font-medium has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand-500"
-          >
-            <input type="radio" name={modeName} className="sr-only" checked={mode === m} onChange={() => set({ mode: m === 'list' ? 'list' : null })} />
-            {t(`tree.mode.${m}`)}
-          </label>
-        ))}
-      </fieldset>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <fieldset className="flex flex-1 gap-1 rounded-lg border border-slate-300 p-1 dark:border-slate-700">
+          <legend className="sr-only">{t('tree.display')}</legend>
+          {(['chart', 'list'] as const).map((m) => (
+            <label key={m} className={segment}>
+              <input type="radio" name={modeName} className="sr-only" checked={mode === m} onChange={() => set({ mode: m === 'list' ? 'list' : null })} />
+              {t(`tree.mode.${m}`)}
+            </label>
+          ))}
+        </fieldset>
+        {mode === 'chart' && (
+          <fieldset className="flex flex-1 gap-1 rounded-lg border border-slate-300 p-1 dark:border-slate-700">
+            <legend className="sr-only">{t('tree.style')}</legend>
+            {styles.map((s) => (
+              <label key={s} className={segment}>
+                <input
+                  type="radio"
+                  name={styleName}
+                  className="sr-only"
+                  checked={style === s}
+                  onChange={() => {
+                    setStyle(s)
+                    save(styleKey, s)
+                  }}
+                />
+                {t(`tree.styles.${s}`)}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </div>
 
       <p role="status" className="text-sm text-slate-600 dark:text-slate-400">
         {tree.isPending
@@ -222,7 +257,8 @@ export function TreePage() {
                 selectedId={selectedId}
                 onSelect={(id) => set({ sel: String(id) })}
                 onCenter={centerOn}
-                look={look}
+                look={lineage ? 'lineage' : look}
+                title={auth.data?.tree?.name}
               />
             </div>
           ) : (
