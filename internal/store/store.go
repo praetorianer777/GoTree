@@ -34,6 +34,9 @@ type Actor struct {
 	UserID int64
 	TreeID int64
 	Role   string
+	// TokenName names the API token the request came with; empty for a
+	// browser session. It is recorded with every change.
+	TokenName string
 }
 
 // CanEdit reports whether the actor may change data in the tree.
@@ -144,10 +147,14 @@ func (s *Store) logChange(ctx context.Context, q queryer, a Actor, entity string
 		return err
 	}
 	_, err = q.ExecContext(ctx, `
-		INSERT INTO change_log (tree_id, user_id, entity_type, entity_id, action, before_json, after_json, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.TreeID, nullID(a.UserID), entity, id, action, b, aj, s.now())
+		INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, before_json, after_json, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.TreeID, nullID(a.UserID), a.tokenName(), entity, id, action, b, aj, s.now())
 	return err
+}
+
+func (a Actor) tokenName() sql.NullString {
+	return sql.NullString{String: a.TokenName, Valid: a.TokenName != ""}
 }
 
 // requireInTree returns ErrNotFound-wrapping validation errors when id does

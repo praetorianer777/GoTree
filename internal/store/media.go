@@ -121,7 +121,7 @@ type PortraitInput struct {
 	RegionID *int64 `json:"regionId"`
 }
 
-var mediaEntityTables = map[string]string{"person": "persons", "event": "events", "family": "families", "source": "sources", "heirloom": "heirlooms"}
+var mediaEntityTables = map[string]string{"person": "persons", "event": "events", "family": "families", "source": "sources", "heirloom": "heirlooms", "story": "stories"}
 
 func (s *Store) checkMediaLink(ctx context.Context, q queryer, a Actor, l MediaLinkInput) error {
 	table, ok := mediaEntityTables[l.EntityType]
@@ -145,35 +145,11 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 				return err
 			}
 		}
-		var id int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ?`, a.TreeID, in.SHA256).Scan(&id)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			title := strings.TrimSuffix(in.OriginalName, extOf(in.OriginalName))
-			now := s.now()
-			res, err := tx.ExecContext(ctx, `
-				INSERT INTO media (tree_id, sha256, mime, kind, size, original_name, width, height, orientation, title,
-					taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				a.TreeID, in.SHA256, in.Mime, in.Kind, in.Size, in.OriginalName, in.Width, in.Height, max(in.Orientation, 1),
-				title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID))
-			if err != nil {
-				return err
-			}
-			id, _ = res.LastInsertId()
-			for _, r := range in.Regions {
-				if validRegion(r) {
-					if _, err := tx.ExecContext(ctx, `
-						INSERT INTO media_regions (media_id, name, x, y, w, h, source) VALUES (?, ?, ?, ?, ?, ?, 'xmp')`,
-						id, truncate(r.Name, 200), r.X, r.Y, r.W, r.H); err != nil {
-						return err
-					}
-				}
-			}
-			created = true
-		case err != nil:
+		id, isNew, err := s.insertMedia(ctx, tx, a, in)
+		if err != nil {
 			return err
 		}
+		created = isNew
 		if link != nil {
 			if err := insertMediaLink(ctx, tx, id, *link); err != nil {
 				return err
@@ -188,6 +164,37 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 		return nil
 	})
 	return m, created, err
+}
+
+// insertMedia adds a stored file to the tree, or finds the medium that
+// already has the same content.
+func (s *Store) insertMedia(ctx context.Context, tx *sql.Tx, a Actor, in NewMedia) (id int64, created bool, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ?`, a.TreeID, in.SHA256).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, false, err
+	}
+	title := strings.TrimSuffix(in.OriginalName, extOf(in.OriginalName))
+	now := s.now()
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO media (tree_id, sha256, mime, kind, size, original_name, width, height, orientation, title,
+			taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.TreeID, in.SHA256, in.Mime, in.Kind, in.Size, in.OriginalName, in.Width, in.Height, max(in.Orientation, 1),
+		title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID))
+	if err != nil {
+		return 0, false, err
+	}
+	id, _ = res.LastInsertId()
+	for _, r := range in.Regions {
+		if validRegion(r) {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO media_regions (media_id, name, x, y, w, h, source) VALUES (?, ?, ?, ?, ?, ?, 'xmp')`,
+				id, truncate(r.Name, 200), r.X, r.Y, r.W, r.H); err != nil {
+				return 0, false, err
+			}
+		}
+	}
+	return id, true, nil
 }
 
 func extOf(name string) string {
@@ -228,7 +235,7 @@ func (s *Store) getMedia(ctx context.Context, q queryer, a Actor, id int64) (Med
 	err := q.QueryRowContext(ctx, `
 		SELECT id, sha256, orientation, mime, kind, size, original_name, width, height, title, date_raw, description,
 			transcript, taken_at, gps_lat, gps_lng, created_at, updated_at
-		FROM media WHERE id = ? AND tree_id = ?`, id, a.TreeID).Scan(
+		FROM media m WHERE id = ? AND tree_id = ?`+hiddenMedia(a), id, a.TreeID).Scan(
 		&m.ID, &m.SHA256, &m.Orientation, &m.Mime, &m.Kind, &m.Size, &m.OriginalName, &w, &h, &m.Title, &m.DateRaw,
 		&m.Description, &m.Transcript, &m.TakenAt, &lat, &lng, &m.CreatedAt, &m.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -303,6 +310,7 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 				WHEN 'event' THEN (SELECT type || CASE WHEN custom_label <> '' THEN ':' || custom_label ELSE '' END FROM events WHERE id = l.entity_id)
 				WHEN 'source' THEN (SELECT title FROM sources WHERE id = l.entity_id)
 				WHEN 'heirloom' THEN (SELECT name FROM heirlooms WHERE id = l.entity_id)
+				WHEN 'story' THEN (SELECT title FROM stories WHERE id = l.entity_id)
 			END
 		FROM media_links l WHERE l.media_id = ? ORDER BY l.entity_type, l.entity_id`, mediaID)
 	if err != nil {
@@ -344,7 +352,7 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 		switch l.EntityType {
 		case "event":
 			l.Label = extra[i] + "|" + name
-		case "source", "heirloom":
+		case "source", "heirloom", "story":
 			l.Label = extra[i]
 		default:
 			l.Label = name
@@ -363,13 +371,13 @@ func (s *Store) ListMedia(ctx context.Context, a Actor, entityType string, entit
 	var err error
 	if entityType == "" {
 		rows, err = s.DB.QueryContext(ctx, `
-			SELECT id, kind, mime, title, width, height FROM media WHERE tree_id = ?
+			SELECT id, kind, mime, title, width, height FROM media m WHERE tree_id = ?`+hiddenMedia(a)+`
 			ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, a.TreeID, limit, max(offset, 0))
 	} else {
 		rows, err = s.DB.QueryContext(ctx, `
 			SELECT m.id, m.kind, m.mime, m.title, m.width, m.height
 			FROM media_links l JOIN media m ON m.id = l.media_id
-			WHERE m.tree_id = ? AND l.entity_type = ? AND l.entity_id = ?
+			WHERE m.tree_id = ? AND l.entity_type = ? AND l.entity_id = ?`+hiddenMedia(a)+`
 			ORDER BY l.sort_order, m.id LIMIT ? OFFSET ?`, a.TreeID, entityType, entityID, limit, max(offset, 0))
 	}
 	if err != nil {
@@ -648,4 +656,14 @@ func (s *Store) Region(ctx context.Context, a Actor, mediaID, regionID int64) (M
 		return MediaRegion{}, ErrNotFound
 	}
 	return r, err
+}
+
+// hiddenMedia is a condition on media m that leaves out, for those who may
+// not edit the tree, recordings and photos of private stories.
+func hiddenMedia(a Actor) string {
+	if a.CanEdit() {
+		return ""
+	}
+	return ` AND NOT EXISTS (SELECT 1 FROM media_links pl JOIN stories ps ON ps.id = pl.entity_id
+		WHERE pl.media_id = m.id AND pl.entity_type = 'story' AND ps.privacy = 'private')`
 }

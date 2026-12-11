@@ -35,9 +35,10 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 }
 
 /** Uploads one file as multipart form data ("file"). */
-export async function uploadFile<T>(path: string, file: File): Promise<T> {
+export async function uploadFile<T>(path: string, file: File, extra: Record<string, File> = {}): Promise<T> {
   const body = new FormData()
   body.append('file', file)
+  for (const [field, f] of Object.entries(extra)) body.append(field, f)
   const res = await fetch(`/api${path}`, { method: 'POST', body, headers: { Accept: 'application/json' } })
   if (!res.ok) {
     let message = res.statusText
