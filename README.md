@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo-readme.jpg" alt="GoTree — Go-powered genealogy software" width="360">
+  <img src="assets/logo.svg" alt="GoTree — Go-powered genealogy software" width="300">
 </p>
 
 # GoTree

@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 10 470 470" role="img" aria-labelledby="gt-title">
+  <title id="gt-title">GoTree</title>
+  <defs>
+    <linearGradient id="gt-wood" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="440" y2="0">
+      <stop offset="0" stop-color="#1F6F96"/>
+      <stop offset=".5" stop-color="#2683A6"/>
+      <stop offset="1" stop-color="#2BA08A"/>
+    </linearGradient>
+    <clipPath id="gt-hide">
+      <path d="M0 0H244C238 120 236 300 246 480H0Z"/>
+    </clipPath>
+    <symbol id="gt-face-b" viewBox="-22 -22 44 44">
+      <circle r="20" fill="#2477A0"/>
+      <circle r="16" fill="#8DD3EC"/>
+      <circle cx="-11" cy="-12" r="4.5" fill="#8DD3EC" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="11" cy="-12" r="4.5" fill="#8DD3EC" stroke="#1B4D6E" stroke-width="1.5"/>
+      <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#8DD3EC"/>
+      <path d="M-7 15a7 6 0 0 1 14 0z" fill="#fff"/>
+      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
+      <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
+      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></symbol>
+    <symbol id="gt-face-s" viewBox="-22 -22 44 44">
+      <circle r="20" fill="#2A9D8F"/>
+      <circle r="16" fill="#D8BFA0"/>
+      <circle cx="-11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+      <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#D8BFA0"/>
+      
+      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
+      <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
+      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></symbol>
+  </defs>
+  <g id="canopy">
+  <g id="branches" fill="none" stroke="url(#gt-wood)" stroke-linecap="round">
+    <path class="gt-br" style="--d:0" d="M236 262Q204 216.8 196 162" stroke-width="16" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M196 162Q175.2 136 146 120" stroke-width="7" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M196 162Q187.4 129.4 192 96" stroke-width="9" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M192 96Q205.3 63.2 232 40" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M192 96Q170.1 72.8 140 62" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M205 178Q211.2 142.3 236 116" stroke-width="5" pathLength="1"/>
+    <path class="gt-br" style="--d:0" d="M236 268Q192.4 224.8 134 206" stroke-width="12" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M134 206Q96.4 160.6 90 102" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M112 158Q88 139.9 58 138" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M134 206Q91.6 189 46 186" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M160 220Q136 193.6 124 160" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M110 205Q91.7 222.7 68 232" stroke-width="5" pathLength="1"/>
+    <path class="gt-br" style="--d:0" d="M252 262Q288 222 302 170" stroke-width="16" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M302 170Q302.6 132.1 286 98" stroke-width="7" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M302 170Q313.4 138.4 334 112" stroke-width="9" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M334 112Q328.3 83.8 336 56" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M334 112Q361.8 108.2 386 94" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M290 140Q281 89.3 296 40" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M282 196Q276.3 171.4 260 152" stroke-width="5" pathLength="1"/>
+    <path class="gt-br" style="--d:3" d="M360 102Q393.2 107.3 418 130" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:0" d="M254 270Q296.2 238.7 348 230" stroke-width="12" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M348 230Q366.4 193.2 366 152" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M348 230Q387.2 212.8 430 212" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M392 220Q408 197.4 412 170" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M348 230Q376.4 256.9 414 268" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:1" d="M300 252Q299 244 298 236" stroke-width="6" pathLength="1"/>
+    <path class="gt-br" style="--d:2" d="M296 250Q304.6 225.4 322 206" stroke-width="4" pathLength="1"/>
+    <path class="gt-br" style="--d:0" d="M262 300Q315.4 293.5 366 312" stroke-width="9" pathLength="1"/>
+  </g>
+  <g id="nodes" fill="url(#gt-wood)">
+    <circle class="gt-node" style="--d:2" cx="140" cy="62" r="17"/>
+    <circle class="gt-node" style="--d:2.1" cx="124" cy="160" r="10"/>
+    <circle class="gt-node" style="--d:2.2" cx="58" cy="138" r="13"/>
+    <circle class="gt-node" style="--d:2.3" cx="68" cy="232" r="14"/>
+    <circle class="gt-node" style="--d:2" cx="236" cy="116" r="12"/>
+    <circle class="gt-node" style="--d:3.1" cx="296" cy="40" r="11"/>
+    <circle class="gt-node" style="--d:3.2" cx="418" cy="130" r="14"/>
+    <circle class="gt-node" style="--d:3.3" cx="412" cy="170" r="11"/>
+    <circle class="gt-node" style="--d:3" cx="190" cy="36" r="9"/>
+    <circle class="gt-node" style="--d:2.1" cx="322" cy="206" r="9"/>
+  </g>
+  <g id="portraits">
+    <g transform="translate(232 36)"><use class="gt-portrait" style="--d:3.2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(90 100)"><use class="gt-portrait" style="--d:2.3" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(146 120)"><use class="gt-portrait" style="--d:2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(44 186)"><use class="gt-portrait" style="--d:2.1" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(298 234)"><use class="gt-portrait" style="--d:2.2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(336 52)"><use class="gt-portrait" style="--d:3.3" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(286 96)"><g class="gt-portrait gt-wink" style="--d:2">
+      <circle r="20" fill="#2A9D8F"/>
+      <circle r="16" fill="#D8BFA0"/>
+      <circle cx="-11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+      <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#D8BFA0"/>
+      
+      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
+      <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
+      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></g></g>
+    <g transform="translate(388 92)"><use class="gt-portrait" style="--d:3.1" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(260 150)"><use class="gt-portrait" style="--d:2.2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(366 150)"><use class="gt-portrait" style="--d:2.3" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(430 212)"><use class="gt-portrait" style="--d:2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(414 268)"><use class="gt-portrait" style="--d:2.1" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+    <g transform="translate(366 312)"><use class="gt-portrait" style="--d:1.2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
+  </g>
+  </g>
+  <g id="gopher" clip-path="url(#gt-hide)">
+    <g class="gt-peek">
+      <g transform="translate(140 342) rotate(9) scale(.86)">
+        <g id="gopher-feet">
+          <ellipse cx="-30" cy="112" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse cx="38" cy="116" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-width="4" stroke-linejoin="round" transform="rotate(-20 38 116)"/>
+        </g>
+        <g id="gopher-ears">
+          <circle cx="-56" cy="-92" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="-56" cy="-92" r="6" fill="#2F7FA3"/>
+          <circle cx="50" cy="-118" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="50" cy="-118" r="6" fill="#2F7FA3"/>
+        </g>
+        <path id="gopher-body" d="M-66 -62C-68 -110 -30 -128 4 -128C44 -128 72 -106 72 -62L74 58C74 98 44 114 6 114C-38 114 -66 96 -68 56Z" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
+        <path id="gopher-belly" d="M24 -18C52 -18 64 12 64 44C64 82 48 102 22 102C-4 102 -16 78 -16 42C-16 8 -2 -18 24 -18Z" fill="#FFFFFF"/>
+        <g id="gopher-cheeks" fill="#F4A261" opacity=".85">
+          <ellipse cx="-40" cy="-30" rx="10" ry="6"/>
+          <ellipse cx="50" cy="-40" rx="10" ry="6"/>
+        </g>
+        <g id="gopher-eyes">
+          <g class="gt-eye">
+            <circle cx="-28" cy="-72" r="25" fill="#fff" stroke="#1B4D6E" stroke-width="4.5"/>
+            <g class="gt-pupil" fill="#1B4D6E"><circle cx="-19" cy="-78" r="9.5"/><circle cx="-16" cy="-81" r="3" fill="#fff"/></g>
+          </g>
+          <g class="gt-eye">
+            <circle cx="30" cy="-82" r="25" fill="#fff" stroke="#1B4D6E" stroke-width="4.5"/>
+            <g class="gt-pupil" fill="#1B4D6E"><circle cx="39" cy="-88" r="9.5"/><circle cx="42" cy="-91" r="3" fill="#fff"/></g>
+          </g>
+        </g>
+        <g id="gopher-nose">
+          <ellipse cx="4" cy="-44" rx="17" ry="12" fill="#F2B37A" stroke="#1B4D6E" stroke-width="3.5"/>
+          <ellipse cx="4" cy="-51" rx="9" ry="6" fill="#1B4D6E"/>
+        </g>
+        <path id="gopher-teeth" d="M-3 -34h12v9a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3z" fill="#fff" stroke="#1B4D6E" stroke-width="3"/>
+      </g>
+    </g>
+  </g>
+  <g id="trunk">
+    <path d="M136 462C178 457 202 442 212 412C220 382 218 332 216 292C214 270 214 254 212 242L214 222C226 232 238 244 244 252C252 244 264 236 278 228L272 248C270 262 272 282 272 312C272 352 278 400 302 428C318 446 340 456 362 462C332 467 306 462 292 455C286 464 276 472 262 476C254 466 249 459 244 453C220 464 180 468 136 462Z" fill="url(#gt-wood)"/>
+    <g class="gt-grain" fill="none" stroke="#9FD3E0" stroke-opacity=".45" stroke-width="3" stroke-linecap="round">
+      <path d="M236 452C242 410 232 360 234 300C235 285 234 272 236 262"/><path d="M254 446C258 404 250 350 254 300C256 285 254 272 256 262"/><path d="M226 424C218 410 206 444 176 456"/><path d="M278 420C288 440 306 450 330 458"/>
+    </g>
+  </g>
+  <g id="gopher-paws" transform="translate(140 342) rotate(9) scale(.86)">
+    <path class="gt-paw" d="M76 -96C88 -106 106 -100 106 -88C106 -76 92 -72 80 -76Z" fill="#F4A261" stroke="#1B4D6E" stroke-width="4.5" stroke-linejoin="round"/>
+        <path class="gt-paw" d="M44 10C62 -2 88 -10 106 -10C120 -10 122 6 110 12C94 20 70 26 54 27C40 28 34 16 44 10Z" fill="#F4A261" stroke="#1B4D6E" stroke-width="4.5" stroke-linejoin="round"/>
+  </g>
+</svg>

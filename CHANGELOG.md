@@ -9,6 +9,12 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Vector logo: the gopher hugging a family tree whose branches end in gopher portraits, as
+  `assets/logo-mark.svg`, `assets/logo.svg` with the wordmark and `assets/logo-on-dark.svg` for dark
+  surfaces; the favicon, app icons and README logo are now drawn from it. An animated version for the
+  login page grows the tree, lets the gopher peek out from behind the trunk and then only blinks now
+  and then; with reduced motion it shows the finished logo (#68)
+
 - API tokens for scripts and companion apps: create them under Settings with a name, read or edit
   access (never more than your own) and an optional end date; each is bound to one tree, shown once,
   stored only as a hash, shows when it was last used and can be revoked. Send it as
