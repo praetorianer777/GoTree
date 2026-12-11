@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -156,18 +157,39 @@ func (s *Server) cookie(r *http.Request, value string, maxAge int) *http.Cookie 
 	}
 }
 
-// requireSession rejects requests without a valid session in a tree.
+// requireSession rejects requests without a valid session in a tree. A
+// bearer token stands in for the cookie; failed tokens count against the
+// client address like failed logins.
 func (s *Server) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(sessionCookie)
-		if err != nil {
-			writeError(w, http.StatusUnauthorized, "not logged in")
-			return
-		}
-		sess, err := s.Store.SessionByToken(r.Context(), c.Value)
-		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusUnauthorized, "not logged in")
-			return
+		var sess store.Session
+		var err error
+		if token, ok := bearerToken(r); ok {
+			ip := clientIP(r)
+			if !s.tokenThrottle.allow(ip) {
+				w.Header().Set("Retry-After", "900")
+				writeError(w, http.StatusTooManyRequests, "too many failed token attempts, try again later")
+				return
+			}
+			sess, err = s.Store.SessionByAPIToken(r.Context(), token)
+			if errors.Is(err, store.ErrNotFound) {
+				s.tokenThrottle.fail(ip)
+				s.Log.Warn("failed API token", "ip", ip)
+				w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+				writeError(w, http.StatusUnauthorized, "invalid, expired or revoked API token")
+				return
+			}
+		} else {
+			c, cerr := r.Cookie(sessionCookie)
+			if cerr != nil {
+				writeError(w, http.StatusUnauthorized, "not logged in")
+				return
+			}
+			sess, err = s.Store.SessionByToken(r.Context(), c.Value)
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusUnauthorized, "not logged in")
+				return
+			}
 		}
 		if err != nil {
 			writeStoreError(w, s.Log, err)
@@ -179,6 +201,44 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, sess)))
 	})
+}
+
+// requireBrowserSession refuses API tokens, so a leaked token cannot be
+// used to mint more of them.
+func requireBrowserSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sessionFrom(r.Context()).TokenID != 0 {
+			writeError(w, http.StatusForbidden, "API tokens cannot manage API tokens; sign in")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// bearerToken returns the token of an "Authorization: Bearer" header.
+func bearerToken(r *http.Request) (string, bool) {
+	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+	return strings.TrimSpace(token), true
+}
+
+// skipCSRFForBearer applies the cross-origin check to cookie requests only.
+// A bearer request carries no ambient credential a foreign page could ride
+// on, and browsers cannot add the header cross-origin without a CORS
+// preflight, which this server never grants.
+func skipCSRFForBearer(protect func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		protected := protect(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, ok := bearerToken(r); ok {
+				next.ServeHTTP(w, r)
+				return
+			}
+			protected.ServeHTTP(w, r)
+		})
+	}
 }
 
 // requireEditor lets viewers read but not change anything.

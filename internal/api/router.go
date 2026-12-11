@@ -26,13 +26,19 @@ type Server struct {
 	Frontend fs.FS
 	Log      *slog.Logger
 
-	throttle *loginThrottle
+	throttle      *loginThrottle
+	tokenThrottle *loginThrottle
 }
 
 // Handler builds the complete HTTP handler.
 func (s *Server) Handler() http.Handler {
 	if s.throttle == nil {
 		s.throttle = newLoginThrottle()
+	}
+	// Separate from the login throttle, so a script with a stale token
+	// does not lock its owner out of the browser.
+	if s.tokenThrottle == nil {
+		s.tokenThrottle = newLoginThrottle()
 	}
 
 	r := chi.NewRouter()
@@ -44,14 +50,21 @@ func (s *Server) Handler() http.Handler {
 		// Refuses state-changing requests from other origins (CSRF), based on
 		// Sec-Fetch-Site and Origin; same-origin requests and non-browser
 		// clients pass.
-		r.Use(http.NewCrossOriginProtection().Handler)
+		r.Use(skipCSRFForBearer(http.NewCrossOriginProtection().Handler))
 
 		r.Get("/health", s.health)
 		r.Get("/auth/state", s.authState)
 		r.Post("/auth/setup", s.setup)
 		r.Post("/auth/login", s.login)
 		r.Post("/auth/logout", s.logout)
+		r.Get("/openapi.json", s.openAPI)
 		s.shareRoutes(r)
+
+		r.Group(func(r chi.Router) {
+			r.Use(s.requireSession)
+			r.Use(requireBrowserSession)
+			s.apiTokenRoutes(r)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireSession)

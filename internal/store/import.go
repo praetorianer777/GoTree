@@ -215,8 +215,8 @@ func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document,
 		}
 		summary, _ := json.Marshal(map[string]any{"source": doc.Source, "version": doc.Version, "counts": report.Counts})
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO change_log (tree_id, user_id, entity_type, entity_id, action, after_json, at)
-			VALUES (?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.TreeID, string(summary), im.now)
+			INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, after_json, at)
+			VALUES (?, ?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.tokenName(), a.TreeID, string(summary), im.now)
 		return err
 	})
 	report.DurationMS = s.Now().Sub(started).Milliseconds()

@@ -70,19 +70,7 @@ func (s *Store) CreateShareLink(ctx context.Context, a Actor, in ShareLinkInput)
 	} else {
 		in.RootPersonID = nil
 	}
-	var expires sql.NullString
-	if in.ExpiresOn != "" {
-		day, err := time.Parse(time.DateOnly, in.ExpiresOn)
-		switch {
-		case err != nil:
-			v.add("expiresOn", "must be a date")
-		case !day.After(s.Now().UTC().Add(-24 * time.Hour)):
-			v.add("expiresOn", "must not be in the past")
-		default:
-			// Through the end of that day, UTC.
-			expires = sql.NullString{String: day.Add(24 * time.Hour).Format(time.RFC3339Nano), Valid: true}
-		}
-	}
+	expires := s.expiresOn(&v, in.ExpiresOn)
 	if err := v.err(); err != nil {
 		return ShareLink{}, err
 	}
@@ -186,6 +174,23 @@ func (s *Store) shareLinks(ctx context.Context, q queryer, a Actor, where string
 		}
 	}
 	return links, nil
+}
+
+// expiresOn turns an optional YYYY-MM-DD into the end of that day, UTC.
+func (s *Store) expiresOn(v *validator, day string) sql.NullString {
+	if day == "" {
+		return sql.NullString{}
+	}
+	d, err := time.Parse(time.DateOnly, day)
+	switch {
+	case err != nil:
+		v.add("expiresOn", "must be a date")
+	case !d.After(s.Now().UTC().Add(-24 * time.Hour)):
+		v.add("expiresOn", "must not be in the past")
+	default:
+		return sql.NullString{String: d.Add(24 * time.Hour).Format(time.RFC3339Nano), Valid: true}
+	}
+	return sql.NullString{}
 }
 
 func strPtr(n sql.NullString) *string {
