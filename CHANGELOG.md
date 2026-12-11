@@ -100,6 +100,10 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Family tree: the leafy look with vines and parchment cards is gone; the chart now comes in two
+  styles, Classic with plain connectors and Lineage, and the "Leafy look" checkbox was removed
+  (#60)
+
 - A new version of GoTree no longer reloads open pages by itself; a notice offers to reload, so
   nothing being typed or uploaded is lost (#15)
 

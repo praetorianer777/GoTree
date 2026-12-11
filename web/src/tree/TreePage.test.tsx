@@ -26,8 +26,20 @@ const graph: TreeGraph = {
     '5': person(5, 'Mia'),
   },
   families: [
-    { id: 10, partner1Id: 2, partner2Id: 3, unionType: 'married', children: [{ personId: 1, relationPartner1: 'birth', relationPartner2: 'birth' }] },
-    { id: 11, partner1Id: 1, partner2Id: 4, unionType: 'married', children: [{ personId: 5, relationPartner1: 'birth', relationPartner2: 'birth' }] },
+    {
+      id: 10,
+      partner1Id: 2,
+      partner2Id: 3,
+      unionType: 'married',
+      children: [{ personId: 1, relationPartner1: 'birth', relationPartner2: 'birth' }],
+    },
+    {
+      id: 11,
+      partner1Id: 1,
+      partner2Id: 4,
+      unionType: 'married',
+      children: [{ personId: 5, relationPartner1: 'birth', relationPartner2: 'birth' }],
+    },
   ],
   truncated: false,
 }
@@ -43,7 +55,9 @@ describe('tree page', () => {
     expect(paul).toHaveAttribute('aria-current', 'true')
     expect(paul).toHaveAccessibleName(expect.stringContaining('Male'))
     // Only the root is in the tab order; arrow keys reach the others.
-    const tabbable = within(chart).getAllByRole('button').filter((b) => b.getAttribute('tabindex') === '0')
+    const tabbable = within(chart)
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('tabindex') === '0')
     expect(tabbable.map((b) => b.dataset.treePerson)).toEqual(['1'])
 
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/tree/1?up=2&down=2'))).toBe(true)
@@ -53,10 +67,39 @@ describe('tree page', () => {
     // which needs event.view, and jsdom leaves it null. Real clicks are
     // covered by the Playwright tests.
     fireEvent.click(within(chart).getByRole('button', { name: /^Eva Weber/ }))
-    await waitFor(() => expect(within(chart).getByRole('button', { name: /^Eva Weber/ })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() =>
+      expect(within(chart).getByRole('button', { name: /^Eva Weber/ })).toHaveAttribute('aria-pressed', 'true'),
+    )
     const panel = await screen.findByRole('region', { name: 'Eva Weber' })
     expect(within(panel).getByRole('button', { name: 'Center tree here' })).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Open page' })).toHaveAttribute('href', '/people/4')
+  })
+
+  it('switches to the lineage style and remembers it', async () => {
+    localStorage.clear()
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    const { unmount } = renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    await within(chart).findByRole('button', { name: /^Paul Weber/ })
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Lineage' }))
+    expect(await within(chart).findByRole('button', { name: /^Hans Weber Father/ })).toBeInTheDocument()
+    expect(within(chart).getByRole('button', { name: /^Mia Weber Child/ })).toBeInTheDocument()
+    expect(within(chart).getByRole('button', { name: /^Paul Weber Center of the tree/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    expect(within(chart).getByText('Weber family')).toBeInTheDocument()
+    expect(within(chart).getByText('Est. 1890')).toBeInTheDocument()
+    expect(within(chart).getByText('Generation I · Parents')).toBeInTheDocument()
+    expect(within(chart).getByText('Generation III · Children')).toBeInTheDocument()
+    expect(localStorage.getItem('gotree.treeStyle')).toBe('lineage')
+
+    unmount()
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    expect(await screen.findByRole('radio', { name: 'Lineage' })).toBeChecked()
+    localStorage.clear()
   })
 
   it('shows the same tree as nested lists', async () => {

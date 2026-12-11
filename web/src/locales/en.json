@@ -323,7 +323,30 @@
     "centerHere": "Center tree here",
     "openPage": "Open page",
     "addRelative": "Add a relative",
-    "leafy": "Leafy look"
+    "style": "Chart style",
+    "styles": {
+      "classic": "Classic",
+      "lineage": "Lineage"
+    },
+    "lineage": {
+      "title": "The family tree",
+      "subtitle": "A generational lineage",
+      "est": "Est. {{year}}",
+      "generation": "Generation {{numeral}} · {{name}}",
+      "rows": {
+        "up1": "Parents",
+        "up2": "Grandparents",
+        "up3": "Great-grandparents",
+        "up4": "Great-great-grandparents",
+        "upN": "{{count}}× great-grandparents",
+        "self": "{{name}}’s generation",
+        "down1": "Children",
+        "down2": "Grandchildren",
+        "down3": "Great-grandchildren",
+        "down4": "Great-great-grandchildren",
+        "downN": "{{count}}× great-grandchildren"
+      }
+    }
   },
   "citation": {
     "sources": "Sources",
