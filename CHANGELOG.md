@@ -9,6 +9,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- API tokens for scripts and companion apps: create them under Settings with a name, read or edit
+  access (never more than your own) and an optional end date; each is bound to one tree, shown once,
+  stored only as a hash, shows when it was last used and can be revoked. Send it as
+  `Authorization: Bearer`; failed attempts are throttled, and changes made with a token are logged
+  under its name. The API is described in OpenAPI at `/api/openapi.json`, with curl examples in
+  `docs/api.md` (#57)
+
 - Stories: diary entries, memories and anecdotes in Markdown with a date, place, kind, mood and
   author, linked to people, families and events, with recordings and their transcripts, photos and
   sources; a list with search and filters by person, kind, mood and year, a section on each person
