@@ -9,6 +9,12 @@ export async function login(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
 }
 
+/** Picks a theme from the account menu in the header. */
+export async function chooseTheme(page: Page, theme: 'System' | 'Light' | 'Dark') {
+  await page.getByRole('button', { name: /account menu/ }).click()
+  await page.getByRole('menuitemradio', { name: theme }).click()
+}
+
 /**
  * Content that is two-dimensional by nature and may be wider than a phone:
  * the tree canvas, the map, and anything the app marks with
@@ -21,16 +27,38 @@ export const reflowExempt = ['.react-flow', '.leaflet-container', '[data-reflow-
 /** The widest a block of running text may be, in rem. */
 export const maxMeasureRem = 60
 
+/** The smallest font size for visible text, in CSS px. */
+export const minFontPx = 14
+
+/**
+ * The only text allowed below `minFontPx`: credits and legal notices (the
+ * `text-legal` size), the attributions of the map and graph libraries, and
+ * the zoomable tree canvas, whose text is drawn at whatever size the user
+ * zooms to. SVG text scales with its viewBox and is never checked.
+ */
+export const smallTextExempt = [
+  '.text-legal',
+  '.leaflet-control-attribution',
+  '.react-flow__attribution',
+  '.react-flow__viewport',
+]
+
+/** The smallest line height of a paragraph, relative to its font size. */
+export const minParagraphLineHeight = 1.4
+
 /**
  * Fails with every problem the UI checks find on the current page: axe with
  * its full default rule set, non-text contrast, the measure of running text,
- * reflow at the current width, and a visible focus indicator on every tab stop.
+ * the smallest font size, the line height of paragraphs, reflow at the
+ * current width, and a visible focus indicator on every tab stop.
  */
 export async function expectAccessible(page: Page) {
   const problems = [
     ...(await axeProblems(page)),
     ...(await nonTextContrastProblems(page)),
     ...(await measureProblems(page)),
+    ...(await fontSizeProblems(page)),
+    ...(await lineHeightProblems(page)),
     ...(await reflowProblems(page)),
     ...(await focusProblems(page)),
   ]
@@ -125,6 +153,51 @@ export async function measureProblems(page: Page) {
     }
     return problems
   }, maxMeasureRem)
+}
+
+/**
+ * Visible text is at least `minFontPx`, apart from `smallTextExempt`. An
+ * element is checked when it holds text of its own, not only through its
+ * children.
+ */
+export async function fontSizeProblems(page: Page) {
+  await installUiTools(page)
+  return page.evaluate(
+    ({ minPx, exempt }) => {
+      const ui = window.__gtUi!
+      const exemptSelector = exempt.join(', ')
+      const problems: string[] = []
+      for (const el of document.body.querySelectorAll<HTMLElement>('*')) {
+        if (el.closest('svg') || el.closest(exemptSelector) || !ui.visible(el)) continue
+        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) continue
+        const size = parseFloat(getComputedStyle(el).fontSize)
+        if (size < minPx - 0.01) problems.push(`font size: ${ui.describe(el)} is ${size}px (min ${minPx}px)`)
+      }
+      return problems
+    },
+    { minPx: minFontPx, exempt: smallTextExempt },
+  )
+}
+
+/**
+ * Paragraphs have a line height of at least `minParagraphLineHeight` times
+ * their font size; "normal" counts as 1.2, about what browsers use.
+ */
+export async function lineHeightProblems(page: Page) {
+  await installUiTools(page)
+  return page.evaluate((min) => {
+    const ui = window.__gtUi!
+    const problems: string[] = []
+    for (const el of document.querySelectorAll<HTMLElement>('p')) {
+      if (!ui.visible(el) || !el.textContent!.trim()) continue
+      const style = getComputedStyle(el)
+      const size = parseFloat(style.fontSize)
+      const ratio = style.lineHeight === 'normal' ? 1.2 : parseFloat(style.lineHeight) / size
+      if (ratio < min - 0.005)
+        problems.push(`line height: ${ui.describe(el)} is ${ratio.toFixed(2)} (min ${min})`)
+    }
+    return problems
+  }, minParagraphLineHeight)
 }
 
 /**
