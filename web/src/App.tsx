@@ -17,6 +17,7 @@ import { RelationshipPage } from './pages/RelationshipPage'
 import { ResearchPage } from './pages/ResearchPage'
 import { TranscribePage } from './pages/TranscribePage'
 import { TranscriptionPage } from './pages/TranscriptionPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { SharingPage } from './pages/SharingPage'
 import { ShareApp } from './share/ShareApp'
 import { ImportExportPage } from './pages/ImportExportPage'
@@ -64,6 +65,7 @@ function AuthedApp() {
           <Route path="transcribe/:id" element={<TranscriptionPage />} />
           <Route path="sharing" element={<SharingPage />} />
           <Route path="import-export" element={<ImportExportPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
