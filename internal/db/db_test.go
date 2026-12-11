@@ -203,3 +203,44 @@ func TestStoryMigrationKeepsLinks(t *testing.T) {
 		t.Errorf("%d links left after deleting the heirloom and the story", n)
 	}
 }
+
+// Migration 11 adds a column to change_log; going down must drop it again
+// without losing the log.
+func TestAPITokenMigrationGoesDownAndUp(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'u', 'x', '', '')`,
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO api_tokens (user_id, tree_id, name, token_hash, role, created_at) VALUES (1, 1, 'app', x'00', 'read', '')`,
+		`INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, at) VALUES (1, 1, 'app', 'person', 1, 'create', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := provider.DownTo(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM change_log`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("change_log after down: %d rows, %v", n, err)
+	}
+	if _, err := conn.ExecContext(ctx, `SELECT token_name FROM change_log`); err == nil {
+		t.Error("token_name survived the down migration")
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM api_tokens`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("api_tokens after up: %d rows, %v", n, err)
+	}
+}
