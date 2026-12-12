@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useThemeChoice, type Theme } from '../lib/theme'
-import { ChevronDownIcon, DarkThemeIcon, LightThemeIcon, LogOutIcon, SystemThemeIcon } from './icons'
+import { ChevronDownIcon, DarkThemeIcon, LightThemeIcon, LogOutIcon, SettingsIcon, SystemThemeIcon } from './icons'
 
 const themes: { value: Theme; Icon: () => ReactNode }[] = [
   { value: 'system', Icon: SystemThemeIcon },
@@ -23,9 +24,8 @@ interface Props {
 
 /**
  * The account controls in the header, as a WAI-ARIA menu button: who is
- * signed in, the theme, and logging out. Items are found by their role, so a
- * new entry (a link to the settings, say) only needs `role="menuitem"` and
- * `tabIndex={-1}`.
+ * signed in, the theme, the settings and logging out. Items are found by
+ * their role, so a new entry only needs `role="menuitem"` and `tabIndex={-1}`.
  */
 export function AccountMenu({ name, onLogOut }: Props) {
   const { t } = useTranslation()
@@ -166,6 +166,10 @@ export function AccountMenu({ name, onLogOut }: Props) {
               ))}
             </fieldset>
             <hr className="my-2 border-slate-200 dark:border-slate-700" />
+            <Link to="/settings" role="menuitem" tabIndex={-1} onClick={() => close(false)} className={item}>
+              <SettingsIcon />
+              {t('account.settings')}
+            </Link>
             <button
               type="button"
               role="menuitem"

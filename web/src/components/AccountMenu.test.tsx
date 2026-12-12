@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../test/axe'
 import { mockApi, renderApp } from '../test/render'
@@ -9,10 +10,14 @@ function setup() {
   const onLogOut = vi.fn()
   const user = userEvent.setup()
   const result = render(
-    <div>
+    <MemoryRouter>
       <AccountMenu name="Anna Weber" onLogOut={onLogOut} />
       <button type="button">Elsewhere</button>
-    </div>,
+      <Routes>
+        <Route path="/" element={null} />
+        <Route path="/settings" element={<h1>Settings page</h1>} />
+      </Routes>
+    </MemoryRouter>,
   )
   const button = screen.getByRole('button', { name: 'Anna Weber, account menu' })
   return { ...result, onLogOut, user, button }
@@ -54,6 +59,8 @@ describe('account menu', () => {
     expect(system).toHaveFocus()
     await user.keyboard('{ArrowUp}')
     expect(logOut).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toHaveFocus()
     await user.keyboard('{Home}')
     expect(system).toHaveFocus()
     await user.keyboard('d')
@@ -94,6 +101,16 @@ describe('account menu', () => {
     await user.keyboard('{Home}{Enter}')
     expect(document.documentElement).not.toHaveClass('dark')
     expect(localStorage.getItem('gotree-theme')).toBeNull()
+  })
+
+  it('opens the settings', async () => {
+    const { user, button } = setup()
+    await user.click(button)
+    const settings = screen.getByRole('menuitem', { name: 'Settings' })
+    expect(settings).toHaveAttribute('href', '/settings')
+    await user.click(settings)
+    expect(screen.getByRole('heading', { name: 'Settings page' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('logs out', async () => {

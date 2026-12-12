@@ -11,7 +11,8 @@
   },
   "account": {
     "menu": "{{name}}, account menu",
-    "signedIn": "Signed in as"
+    "signedIn": "Signed in as",
+    "settings": "Settings"
   },
   "nav": {
     "dashboard": "Home",
