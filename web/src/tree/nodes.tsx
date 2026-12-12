@@ -61,7 +61,7 @@ export function PersonNode({ data }: NodeProps<Node<PersonNodeData>>) {
           'overflow-hidden rounded-2xl pl-3.5 shadow-md shadow-slate-900/10 hover:shadow-lg dark:shadow-black/40',
           data.root
             ? 'border-2 border-brand-700 bg-linear-to-br from-brand-50 to-white dark:border-brand-100 dark:from-brand-800 dark:to-slate-900'
-            : 'border border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900',
+            : 'border border-slate-500 bg-white dark:border-slate-500 dark:bg-slate-900',
           data.selected ? 'ring-4 ring-brand-500/60' : '',
         ].join(' ')}
       >

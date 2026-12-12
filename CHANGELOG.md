@@ -101,6 +101,11 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Accessibility: the outlines of inputs, buttons and tree cards reach 3:1 contrast in both themes,
+  running text keeps a readable line length on wide screens, and long names no longer push pages
+  sideways at 320px; the end-to-end tests now check contrast, line length, reflow and visible
+  focus on every page they visit (#61)
+
 - A data directory whose path contains `#` or `?` no longer opens the wrong database file (#19)
 
 ### Changed

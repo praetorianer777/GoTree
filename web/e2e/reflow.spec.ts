@@ -43,6 +43,21 @@ test('the main pages reflow at 320 px without scrolling sideways', async ({ page
       },
     })
   ).json()
+  const story = await (
+    await api.post('/api/stories', {
+      data: {
+        title: `The long winter of ${surname}`,
+        text: note,
+        date: '1910',
+        placeId: null,
+        kind: 'memory',
+        mood: '',
+        authorId: null,
+        privacy: 'family',
+        links: [{ entityType: 'person', entityId: anna.id }],
+      },
+    })
+  ).json()
 
   const paths = [
     '/',
@@ -55,6 +70,8 @@ test('the main pages reflow at 320 px without scrolling sideways', async ({ page
     '/map',
     '/sources',
     `/sources/${source.id}`,
+    '/stories',
+    `/stories/${story.id}`,
     '/heirlooms',
     `/heirlooms/${heirloom.id}`,
     '/media',
@@ -65,6 +82,7 @@ test('the main pages reflow at 320 px without scrolling sideways', async ({ page
     '/transcribe/new',
     '/sharing',
     '/import-export',
+    '/settings',
   ]
   for (const path of paths) {
     await test.step(path, async () => {
