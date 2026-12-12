@@ -54,7 +54,7 @@ export function SharingPage() {
               : t('sharing.count', { count: links.data.length })}
       </p>
       {links.data && links.data.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {links.data.map((l) => (
             <li key={l.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
@@ -142,7 +142,7 @@ function CreatedLink({ link, onDone }: { link: ShareLink; onDone: () => void }) 
         readOnly
         value={url}
         onFocus={(e) => e.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
+        className="block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
       />
       <div className="flex flex-wrap gap-2">
         <Button

@@ -37,7 +37,7 @@ export function FindingList({ report, currentPersonId }: Props) {
     },
   })
   return (
-    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+    <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
       {report.findings.map((f, i) => {
         const people = [f.personId, f.otherPersonId].filter(
           (id): id is number => id !== undefined && id !== currentPersonId,
@@ -62,7 +62,7 @@ export function FindingList({ report, currentPersonId }: Props) {
                     <Link
                       key={id}
                       to={`/people/${id}`}
-                      className="inline-flex min-h-11 items-center text-brand-700 underline dark:text-brand-100"
+                      className="inline-flex min-h-control items-center text-brand-700 underline dark:text-brand-100"
                     >
                       {fullName(report.persons[id] ?? { givenNames: '', surname: '' }) ?? t('person.unknown')}
                     </Link>
@@ -71,7 +71,7 @@ export function FindingList({ report, currentPersonId }: Props) {
               )}
             </div>
             {report.taskIds[f.origin] ? (
-              <Link to="/research" className="inline-flex min-h-11 shrink-0 items-center text-sm text-slate-600 underline dark:text-slate-400">
+              <Link to="/research" className="inline-flex min-h-control shrink-0 items-center text-sm text-slate-600 underline dark:text-slate-400">
                 {t('research.taskExists')}
               </Link>
             ) : (

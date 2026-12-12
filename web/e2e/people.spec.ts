@@ -3,7 +3,7 @@ import { expectAccessible, login, unique } from './helpers'
 
 test('login page is accessible', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expectAccessible(page)
 })
 

@@ -83,9 +83,9 @@ function neighbour(nodes: LayoutNode[], from: LayoutNode, key: string): LayoutNo
   return best
 }
 
-/** The chart's background colour per style, light and dark. */
+/** The chart's background colour per style, light and dark. Classic follows the theme; Lineage keeps its parchment. */
 const grounds = {
-  classic: ['#faf7ef', '#0f1510'],
+  classic: ['var(--gt-n-50)', 'var(--gt-n-950)'],
   lineage: ['#FAF6EC', '#16140e'],
 }
 
@@ -233,7 +233,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
       type: 'smoothstep',
       pathOptions: { borderRadius: 14 },
       focusable: false,
-      style: { strokeWidth: 2, stroke: dark ? '#a59a82' : '#7b715f' },
+      style: { strokeWidth: 2, stroke: dark ? 'var(--gt-n-400)' : 'var(--gt-n-500)' },
     }))
   }, [layout, lineage, dark])
   const ground = grounds[lineage ? 'lineage' : 'classic'][dark ? 1 : 0]
@@ -270,7 +270,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
           bgColor={ground}
           gap={20}
           size={1.5}
-          color={lineage ? ground : dark ? '#2a3128' : '#cdc3ad'}
+          color={lineage ? ground : dark ? 'var(--gt-n-800)' : 'var(--gt-n-300)'}
         />
         <Panel position="top-left" className="!m-2 w-[min(20rem,calc(100%-1rem))]">
           <TreeSearch
@@ -291,9 +291,13 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
           ariaLabel={t('tree.minimap')}
           nodeBorderRadius={8}
           nodeColor={(n) =>
-            n.type === 'person' ? (dark ? '#5d5444' : '#cdc3ad') : n.type === 'lineage-person' ? (dark ? '#7a6431' : '#DDBF72') : 'transparent'
+            n.type === 'person' ? (dark ? 'var(--gt-n-600)' : 'var(--gt-n-300)') : n.type === 'lineage-person' ? (dark ? '#7a6431' : '#DDBF72') : 'transparent'
           }
-          maskColor={dark ? 'rgb(15 21 16 / 0.6)' : 'rgb(242 237 224 / 0.6)'}
+          maskColor={
+            dark
+              ? 'color-mix(in srgb, var(--gt-n-950) 60%, transparent)'
+              : 'color-mix(in srgb, var(--gt-n-100) 60%, transparent)'
+          }
         />
       </ReactFlow>
     </div>

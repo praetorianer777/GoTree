@@ -86,24 +86,24 @@ describe('login', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Renée French' })).toHaveAttribute('href', 'https://reneefrench.blogspot.com/')
     expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toBeInTheDocument()
     expect(await axeViolations(container)).toEqual([])
 
     await user.type(screen.getByLabelText('Username'), 'admin')
     await user.type(screen.getByLabelText('Password'), 'wrong')
-    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password.')
 
     await user.clear(screen.getByLabelText('Password'))
     await user.type(screen.getByLabelText('Password'), 'correct horse battery')
-    await user.click(screen.getByRole('button', { name: 'Log in' }))
-    expect(await screen.findByText('· Weber family')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Weber family')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'admin, account menu' }))
     await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
   })
 
   it('explains throttling', async () => {
@@ -113,10 +113,10 @@ describe('login', () => {
     })
     const user = userEvent.setup()
     renderApp()
-    await screen.findByRole('heading', { name: 'Log in' })
+    await screen.findByRole('heading', { name: 'Sign in' })
     await user.type(screen.getByLabelText('Username'), 'admin')
     await user.type(screen.getByLabelText('Password'), 'whatever')
-    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('wait 15 minutes')
   })
 })

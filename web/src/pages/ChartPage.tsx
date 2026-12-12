@@ -194,11 +194,11 @@ export function ChartPage() {
           </SelectField>
         </div>
         <div className="flex flex-wrap gap-x-6">
-          <label className="flex min-h-11 items-center gap-2">
+          <label className="flex min-h-control items-center gap-2">
             <input type="checkbox" className="size-5" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
             {t('chart.photos')}
           </label>
-          <label className="flex min-h-11 items-center gap-2">
+          <label className="flex min-h-control items-center gap-2">
             <input
               type="checkbox"
               className="size-5"

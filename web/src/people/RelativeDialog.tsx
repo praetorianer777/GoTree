@@ -79,7 +79,7 @@ function RelativeForm({ anchor, relation, onClose, onSaved }: Omit<Props, 'open'
         <legend className="text-sm font-semibold">{t('relative.who')}</legend>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-6">
           {(['new', 'existing'] as const).map((m) => (
-            <label key={m} className="flex min-h-11 items-center gap-2">
+            <label key={m} className="flex min-h-control items-center gap-2">
               <input type="radio" name={modeName} value={m} checked={mode === m} onChange={() => setMode(m)} className="size-5" />
               {t(`relative.mode.${m}`)}
             </label>

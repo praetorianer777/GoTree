@@ -45,7 +45,7 @@ export function SearchSelect<T>(props: Props<T>) {
     return (
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{label}</p>
-        <div className="mt-1 flex min-h-11 items-center justify-between gap-2 rounded-lg border border-slate-500 px-3 py-1 dark:border-slate-500">
+        <div className="mt-1 flex min-h-control items-center justify-between gap-2 rounded-lg border border-slate-500 px-3 py-1 dark:border-slate-500">
           <span className="min-w-0 truncate">{itemText(value)}</span>
           <Button type="button" variant="ghost" onClick={() => onChange(null)}>
             {t('common.change')}
@@ -76,7 +76,7 @@ export function SearchSelect<T>(props: Props<T>) {
         onChange={(e) => setQuery(e.target.value)}
         aria-describedby={[hint && `${id}-hint`, `${id}-count`, error && `${id}-error`].filter(Boolean).join(' ')}
         aria-invalid={error ? true : undefined}
-        className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
+        className="mt-1 block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
       />
       {error && (
         <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-700 dark:text-red-400">
@@ -96,7 +96,7 @@ export function SearchSelect<T>(props: Props<T>) {
                   onChange(item)
                   setQuery('')
                 }}
-                className="block min-h-11 w-full px-3 py-2 text-left hover:bg-brand-50 dark:hover:bg-slate-800"
+                className="block min-h-control w-full px-3 py-2 text-left hover:bg-brand-50 dark:hover:bg-slate-800"
               >
                 {renderItem(item)}
               </button>

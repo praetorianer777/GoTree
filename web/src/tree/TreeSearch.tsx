@@ -118,7 +118,7 @@ export function TreeSearch({ shown, onPickShown, onPickOther, onLeave }: Props) 
               onClick={() => pick(i)}
               onMouseMove={() => setActive(i)}
               className={[
-                'flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2',
+                'flex min-h-control cursor-pointer items-center gap-2 px-3 py-2',
                 i === active ? 'bg-brand-100 text-slate-900 dark:bg-slate-700 dark:text-white' : '',
               ].join(' ')}
             >
@@ -174,7 +174,7 @@ export function TreeSearch({ shown, onPickShown, onPickOther, onLeave }: Props) 
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white pr-3 pl-10 text-base text-slate-900 placeholder:text-slate-600 dark:border-slate-400 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-300"
+          className="block min-h-control w-full rounded-lg border border-slate-500 bg-white pr-3 pl-10 text-base text-slate-900 placeholder:text-slate-600 dark:border-slate-400 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-300"
         />
       </div>
       <p id={`${id}-status`} role="status" className="sr-only">

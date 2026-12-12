@@ -33,7 +33,7 @@ export function TranscribePage() {
             <li key={x.key}>
               <Link
                 to={`/transcribe/new?template=${encodeURIComponent(x.key)}`}
-                className="flex min-h-11 items-center rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+                className="flex min-h-control items-center rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
               >
                 + {templateName(t, x)}
               </Link>
@@ -56,13 +56,13 @@ export function TranscribePage() {
                 : t('transcribe.count', { count: list.data.length })}
         </p>
         {list.data && list.data.length > 0 && (
-          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {list.data.map((tr) => {
               const tpl = byKey.get(tr.templateKey)
               const kind = tpl ? templateName(t, tpl) : tr.templateKey
               return (
                 <li key={tr.id}>
-                  <Link to={`/transcribe/${tr.id}`} className="block min-h-11 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
+                  <Link to={`/transcribe/${tr.id}`} className="block min-h-control px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
                     <span className="block font-medium">{tr.title || t('transcribe.untitled', { template: kind })}</span>
                     <span className="block text-sm text-slate-600 dark:text-slate-400">
                       {[kind, tr.source?.title, tr.date, t('transcribe.rowsCount', { count: tr.rows.length }), t(`transcribe.${tr.status}`)]
@@ -88,10 +88,10 @@ export function TranscribePage() {
         </div>
         <p className="text-slate-700 dark:text-slate-300">{t('transcribe.templatesIntro')}</p>
         {custom.length > 0 && (
-          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {custom.map((x) => (
               <li key={x.key}>
-                <button type="button" onClick={() => setEditing(x)} className="block min-h-11 w-full px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900">
+                <button type="button" onClick={() => setEditing(x)} className="block min-h-control w-full px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900">
                   <span className="block font-medium">{x.name}</span>
                   <span className="block text-sm text-slate-600 dark:text-slate-400">
                     {[t(`eventType.${x.eventType}`, { defaultValue: x.eventType }), x.roles.map((r) => r.label).join(', ')].join(' · ')}

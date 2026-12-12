@@ -23,7 +23,7 @@ export function Timeline({ items, personId, onEdit }: Props) {
         return (
           <li
             key={e.id}
-            className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+            className="flex items-start justify-between gap-3 rounded-xl bg-surface shadow-sm border border-slate-200 p-3 dark:border-slate-800"
           >
             <div className="min-w-0 space-y-0.5">
               <p className="font-medium">

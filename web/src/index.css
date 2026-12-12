@@ -4,56 +4,237 @@
    setting; public/theme.js sets it before the first paint. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The palette of a tree: forest green as the main colour, and neutrals
-   that run from parchment and bark in the light theme to a dark forest
-   floor in the dark one. Redefining slate restyles every page at once. */
+/* Shared metrics, the same in every theme. */
 @theme {
-  --color-brand-50: #eef5e9;
-  --color-brand-100: #d6e8cc;
-  --color-brand-500: #4d8b3f;
-  --color-brand-600: #3c7432;
-  --color-brand-700: #2f5e29;
-  --color-brand-800: #244a20;
-  --color-slate-50: #faf7ef;
-  --color-slate-100: #f2ede0;
-  --color-slate-200: #e4dccb;
-  --color-slate-300: #cdc3ad;
-  --color-slate-400: #a59a82;
-  --color-slate-500: #7b715f;
-  --color-slate-600: #5d5444;
-  --color-slate-700: #463e31;
-  --color-slate-800: #2a3128;
-  --color-slate-900: #1b221c;
-  --color-slate-950: #0f1510;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+
+  /* Success, the same green in every theme. */
   --color-leaf-500: #4f8f3f;
   --color-leaf-600: #3f7d3a;
 
-  /* One type scale: body text is 16px and nothing readable goes below 14px
-     (text-sm). Running text in text-sm keeps a 1.5 line height. The only
-     smaller size is text-legal, for credits and attributions, which the e2e
-     font-size check exempts. */
+  /* Buttons and fields: 36px with a mouse, 44px under a finger (below). */
+  --spacing-control: 2.25rem;
+
+  /* A type scale of 1.25 around 16px body text: 13 · 14 · 16 · 20 · 25 · 31.
+     Nothing readable goes below 14px (text-sm); running text in text-sm keeps
+     a 1.5 line height. The only smaller size is text-legal, for credits and
+     attributions, which the e2e font-size check exempts. */
   --text-sm--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.6;
+  --text-2xl: 1.5625rem;
+  --text-2xl--line-height: 1.28;
+  --text-3xl: 1.953rem;
+  --text-3xl--line-height: 1.2;
   --text-legal: 0.75rem;
   --text-legal--line-height: 1.5;
 
-  /* Cormorant Garamond only if it is installed: the app loads no fonts
-     from the network, so it works offline. */
+  /* Cormorant Garamond only if it is installed: the Lineage style keeps its
+     own parchment look in every theme, and the app loads no fonts from the
+     network, so it works offline. */
   --font-lineage: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 }
 
+/* The theme's design tokens. Components keep their brand-* and slate-*
+   utilities: brand is the theme's accent and slate its neutral ramp, so each
+   page follows the theme without knowing it. "inline" makes the utilities read
+   the --gt-* variables where they are used, so a change of theme on <html>
+   restyles everything at once. */
+@theme inline {
+  --color-brand-50: var(--gt-a-50);
+  --color-brand-100: var(--gt-a-100);
+  --color-brand-500: var(--gt-a-500);
+  --color-brand-600: var(--gt-a-600);
+  --color-brand-700: var(--gt-a-700);
+  --color-brand-800: var(--gt-a-800);
+  --color-slate-50: var(--gt-n-50);
+  --color-slate-100: var(--gt-n-100);
+  --color-slate-200: var(--gt-n-200);
+  --color-slate-300: var(--gt-n-300);
+  --color-slate-400: var(--gt-n-400);
+  --color-slate-500: var(--gt-n-500);
+  --color-slate-600: var(--gt-n-600);
+  --color-slate-700: var(--gt-n-700);
+  --color-slate-800: var(--gt-n-800);
+  --color-slate-900: var(--gt-n-900);
+  --color-slate-950: var(--gt-n-950);
+
+  --color-ground: var(--gt-ground);
+  --color-surface: var(--gt-surface);
+  --color-sidebar: var(--gt-sidebar);
+  --color-sidebar-ink: var(--gt-sidebar-ink);
+  --color-sidebar-muted: var(--gt-sidebar-muted);
+  --color-sidebar-hover: var(--gt-sidebar-hover);
+  --color-sidebar-active: var(--gt-sidebar-active);
+  --color-sidebar-active-ink: var(--gt-sidebar-active-ink);
+  --color-sidebar-line: var(--gt-sidebar-line);
+  --color-sidebar-mark: var(--gt-sidebar-mark);
+  --color-panel: var(--gt-panel);
+  --color-panel-ink: var(--gt-panel-ink);
+  --color-panel-muted: var(--gt-panel-muted);
+  --color-panel-glow: var(--gt-panel-glow);
+  --color-panel-bar: var(--gt-panel-bar);
+  --color-auth-ground: var(--gt-auth-ground);
+
+  --font-display: var(--gt-font-display);
+  --radius-md: calc(var(--gt-radius) - 2px);
+  --radius-lg: var(--gt-radius);
+  --radius-xl: calc(var(--gt-radius) + 2px);
+  --radius-2xl: calc(var(--gt-radius) + 6px);
+  --shadow-sm: var(--gt-shadow);
+}
+
 @layer base {
+  /* Forest, the default: a grey-green ground, a deep forest sidebar and a
+     burnt amber accent, Inter throughout. */
   :root {
+    --gt-n-50: #f5f6f3;
+    --gt-n-100: #e9ede8;
+    --gt-n-200: #d6dfd8;
+    --gt-n-300: #bac7be;
+    --gt-n-400: #919f95;
+    --gt-n-500: #66736a;
+    --gt-n-600: #4b5a51;
+    --gt-n-700: #36413a;
+    --gt-n-800: #233029;
+    --gt-n-900: #14201a;
+    --gt-n-950: #0b1610;
+    --gt-a-50: #fff7e8;
+    --gt-a-100: #fdd5a0;
+    --gt-a-500: #cc6a0b;
+    --gt-a-600: #c2570c;
+    --gt-a-700: #b45309;
+    --gt-a-800: #92400e;
+
+    --gt-ground: var(--gt-n-50);
+    --gt-surface: #fff;
+    --gt-sidebar: #123326;
+    --gt-sidebar-ink: #e4ece6;
+    --gt-sidebar-muted: #b5c6bb;
+    --gt-sidebar-hover: #183f2f;
+    --gt-sidebar-active: #1e4a38;
+    --gt-sidebar-active-ink: #fff;
+    --gt-sidebar-line: #1e4a38;
+    --gt-sidebar-mark: #fbbf24;
+    --gt-sidebar-focus: #fbbf24;
+    --gt-panel: #102b20;
+    --gt-panel-ink: #f2f5f1;
+    --gt-panel-muted: #b5c6bb;
+    --gt-panel-glow: rgb(74 160 112 / 0.32);
+    --gt-panel-bar: #f59e0b;
+    --gt-panel-focus: #fbbf24;
+    --gt-auth-ground: var(--gt-n-50);
+    --gt-focus: var(--gt-a-700);
+
+    --gt-font-display: var(--font-sans);
+    --gt-heading-weight: 650;
+    --gt-radius: 10px;
+    --gt-shadow: 0 1px 3px rgb(20 32 26 / 0.07), 0 6px 16px -8px rgb(20 32 26 / 0.12);
+
     color-scheme: light;
   }
 
   :root.dark {
+    --gt-ground: var(--gt-n-950);
+    --gt-surface: var(--gt-n-900);
+    --gt-sidebar: #0e2219;
+    --gt-sidebar-hover: #153325;
+    --gt-sidebar-line: #1a3a2c;
+    --gt-panel: #0c2018;
+    --gt-auth-ground: #12261c;
+    --gt-focus: #fbbf24;
+    --gt-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 6px 16px -8px rgb(0 0 0 / 0.5);
+
     color-scheme: dark;
+  }
+
+  /* Paper & ink: warm white paper, ink text, a vivid emerald accent, and
+     Fraunces for headings and numbers over Inter. */
+  :root[data-theme='paper'] {
+    --gt-n-50: #fbfaf7;
+    --gt-n-100: #f5f5f4;
+    --gt-n-200: #e7e5e4;
+    --gt-n-300: #d6d3d1;
+    --gt-n-400: #a8a29e;
+    --gt-n-500: #736c67;
+    --gt-n-600: #57534e;
+    --gt-n-700: #44403c;
+    --gt-n-800: #292524;
+    --gt-n-900: #1c1917;
+    --gt-n-950: #100e0d;
+    --gt-a-50: #ecfdf5;
+    --gt-a-100: #d1fae5;
+    --gt-a-500: #059669;
+    --gt-a-600: #047857;
+    --gt-a-700: #047857;
+    --gt-a-800: #065f46;
+
+    --gt-ground: var(--gt-n-50);
+    --gt-surface: #fff;
+    --gt-sidebar: #fff;
+    --gt-sidebar-ink: var(--gt-n-700);
+    --gt-sidebar-muted: var(--gt-n-600);
+    --gt-sidebar-hover: var(--gt-n-100);
+    --gt-sidebar-active: #d1fae5;
+    --gt-sidebar-active-ink: #065f46;
+    --gt-sidebar-line: var(--gt-n-200);
+    --gt-sidebar-mark: #047857;
+    --gt-sidebar-focus: #047857;
+    --gt-panel: #1c1917;
+    --gt-panel-ink: #faf8f3;
+    --gt-panel-muted: #c9c3bc;
+    --gt-panel-glow: rgb(16 185 129 / 0.16);
+    --gt-panel-bar: #10b981;
+    --gt-panel-focus: #34d399;
+    --gt-auth-ground: var(--gt-n-50);
+    --gt-focus: #047857;
+
+    --gt-font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+    --gt-heading-weight: 600;
+    --gt-radius: 8px;
+    --gt-shadow: 0 1px 2px rgb(28 25 23 / 0.05), 0 4px 14px -6px rgb(28 25 23 / 0.1);
+  }
+
+  :root[data-theme='paper'].dark {
+    --gt-ground: var(--gt-n-950);
+    --gt-surface: var(--gt-n-900);
+    --gt-sidebar: var(--gt-n-900);
+    --gt-sidebar-ink: var(--gt-n-200);
+    --gt-sidebar-muted: var(--gt-n-400);
+    --gt-sidebar-hover: var(--gt-n-800);
+    --gt-sidebar-active: #064e3b;
+    --gt-sidebar-active-ink: #d1fae5;
+    --gt-sidebar-line: var(--gt-n-800);
+    --gt-sidebar-mark: #34d399;
+    --gt-sidebar-focus: #34d399;
+    --gt-panel: #0a0908;
+    --gt-auth-ground: var(--gt-n-900);
+    --gt-focus: #34d399;
+    --gt-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 6px 16px -8px rgb(0 0 0 / 0.5);
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --spacing-control: 2.75rem;
+    }
   }
 
   /* Long names and places break rather than push a phone screen sideways;
      "anywhere" also lets flex and grid items shrink below the longest word. */
   body {
     overflow-wrap: anywhere;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Small headings that work as labels stay in the text face. */
+  :is(h1, h2, h3):not(.text-sm, .text-base) {
+    font-family: var(--gt-font-display);
+  }
+
+  :root[data-theme='paper'] :is(h1, h2) {
+    font-weight: var(--gt-heading-weight);
+    letter-spacing: -0.01em;
   }
 
   /* Lines of running text stay short enough to read, however wide the page. */
@@ -63,7 +244,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-brand-500);
+    outline: 3px solid var(--gt-focus);
     outline-offset: 2px;
   }
 
@@ -79,6 +260,16 @@
   }
 }
 
+/* Dark surfaces inside a light page, the Forest sidebar and the sign-in
+   panel, need a light focus ring to keep 3:1. */
+.gt-on-sidebar {
+  --gt-focus: var(--gt-sidebar-focus);
+}
+
+.gt-on-panel {
+  --gt-focus: var(--gt-panel-focus);
+}
+
 /* Map markers are Leaflet HTML, outside React. */
 .gt-marker {
   display: flex;
@@ -86,7 +277,7 @@
   justify-content: center;
   border: 2px solid #fff;
   border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, var(--color-brand-500), var(--color-brand-800));
+  background: radial-gradient(circle at 35% 30%, var(--gt-a-500), var(--gt-a-800));
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.45);
   color: #fff;
   font-size: 0.875rem;
@@ -99,7 +290,7 @@
 }
 
 /* React Flow's grey attribution panel leaves the focus outline of its link
-   below 3:1 on the dark canvas; a panel in the forest-floor colour keeps it. */
+   below 3:1 on the dark canvas; a panel in the ground colour keeps it. */
 .react-flow.dark {
-  --xy-attribution-background-color: rgb(15 21 16 / 0.8);
+  --xy-attribution-background-color: color-mix(in srgb, var(--gt-n-950) 80%, transparent);
 }

@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'GoTree',
         short_name: 'GoTree',
         description: 'Self-hosted family tree',
-        theme_color: '#2f5e29',
-        background_color: '#faf7ef',
+        theme_color: '#123326',
+        background_color: '#f5f6f3',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -31,6 +31,9 @@ export default defineConfig({
         // Only the app shell is cached; API data must always come from the
         // server, since offline editing is not supported.
         navigateFallbackDenylist: [/^\/api\//],
+        // The bundled fonts for Latin scripts, so the app keeps its type
+        // offline; the other subsets load only where a page needs them.
+        globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-*.woff2'],
         runtimeCaching: [],
       },
     }),

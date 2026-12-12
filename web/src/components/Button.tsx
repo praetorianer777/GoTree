@@ -12,7 +12,7 @@ export function Button({ variant = 'primary', busy, disabled, className, childre
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={[
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex min-h-control items-center justify-center gap-2 rounded-lg px-4 font-medium disabled:cursor-not-allowed disabled:opacity-60',
         {
           primary: 'bg-brand-700 text-white hover:bg-brand-800',
           secondary:

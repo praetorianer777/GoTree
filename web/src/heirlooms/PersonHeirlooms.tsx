@@ -22,7 +22,7 @@ export function PersonHeirlooms({ person }: { person: PersonRef }) {
         <ul className="space-y-1">
           {list.data.map((h) => (
             <li key={h.id}>
-              <Link to={`/heirlooms/${h.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100">
+              <Link to={`/heirlooms/${h.id}`} className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100">
                 {h.name}
               </Link>
               <span className="ml-2 text-sm text-slate-600 dark:text-slate-400">{t(`heirloom.kinds.${h.kind}`)}</span>

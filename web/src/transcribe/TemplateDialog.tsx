@@ -175,7 +175,7 @@ export function TemplateDialog({ template, onClose }: Props) {
             )}
             <div className="grid gap-x-4 sm:grid-cols-2">
               {columnKinds.map((c) => (
-                <label key={c} className="flex min-h-11 items-center gap-3">
+                <label key={c} className="flex min-h-control items-center gap-3">
                   <input
                     type="checkbox"
                     className="size-5"

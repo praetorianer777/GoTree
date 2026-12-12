@@ -111,7 +111,7 @@ export function TaskList({
   if (!tasks || tasks.length === 0) return <p className="text-slate-600 dark:text-slate-400">{t('research.noTasks')}</p>
   const today = todayISO()
   return (
-    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+    <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
       {tasks.map((task) => {
         const overdue = task.status !== 'done' && task.dueOn !== '' && task.dueOn < today
         const meta = [
@@ -147,12 +147,12 @@ export function TaskList({
               <button
                 type="button"
                 onClick={() => onOpen(task)}
-                className="block min-h-11 w-full px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"
+                className="block min-h-control w-full px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"
               >
                 {body}
               </button>
             ) : (
-              <Link to="/research" className="block min-h-11 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
+              <Link to="/research" className="block min-h-control px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
                 {body}
               </Link>
             )}
@@ -177,13 +177,13 @@ function LogList({
   if (!entries || entries.length === 0)
     return <p className="text-slate-600 dark:text-slate-400">{t('research.noEntries')}</p>
   return (
-    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+    <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
       {entries.map((e) => (
         <li key={e.id}>
           <button
             type="button"
             onClick={() => onOpen(e)}
-            className="flex min-h-11 w-full gap-3 px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"
+            className="flex min-h-control w-full gap-3 px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"
           >
             <span
               className={[

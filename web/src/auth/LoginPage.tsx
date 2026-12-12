@@ -33,7 +33,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCard title={t('auth.loginTitle')}>
+    <AuthCard title={t('auth.loginTitle')} intro={t('auth.loginIntro')}>
       <form onSubmit={submit} className="space-y-4">
         <FormError message={formError} />
         <TextField

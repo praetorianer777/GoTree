@@ -50,7 +50,7 @@ export function ExportSection() {
         <a
           href={exportUrl(version, privacy, format)}
           download
-          className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
+          className="inline-flex min-h-control items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
         >
           {t('transfer.download')}
         </a>

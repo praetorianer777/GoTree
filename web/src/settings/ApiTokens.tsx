@@ -56,7 +56,7 @@ export function ApiTokens() {
             : t('apiTokens.count', { count: tokens.data.length })}
       </p>
       {tokens.data && tokens.data.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {tokens.data.map((tok) => (
             <li key={tok.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
@@ -139,7 +139,7 @@ function CreatedToken({ token, onDone }: { token: ApiToken; onDone: () => void }
         readOnly
         value={value}
         onFocus={(e) => e.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
+        className="block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
       />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}>

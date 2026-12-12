@@ -108,8 +108,15 @@ export function Layout() {
     ;(heading ?? mainRef.current)?.focus()
   }, [location.pathname])
 
+  const brand = (
+    <>
+      <img src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8" />
+      <span className="font-display text-lg font-semibold tracking-tight">{t('app.name')}</span>
+    </>
+  )
+
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 print:min-h-0 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-dvh bg-ground text-slate-900 print:min-h-0 dark:text-slate-100">
       <a
         href="#main"
         className="sr-only print:hidden focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-brand-700 focus:px-4 focus:py-3 focus:text-white"
@@ -117,11 +124,12 @@ export function Layout() {
         {t('app.skipToContent')}
       </a>
 
-      <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-3 border-b border-slate-200 bg-slate-100/95 px-4 backdrop-blur md:px-6 dark:border-slate-800 dark:bg-slate-950/95">
-        <img src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8 rounded-md" />
-        <span className="text-lg font-semibold text-brand-700 dark:text-brand-100">{t('app.name')}</span>
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur print:hidden md:ml-60 md:px-8 dark:border-slate-800">
+        <div className="flex items-center gap-2 text-slate-900 md:hidden dark:text-white">{brand}</div>
         {auth.data?.tree && (
-          <span className="hidden truncate text-slate-600 sm:inline dark:text-slate-400">· {auth.data.tree.name}</span>
+          <span className="hidden truncate border-l border-slate-300 pl-3 text-slate-600 sm:inline md:border-0 md:pl-0 md:font-medium dark:border-slate-700 md:text-slate-800 dark:text-slate-400 md:dark:text-slate-200">
+            {auth.data.tree.name}
+          </span>
         )}
         {user && (
           <div className="ml-auto">
@@ -130,55 +138,54 @@ export function Layout() {
         )}
       </header>
 
-      <div className="md:flex">
-        <nav
-          aria-label={t('app.mainNavigation')}
-          className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-slate-100 pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-950 md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:w-60 md:shrink-0 md:overflow-y-auto md:border-t-0 md:border-r md:pb-0"
-        >
-          <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1 md:p-3">
-            {navItems.map((item) => {
-              const { to, key, Icon, end, phone } = item
-              const short = 'short' in item ? item.short : undefined
-              return (
-                <li key={to} className={phone ? undefined : 'hidden md:block'}>
-                  <NavLink
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      [
-                        'flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1 text-sm font-medium md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-2',
-                        isActive
-                          ? 'text-brand-700 md:bg-brand-50 dark:text-brand-100 md:dark:bg-slate-800'
-                          : 'text-slate-600 hover:text-slate-900 md:hover:bg-slate-200 dark:text-slate-300 dark:hover:text-white md:dark:hover:bg-slate-900',
-                      ].join(' ')
-                    }
-                  >
-                    <Icon />
-                    {short ? (
-                      <>
-                        <span className="text-center md:hidden">{t(short)}</span>
-                        <span className="hidden md:inline">{t(key)}</span>
-                      </>
-                    ) : (
-                      <span className="text-center">{t(key)}</span>
-                    )}
-                  </NavLink>
-                </li>
-              )
-            })}
-          </ul>
-          <GopherCredit className="hidden px-6 pt-4 pb-6 md:block" />
-        </nav>
+      <nav
+        aria-label={t('app.mainNavigation')}
+        className="gt-on-sidebar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-line bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-ink print:hidden md:top-0 md:right-auto md:flex md:w-60 md:flex-col md:overflow-y-auto md:border-t-0 md:border-r md:pb-0"
+      >
+        <div className="hidden h-14 shrink-0 items-center gap-2 px-6 md:flex">{brand}</div>
+        <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-0.5 md:px-3 md:py-2">
+          {navItems.map((item) => {
+            const { to, key, Icon, end, phone } = item
+            const short = 'short' in item ? item.short : undefined
+            return (
+              <li key={to} className={phone ? undefined : 'hidden md:block'}>
+                <NavLink
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    [
+                      'relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1 text-sm font-medium md:min-h-control md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-1.5',
+                      isActive
+                        ? 'bg-sidebar-active text-sidebar-active-ink before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-sidebar-mark md:before:inset-x-auto md:before:inset-y-2 md:before:left-0 md:before:h-auto md:before:w-0.5'
+                        : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-ink',
+                    ].join(' ')
+                  }
+                >
+                  <Icon />
+                  {short ? (
+                    <>
+                      <span className="text-center md:hidden">{t(short)}</span>
+                      <span className="hidden md:inline">{t(key)}</span>
+                    </>
+                  ) : (
+                    <span className="text-center">{t(key)}</span>
+                  )}
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+        <GopherCredit tone="sidebar" className="mt-auto hidden px-6 pt-4 pb-6 md:block" />
+      </nav>
 
-        <main
-          id="main"
-          ref={mainRef}
-          tabIndex={-1}
-          className="min-w-0 flex-1 px-4 pt-6 pb-24 focus:outline-none md:px-8 md:pb-8 print:p-0"
-        >
-          <Outlet />
-        </main>
-      </div>
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="min-w-0 px-4 pt-6 pb-24 focus:outline-none md:ml-60 md:px-8 md:pb-8 print:m-0 print:p-0"
+      >
+        <Outlet />
+      </main>
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <UpdateNotice />
     </div>
