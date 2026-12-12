@@ -61,7 +61,7 @@ export function SelectField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`${controlClass(error)} min-h-11`}
+        className={`${controlClass(error)} min-h-control`}
         {...select}
       >
         {children}

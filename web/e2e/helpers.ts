@@ -5,7 +5,7 @@ export async function login(page: Page) {
   await page.goto('/')
   await page.getByLabel('Username').fill('admin')
   await page.getByLabel('Password').fill('e2e correct horse')
-  await page.getByRole('button', { name: 'Log in' }).click()
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
 }
 

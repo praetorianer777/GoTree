@@ -54,7 +54,7 @@ export function Dialog({ open, onClose, title, children, wide }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex size-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex size-control items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <span aria-hidden="true" className="text-2xl leading-none">
                 ×

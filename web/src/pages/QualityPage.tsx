@@ -46,7 +46,7 @@ export function QualityPage() {
               id="quality-rule"
               value={rule}
               onChange={(e) => setRule(e.target.value as CheckRule | '')}
-              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base sm:w-auto dark:border-slate-500 dark:bg-slate-900"
+              className="mt-1 block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 text-base sm:w-auto dark:border-slate-500 dark:bg-slate-900"
             >
               <option value="">{t('quality.filterAll')}</option>
               {rules.map((r) => (

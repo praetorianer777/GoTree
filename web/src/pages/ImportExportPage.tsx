@@ -35,7 +35,7 @@ function BackupSection() {
       <a
         href="/api/backup"
         download
-        className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
+        className="inline-flex min-h-control items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
       >
         {t('backup.download')}
       </a>
@@ -88,7 +88,7 @@ function ImportSection() {
             setMedia(null)
             run.reset()
           }}
-          className="mt-1 block w-full text-base file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-slate-500 file:bg-white file:px-4 file:font-medium dark:file:border-slate-500 dark:file:bg-slate-900 dark:file:text-slate-100"
+          className="mt-1 block w-full text-base file:mr-3 file:min-h-control file:rounded-lg file:border file:border-slate-500 file:bg-white file:px-4 file:font-medium dark:file:border-slate-500 dark:file:bg-slate-900 dark:file:text-slate-100"
         />
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('transfer.fileHint')}</p>
       </div>
@@ -105,7 +105,7 @@ function ImportSection() {
               setMedia(e.target.files?.[0] ?? null)
               run.reset()
             }}
-            className="mt-1 block w-full text-base file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-slate-400 file:bg-white file:px-4 file:font-medium dark:file:border-slate-600 dark:file:bg-slate-900 dark:file:text-slate-100"
+            className="mt-1 block w-full text-base file:mr-3 file:min-h-control file:rounded-lg file:border file:border-slate-400 file:bg-white file:px-4 file:font-medium dark:file:border-slate-600 dark:file:bg-slate-900 dark:file:text-slate-100"
           />
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('transfer.mediaHint')}</p>
         </div>

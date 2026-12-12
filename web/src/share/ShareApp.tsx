@@ -8,7 +8,7 @@ import { shareApi } from '../api/endpoints'
 import type { Family, PersonRef, ShareInfo } from '../api/types'
 import { SelectField } from '../components/Field'
 import { PageHeading } from '../components/PageHeading'
-import { ThemeSwitch } from '../components/ThemeSwitch'
+import { ModeSwitch } from '../components/Appearance'
 import { useDebounced } from '../hooks/useDebounced'
 import { fullName, lifespan } from '../lib/people'
 import { PersonHrefContext, usePersonHref } from '../lib/personHref'
@@ -66,7 +66,7 @@ export function ShareApp() {
       end={end}
       className={({ isActive }) =>
         [
-          'flex min-h-11 items-center rounded-lg px-3 font-medium',
+          'flex min-h-control items-center rounded-lg px-3 font-medium',
           isActive
             ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-100'
             : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-900',
@@ -80,14 +80,14 @@ export function ShareApp() {
   return (
     <PersonHrefContext.Provider value={href}>
       <StoryHrefContext.Provider value={storyHref}>
-      <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <div className="min-h-dvh bg-ground text-slate-900 dark:text-slate-100">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-brand-700 focus:px-4 focus:py-3 focus:text-white"
         >
           {t('app.skipToContent')}
         </a>
-        <header className="border-b border-slate-200 bg-slate-100 px-4 py-2 dark:border-slate-800 dark:bg-slate-950">
+        <header className="border-b border-slate-200 bg-surface px-4 py-2 dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-3">
             <img src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8 rounded-md" />
             <span className="min-w-0 truncate text-lg font-semibold text-brand-700 dark:text-brand-100">
@@ -97,7 +97,7 @@ export function ShareApp() {
               {t('share.readOnly')}
             </span>
             <div className="ml-auto">
-              <ThemeSwitch />
+              <ModeSwitch />
             </div>
           </div>
           <nav aria-label={t('app.mainNavigation')} className="mt-2">
@@ -183,7 +183,7 @@ function SharePeople({ token }: { token: string }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="share-status"
-          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
+          className="mt-1 block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
         />
       </search>
       <p id="share-status" role="status" className="text-sm text-slate-600 dark:text-slate-400">
@@ -199,10 +199,10 @@ function SharePeople({ token }: { token: string }) {
                 .join(' ')}
       </p>
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {items.map((p) => (
             <li key={p.id}>
-              <Link to={href(p.id)} className="block min-h-11 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
+              <Link to={href(p.id)} className="block min-h-control px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
                 <span className="font-medium">{fullName(p) ?? t('person.unknown')}</span>
                 {lifespan(p) && <span className="ml-2 text-sm text-slate-600 dark:text-slate-400">{lifespan(p)}</span>}
               </Link>
@@ -262,7 +262,7 @@ function SharePerson({ token }: { token: string }) {
         </p>
         <Link
           to={`/share/${token}/tree?root=${p.id}`}
-          className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+          className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
         >
           {t('share.openTree')}
         </Link>
@@ -283,7 +283,7 @@ function SharePerson({ token }: { token: string }) {
         </h2>
         {p.parentFamilies.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('person.noParents')}</p>}
         {p.parentFamilies.map((f) => (
-          <div key={f.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <div key={f.id} className="rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
             <h3 className="font-semibold">{t('person.parents')}</h3>
             <ul className="mt-1 space-y-1">
               <li>
@@ -318,7 +318,7 @@ function SharePerson({ token }: { token: string }) {
           <p className="text-slate-600 dark:text-slate-400">{t('person.noPartners')}</p>
         )}
         {p.partnerFamilies.map((f) => (
-          <div key={f.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <div key={f.id} className="rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
             <h3 className="font-semibold">
               <PersonLink person={others(f)} />
             </h3>
@@ -442,7 +442,7 @@ function ShareTree({ token, startId }: { token: string; startId: number | null }
       {index &&
         layout &&
         (mode === 'chart' ? (
-          <div className="h-[65dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="h-[65dvh] min-h-[420px] overflow-hidden rounded-xl bg-surface shadow-sm border border-slate-200 dark:border-slate-800">
             <TreeCanvas
               layout={layout}
               index={index}

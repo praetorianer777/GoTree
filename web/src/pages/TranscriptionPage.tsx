@@ -157,7 +157,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
                 <li key={pid}>
                   <Link
                     to={`/people/${pid}`}
-                    className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                    className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
                   >
                     {t('transcribe.openPerson', { name: (p && fullName(p)) ?? t('person.unknown') })}
                   </Link>
@@ -165,7 +165,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
               )
             })}
         </ul>
-        <Link to="/transcribe" className="inline-flex min-h-11 items-center underline">
+        <Link to="/transcribe" className="inline-flex min-h-control items-center underline">
           {t('transcribe.list')}
         </Link>
       </div>
@@ -355,7 +355,7 @@ function RowEditor({ n, row, tpl, error, candidates, picked, readOnly, onChange,
   }
 
   return (
-    <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <fieldset className="space-y-3 rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
       <legend className="px-1 font-semibold">{t('transcribe.person', { n })}</legend>
       {error && (
         <p role="alert" className="font-medium text-red-700 dark:text-red-400">
@@ -388,7 +388,7 @@ function RowEditor({ n, row, tpl, error, candidates, picked, readOnly, onChange,
             <p>
               <Link
                 to={`/people/${linked.id}`}
-                className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
               >
                 {t('transcribe.linked', { name: fullName(linked) ?? t('person.unknown') })}
               </Link>
@@ -401,7 +401,7 @@ function RowEditor({ n, row, tpl, error, candidates, picked, readOnly, onChange,
                 <p className="text-sm text-slate-600 dark:text-slate-400">{t('transcribe.noMatches')}</p>
               )}
               {[...shown.values()].map((p) => (
-                <label key={p.id} className="flex min-h-11 items-center gap-3">
+                <label key={p.id} className="flex min-h-control items-center gap-3">
                   <input
                     type="radio"
                     name={whoName}
@@ -422,7 +422,7 @@ function RowEditor({ n, row, tpl, error, candidates, picked, readOnly, onChange,
                   </span>
                 </label>
               ))}
-              <label className="flex min-h-11 items-center gap-3">
+              <label className="flex min-h-control items-center gap-3">
                 <input
                   type="radio"
                   name={whoName}
@@ -432,7 +432,7 @@ function RowEditor({ n, row, tpl, error, candidates, picked, readOnly, onChange,
                 />
                 {t('transcribe.newPerson')}
               </label>
-              <label className="flex min-h-11 items-center gap-3">
+              <label className="flex min-h-control items-center gap-3">
                 <input
                   type="radio"
                   name={whoName}

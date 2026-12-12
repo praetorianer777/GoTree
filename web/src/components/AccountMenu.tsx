@@ -1,17 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useThemeChoice, type Theme } from '../lib/theme'
-import { ChevronDownIcon, DarkThemeIcon, LightThemeIcon, LogOutIcon, SettingsIcon, SystemThemeIcon } from './icons'
-
-const themes: { value: Theme; Icon: () => ReactNode }[] = [
-  { value: 'system', Icon: SystemThemeIcon },
-  { value: 'light', Icon: LightThemeIcon },
-  { value: 'dark', Icon: DarkThemeIcon },
-]
+import { useThemeChoice } from '../lib/theme'
+import { modes } from './modes'
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from './icons'
 
 const item =
-  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-slate-800 hover:bg-slate-200 focus-visible:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800'
+  'flex min-h-control w-full items-center gap-3 rounded-lg px-3 text-left text-slate-800 hover:bg-slate-200 focus-visible:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800'
 
 const menuItems = (menu: HTMLElement | null) => [
   ...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []),
@@ -113,7 +108,7 @@ export function AccountMenu({ name, onLogOut }: Props) {
         aria-label={t('account.menu', { name })}
         onClick={() => (open ? close(false) : show('first'))}
         onKeyDown={onButtonKeyDown}
-        className="flex min-h-11 items-center gap-2 rounded-full py-1 pr-2 pl-1 text-slate-800 hover:bg-slate-200 aria-expanded:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800 dark:aria-expanded:bg-slate-800"
+        className="flex min-h-control items-center gap-2 rounded-full py-1 pr-2 pl-1 text-slate-800 hover:bg-slate-200 aria-expanded:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800 dark:aria-expanded:bg-slate-800"
       >
         <span
           aria-hidden="true"
@@ -144,9 +139,9 @@ export function AccountMenu({ name, onLogOut }: Props) {
           >
             <fieldset>
               <legend className="px-3 pb-1 text-sm font-semibold text-slate-600 dark:text-slate-400">
-                {t('theme.label')}
+                {t('theme.mode')}
               </legend>
-              {themes.map(({ value, Icon }) => (
+              {modes.map(({ value, Icon }) => (
                 <button
                   key={value}
                   type="button"

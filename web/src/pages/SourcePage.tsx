@@ -77,7 +77,7 @@ export function SourcePage() {
         {s.citations.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('source.noCitations')}</p>}
         <ul className="space-y-3">
           {s.citations.map((c) => (
-            <li key={c.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <li key={c.id} className="rounded-xl bg-surface shadow-sm border border-slate-200 p-3 dark:border-slate-800">
               <p className="font-medium">
                 {c.page || t('source.noPage')}
                 {c.quality !== null && (

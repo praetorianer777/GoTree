@@ -68,7 +68,7 @@ export function DateNormalizer() {
               {t('quality.selectedCount', { count: selected.length, total: items.length })}
             </span>
           </div>
-          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {items.map((p) => (
               <li key={p.eventId}>
                 <ProposalRow proposal={p} persons={proposals.data.persons} checked={!excluded.has(p.eventId)} onToggle={() => toggle(p.eventId)} />
@@ -113,7 +113,7 @@ function ProposalRow(props: {
             t('quality.family', { names: names.map((n) => n.name).join(' & ') })
           ) : (
             names.map((n) => (
-              <Link key={n.id} to={`/people/${n.id}`} className="inline-flex min-h-11 items-center underline">
+              <Link key={n.id} to={`/people/${n.id}`} className="inline-flex min-h-control items-center underline">
                 {n.name}
               </Link>
             ))

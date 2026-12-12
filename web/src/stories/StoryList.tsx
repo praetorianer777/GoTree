@@ -9,7 +9,7 @@ export function StoryList({ stories, excerpts = true }: { stories: StoryRef[]; e
   const { t } = useTranslation()
   const href = useStoryHref()
   return (
-    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+    <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
       {stories.map((s) => (
         <li key={s.id}>
           <Link to={href(s.id)} className="block min-h-16 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900">

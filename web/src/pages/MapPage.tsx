@@ -95,7 +95,7 @@ export function MapPage() {
                   setPlaying(false)
                   setYear(Number(e.target.value))
                 }}
-                className="mt-1 block min-h-11 w-full accent-brand-700"
+                className="mt-1 block min-h-control w-full accent-brand-700"
               />
             </div>
             <Button
@@ -177,7 +177,7 @@ export function MapPage() {
                               <li key={id}>
                                 <Link
                                   to={`/people/${id}`}
-                                  className="inline-flex min-h-11 items-center text-brand-700 underline dark:text-brand-100"
+                                  className="inline-flex min-h-control items-center text-brand-700 underline dark:text-brand-100"
                                 >
                                   {(p && fullName(p)) ?? t('person.unknown')}
                                 </Link>

@@ -20,6 +20,19 @@ and the versioning [Semantic Versioning](https://semver.org/).
   and opens the person panel, while choosing anyone else makes them the center person. `/` focuses
   the box, arrow keys and Enter pick a result and Escape clears it and returns to the chart (#63)
 
+- Themes: two designed looks, Forest (the default: a deep forest sidebar, a grey-green ground and
+  burnt amber for actions, Inter throughout) and Paper & ink (warm white paper, ink text, an emerald
+  accent and Fraunces for headings and numbers), each with a light and a dark mode. Settings →
+  Appearance chooses the theme and the mode, remembered in the browser; the account menu offers the
+  mode too and both stay in step. The colours, fonts and radii are design tokens switched by a
+  `data-theme` attribute, the fonts are bundled so nothing loads from Google, and buttons and fields
+  are 36px with a mouse and 44px on touch screens. The Classic tree chart and the public share view
+  follow the theme; the share view gets the same System / Light / Dark control as the app (#65)
+
+- Sign-in pages: login and first-run setup are a split screen with the animated logo, the tagline
+  and an "About GoTree" link on a dark panel beside the form, which on a phone shrinks to a band
+  above it. "Log in" is now "Sign in" (#65)
+
 - Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
   through GEDCOM. Shared events keep everyone who took part with their role, children keep their
   relation to each parent, places keep their hierarchy, types and coordinates, citations keep their

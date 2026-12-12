@@ -43,7 +43,7 @@ export function CalendarFeeds() {
       <p className="text-slate-700 dark:text-slate-300">{t('calendar.intro')}</p>
       {created?.token && <CreatedFeed feed={created} onDone={() => setCreated(null)} />}
       {feeds.data && feeds.data.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {feeds.data.map((f) => (
             <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
@@ -114,7 +114,7 @@ function CreatedFeed({ feed, onDone }: { feed: CalendarFeed; onDone: () => void 
         readOnly
         value={url}
         onFocus={(e) => e.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
+        className="block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
       />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
@@ -122,7 +122,7 @@ function CreatedFeed({ feed, onDone }: { feed: CalendarFeed; onDone: () => void 
         </Button>
         <a
           href={webcal}
-          className="inline-flex min-h-11 items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-50 dark:border-slate-500 dark:hover:bg-slate-900"
+          className="inline-flex min-h-control items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-50 dark:border-slate-500 dark:hover:bg-slate-900"
         >
           {t('calendar.subscribe')}
         </a>

@@ -100,7 +100,7 @@ export function PersonPage() {
             </Button>
             <Link
               to={`/relationship?a=${p.id}`}
-              className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-brand-700 underline dark:text-brand-100"
+              className="inline-flex min-h-control items-center rounded-lg px-3 font-medium text-brand-700 underline dark:text-brand-100"
             >
               {t('person.relationshipLink')}
             </Link>
@@ -310,7 +310,7 @@ function Section({ title, actions, children }: { title: string; actions?: ReactN
 function FamilyCard({ children, onEdit, family }: { children: ReactNode; onEdit: () => void; family: Family }) {
   const { t } = useTranslation()
   return (
-    <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <div className="flex items-start justify-between gap-3 rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
       <div className="min-w-0">
         {children}
         {family.citations.length > 0 && (

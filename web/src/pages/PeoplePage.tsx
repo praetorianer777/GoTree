@@ -72,7 +72,7 @@ export function PeoplePage() {
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="people-status"
           placeholder={t('people.searchPlaceholder')}
-          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
+          className="mt-1 block min-h-control w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
         />
       </search>
       <p id="people-status" role="status" className="text-sm text-slate-600 dark:text-slate-400">
@@ -80,7 +80,7 @@ export function PeoplePage() {
       </p>
 
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {items.map((p) => (
             <li key={p.id}>
               <Link

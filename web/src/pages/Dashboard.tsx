@@ -37,7 +37,7 @@ export function Dashboard() {
                 </h2>
                 <Link
                   to="/research"
-                  className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                  className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
                 >
                   {t('research.allTasks')}
                 </Link>
@@ -49,7 +49,7 @@ export function Dashboard() {
         <div className="space-y-6">
           <section
             aria-labelledby="server-status"
-            className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+            className="rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800"
           >
             <h2 id="server-status" className="text-sm font-semibold text-slate-600 dark:text-slate-400">
               {t('dashboard.serverStatus')}
@@ -89,7 +89,7 @@ export function Dashboard() {
                 <li key={to}>
                   <Link
                     to={to}
-                    className="flex min-h-11 items-center rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+                    className="flex min-h-control items-center rounded-lg border border-slate-200 bg-surface px-4 py-2 font-medium hover:border-slate-400 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-600 dark:hover:bg-slate-800"
                   >
                     {t(key)}
                   </Link>

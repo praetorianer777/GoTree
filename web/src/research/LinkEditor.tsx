@@ -38,7 +38,7 @@ export function LinkEditor({ value, onChange }: Props) {
               <button
                 type="button"
                 onClick={() => onChange(value.filter((x) => x !== l))}
-                className="flex size-11 items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="flex size-control items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700"
               >
                 <span aria-hidden="true">×</span>
                 <span className="sr-only">{t('research.removeLink', { label: l.label })}</span>

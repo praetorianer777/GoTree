@@ -51,7 +51,7 @@ function remembered(): number | null {
 }
 
 const segment =
-  'flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md font-medium has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand-500'
+  'flex min-h-control flex-1 cursor-pointer items-center justify-center rounded-md font-medium has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand-500'
 
 export function TreePage() {
   const { t } = useTranslation()
@@ -134,7 +134,7 @@ export function TreePage() {
         {rootId !== null && (
           <Link
             to={`/chart?root=${rootId}`}
-            className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+            className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
           >
             {t('chart.printChart')}
           </Link>
@@ -153,7 +153,7 @@ export function TreePage() {
           <label htmlFor={genId} className="block text-sm font-medium">
             {t('tree.generations')}
           </label>
-          <div className="mt-1 flex min-h-11 items-center gap-3">
+          <div className="mt-1 flex min-h-control items-center gap-3">
             <input
               id={genId}
               type="range"
@@ -173,7 +173,7 @@ export function TreePage() {
           <PersonPicker label={t('tree.centerOn')} value={null} onChange={(p: PersonRef | null) => p && centerOn(p.id)} />
         </div>
         <div className="col-span-2 flex flex-col gap-2 md:col-span-1">
-          <label className="flex min-h-11 items-center gap-2">
+          <label className="flex min-h-control items-center gap-2">
             <input
               type="checkbox"
               className="size-5"
@@ -231,7 +231,7 @@ export function TreePage() {
       {index && layout && (
         <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           {mode === 'chart' ? (
-            <div className="h-[65dvh] min-h-[420px] overflow-hidden rounded-xl border border-slate-200 md:h-[calc(100dvh-20rem)] dark:border-slate-800">
+            <div className="h-[65dvh] min-h-[420px] overflow-hidden rounded-xl bg-surface shadow-sm border border-slate-200 md:h-[calc(100dvh-20rem)] dark:border-slate-800">
               <TreeCanvas
                 layout={layout}
                 index={index}

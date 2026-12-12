@@ -29,7 +29,7 @@ export function OnThisDay({ queryKey, load }: Props) {
   const dateText = today.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' })
 
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <section aria-labelledby={id} className="rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
       <h2 id={id} className="text-xl font-semibold">
         {t('onThisDay.title', { date: dateText })}
       </h2>
@@ -47,14 +47,14 @@ export function OnThisDay({ queryKey, load }: Props) {
             }))
             return (
               <li key={e.eventId} className="flex items-baseline gap-3">
-                <span className="w-12 shrink-0 font-semibold tabular-nums">{e.year}</span>
+                <span className="w-12 shrink-0 font-display font-semibold tabular-nums">{e.year}</span>
                 <span>
                   {people.map((p, i) => (
                     <span key={p.id}>
                       {i > 0 && ` ${t('onThisDay.and')} `}
                       <Link
                         to={href(p.id)}
-                        className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                        className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
                       >
                         {p.name}
                       </Link>
@@ -75,11 +75,11 @@ export function OnThisDay({ queryKey, load }: Props) {
         <ul className="mt-2" aria-label={t('onThisDay.stories')}>
           {report.data.stories.map((s) => (
             <li key={s.id} className="flex items-baseline gap-3">
-              <span className="w-12 shrink-0 font-semibold tabular-nums">{s.year}</span>
+              <span className="w-12 shrink-0 font-display font-semibold tabular-nums">{s.year}</span>
               <span>
                 <Link
                   to={storyHref(s.id)}
-                  className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                  className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
                 >
                   {s.title}
                 </Link>

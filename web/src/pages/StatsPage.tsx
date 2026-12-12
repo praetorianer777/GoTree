@@ -49,7 +49,7 @@ function Tile({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <dt className="text-sm text-slate-600 dark:text-slate-400">{label}</dt>
-      <dd className="mt-1 text-3xl font-bold text-brand-700 tabular-nums dark:text-brand-100">{value}</dd>
+      <dd className="mt-1 font-display text-3xl font-bold text-brand-700 tabular-nums dark:text-brand-100">{value}</dd>
     </div>
   )
 }

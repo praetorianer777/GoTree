@@ -60,11 +60,15 @@
     "passwordMismatch": "The passwords do not match.",
     "createAccount": "Create account and start",
     "setupFailed": "Setup failed: {{message}}",
-    "loginTitle": "Log in",
-    "logIn": "Log in",
+    "loginTitle": "Sign in",
+    "logIn": "Sign in",
     "badCredentials": "Wrong username or password.",
     "throttled": "Too many failed attempts. Please wait 15 minutes and try again.",
-    "loginFailed": "Login failed: {{message}}"
+    "loginFailed": "Login failed: {{message}}",
+    "loginIntro": "Welcome back. Sign in to your family tree.",
+    "tagline": "Your family’s story, kept on your own server.",
+    "about": "About GoTree",
+    "subtitle": "Self-hosted family tree"
   },
   "common": {
     "close": "Close",
@@ -712,10 +716,21 @@
     }
   },
   "theme": {
-    "label": "Theme",
+    "mode": "Mode",
     "system": "System",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "palette": "Theme",
+    "palettes": {
+      "forest": {
+        "name": "Forest",
+        "description": "A deep forest sidebar, a grey-green ground and burnt amber for actions. Inter throughout."
+      },
+      "paper": {
+        "name": "Paper & ink",
+        "description": "Warm white paper, ink text and an emerald accent, with Fraunces for headings."
+      }
+    }
   },
   "backup": {
     "title": "Backup",
@@ -1210,7 +1225,9 @@
     "legendTrail": "Moves so far; older ones fade"
   },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "appearance": "Appearance",
+    "appearanceIntro": "Choose how GoTree looks in this browser. Each theme comes in a light and a dark mode."
   },
   "apiTokens": {
     "title": "API tokens",

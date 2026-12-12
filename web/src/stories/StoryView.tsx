@@ -56,7 +56,7 @@ export function StoryView({ story: s, actions, children }: Props) {
                 {l.persons[0] ? (
                   <Link
                     to={href(l.persons[0].id)}
-                    className="inline-flex min-h-11 items-center font-medium text-brand-700 underline dark:text-brand-100"
+                    className="inline-flex min-h-control items-center font-medium text-brand-700 underline dark:text-brand-100"
                   >
                     {linkLabel(t, l)}
                   </Link>

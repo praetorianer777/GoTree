@@ -28,7 +28,7 @@ function Recording({ media: m }: { media: MediaRef }) {
   const detail = useQuery({ queryKey: ['media', m.id], queryFn: ({ signal }) => getMedia(m.id, signal) })
   const title = m.title || t('story.recording')
   return (
-    <figure className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <figure className="space-y-2 rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
       <figcaption className="font-semibold">
         <Link to={`/media/${m.id}`} className="text-brand-700 underline dark:text-brand-100">
           {title}
@@ -37,7 +37,7 @@ function Recording({ media: m }: { media: MediaRef }) {
       <AudioPlayer src={mediaFileUrl(m.id)} label={title} />
       {detail.data?.transcript && (
         <details open>
-          <summary className="min-h-11 cursor-pointer font-medium">{t('story.transcript')}</summary>
+          <summary className="min-h-control cursor-pointer font-medium">{t('story.transcript')}</summary>
           <p className="mt-2 whitespace-pre-line">{detail.data.transcript}</p>
         </details>
       )}

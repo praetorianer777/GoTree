@@ -23,7 +23,7 @@ export function PersonPanel({ person, isRoot, onCenter, onClose }: Props) {
   const name = fullName(person) ?? t('person.unknown')
 
   return (
-    <section aria-labelledby="tree-panel-title" className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <section aria-labelledby="tree-panel-title" className="space-y-3 rounded-xl bg-surface shadow-sm border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 id="tree-panel-title" className="text-lg font-semibold">
@@ -40,7 +40,7 @@ export function PersonPanel({ person, isRoot, onCenter, onClose }: Props) {
         {!isRoot && <Button onClick={() => onCenter(person.id)}>{t('tree.centerHere')}</Button>}
         <Link
           to={`/people/${person.id}`}
-          className="inline-flex min-h-11 items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-100 dark:border-slate-500 dark:hover:bg-slate-800"
+          className="inline-flex min-h-control items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-100 dark:border-slate-500 dark:hover:bg-slate-800"
         >
           {t('tree.openPage')}
         </Link>
