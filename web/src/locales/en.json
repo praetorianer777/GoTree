@@ -5,16 +5,21 @@
     "mainNavigation": "Main navigation",
     "loading": "Loading…",
     "logOut": "Log out",
-    "signedInAs": "Signed in as {{name}}",
     "updateReady": "A new version of GoTree is ready.",
     "reload": "Reload now",
     "gopherCredit": "Logo based on the Go gopher by <author>Renée French</author>, licensed under <license>CC BY 4.0</license>."
+  },
+  "account": {
+    "menu": "{{name}}, account menu",
+    "signedIn": "Signed in as",
+    "settings": "Settings"
   },
   "nav": {
     "dashboard": "Home",
     "people": "People",
     "tree": "Tree",
     "importExport": "Import & export",
+    "importExportShort": "Transfer",
     "sources": "Sources",
     "media": "Photos & media",
     "quality": "Data quality",

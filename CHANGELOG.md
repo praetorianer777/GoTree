@@ -110,6 +110,12 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The header's theme select, user name and log-out button are now one account menu with the
+  user's initial: who is signed in, the theme (system, light or dark), the settings and logging
+  out, usable by keyboard and screen reader; text is never smaller than 14px except credits, navigation labels
+  and running text get more line height, spacing follows one 4px scale, and the dashboard uses
+  two columns on wide screens (#64)
+
 - Family tree: the leafy look with vines and parchment cards is gone; the chart now comes in two
   styles, Classic with plain connectors and Lineage, and the "Leafy look" checkbox was removed
   (#60)

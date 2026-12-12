@@ -50,7 +50,7 @@ export function CalendarFeeds() {
                 <p className="font-medium">
                   {f.label}
                   {f.revokedAt && (
-                    <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                    <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-sm font-semibold dark:bg-slate-800">
                       {t('sharing.revoked')}
                     </span>
                   )}

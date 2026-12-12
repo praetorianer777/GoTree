@@ -117,13 +117,13 @@ export function MapPage() {
           </Suspense>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700 dark:text-slate-300">
             <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="gt-marker size-6 text-xs">
+              <span aria-hidden="true" className="gt-marker size-6">
                 3
               </span>
               {t('map.legendMarker')}
             </li>
             <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="gt-marker gt-marker-approx size-6 text-xs">
+              <span aria-hidden="true" className="gt-marker gt-marker-approx size-6">
                 1
               </span>
               {t('map.legendApproximate')}
@@ -133,7 +133,7 @@ export function MapPage() {
               {t('map.legendTrail')}
             </li>
           </ul>
-          <p className="text-xs text-slate-600 dark:text-slate-400">{t('map.attribution')}</p>
+          <p className="text-legal text-slate-600 dark:text-slate-400">{t('map.attribution')}</p>
           {data.data.unmapped > 0 && (
             <p className="text-sm text-slate-700 dark:text-slate-300">
               {t('map.unmapped', { count: data.data.unmapped })}
@@ -164,7 +164,7 @@ export function MapPage() {
                       <th scope="row" className="px-2 py-1 text-left font-medium">
                         {place?.name}
                         {place?.approximate && (
-                          <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
+                          <span className="block text-sm font-normal text-slate-600 dark:text-slate-400">
                             {t('map.approximate')}
                           </span>
                         )}

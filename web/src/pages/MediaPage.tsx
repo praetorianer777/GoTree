@@ -385,7 +385,7 @@ function RegionItem({
             <span className="italic">{r.name || t('media.unnamedFace')}</span>
           )}
           {r.source === 'xmp' && (
-            <span className="block text-xs text-slate-600 dark:text-slate-400">{t('media.imported')}</span>
+            <span className="block text-sm text-slate-600 dark:text-slate-400">{t('media.imported')}</span>
           )}
         </div>
       </div>

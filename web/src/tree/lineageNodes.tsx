@@ -173,7 +173,7 @@ export function LineageFrame({ data }: NodeProps<Node<FrameData>>) {
       <div className="absolute inset-x-0 top-8 flex flex-col items-center">
         <div className="flex items-center gap-4">
           <Sprig size={44} className="-scale-x-100" />
-          <p className="max-w-[520px] truncate text-center font-lineage text-[44px] leading-[52px] font-semibold tracking-[0.04em] text-[#1E2A38] uppercase dark:text-[#f3ead3]">
+          <p className="max-w-[520px] truncate text-center font-lineage text-[44px] leading-[62px] font-semibold tracking-[0.04em] text-[#1E2A38] uppercase dark:text-[#f3ead3]">
             {data.title}
           </p>
           <Sprig size={44} />

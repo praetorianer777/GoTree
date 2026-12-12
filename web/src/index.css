@@ -27,6 +27,15 @@
   --color-slate-950: #0f1510;
   --color-leaf-500: #4f8f3f;
   --color-leaf-600: #3f7d3a;
+
+  /* One type scale: body text is 16px and nothing readable goes below 14px
+     (text-sm). Running text in text-sm keeps a 1.5 line height. The only
+     smaller size is text-legal, for credits and attributions, which the e2e
+     font-size check exempts. */
+  --text-sm--line-height: 1.5;
+  --text-legal: 0.75rem;
+  --text-legal--line-height: 1.5;
+
   /* Cormorant Garamond only if it is installed: the app loads no fonts
      from the network, so it works offline. */
   --font-lineage: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -80,7 +89,7 @@
   background: radial-gradient(circle at 35% 30%, var(--color-brand-500), var(--color-brand-800));
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.45);
   color: #fff;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

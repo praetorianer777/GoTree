@@ -31,7 +31,7 @@ export function Timeline({ items, personId, onEdit }: Props) {
                 {e.status !== 'accepted' && (
                   <span
                     className={[
-                      'ml-2 rounded px-1.5 py-0.5 text-xs font-semibold',
+                      'ml-2 rounded px-2 py-0.5 text-sm font-semibold',
                       disproven
                         ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
                         : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',

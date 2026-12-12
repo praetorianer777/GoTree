@@ -97,7 +97,7 @@ export function TreeSearch({ shown, onPickShown, onPickOther, onLeave }: Props) 
         <div
           id={`${id}-${key}`}
           role="presentation"
-          className="sticky top-0 bg-slate-100 px-3 py-1 text-xs font-semibold tracking-wide text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-300"
+          className="sticky top-0 bg-slate-100 px-3 py-1 text-sm font-semibold tracking-wide text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-300"
         >
           {t(`tree.search.${key}`)}
         </div>
