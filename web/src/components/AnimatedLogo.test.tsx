@@ -48,6 +48,16 @@ describe('AnimatedLogo', () => {
     }
   })
 
+  it('hides the peeking gopher behind the trunk and puts the paws in front of it', () => {
+    const { container } = render(<AnimatedLogo />)
+    const order = [...container.querySelectorAll('svg > g')].map((g) => g.getAttribute('class'))
+    expect(order.indexOf('gt-gopher')).toBeLessThan(order.indexOf('gt-trunk'))
+    expect(order.indexOf('gt-gopher-paws')).toBeGreaterThan(order.indexOf('gt-trunk'))
+    for (const part of container.querySelectorAll('.gt-br, .gt-node, .gt-portrait')) {
+      expect((part as SVGElement).style.getPropertyValue('--t')).not.toBe('')
+    }
+  })
+
   it('animates only when reduced motion is not requested', () => {
     const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, '')
     expect(outside).not.toBe(css)

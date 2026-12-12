@@ -3,7 +3,7 @@
   <defs>
     <linearGradient id="gt-wood" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="440" y2="0">
       <stop offset="0" stop-color="#1F6F96"/>
-      <stop offset=".5" stop-color="#2683A6"/>
+      <stop offset="0.5" stop-color="#2683A6"/>
       <stop offset="1" stop-color="#2BA08A"/>
     </linearGradient>
     <clipPath id="gt-hide">
@@ -16,121 +16,181 @@
       <circle cx="11" cy="-12" r="4.5" fill="#8DD3EC" stroke="#1B4D6E" stroke-width="1.5"/>
       <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#8DD3EC"/>
       <path d="M-7 15a7 6 0 0 1 14 0z" fill="#fff"/>
-      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
+      <g>
+        <circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+        <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+        <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/>
+        <circle cx="7" cy="-3" r="2" fill="#1B4D6E"/>
+      </g>
       <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
-      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></symbol>
+      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx="0.8" fill="#fff"/>
+    </symbol>
     <symbol id="gt-face-s" viewBox="-22 -22 44 44">
       <circle r="20" fill="#2A9D8F"/>
       <circle r="16" fill="#D8BFA0"/>
       <circle cx="-11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
       <circle cx="11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
       <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#D8BFA0"/>
-      
-      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
+      <g>
+        <circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+        <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+        <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/>
+        <circle cx="7" cy="-3" r="2" fill="#1B4D6E"/>
+      </g>
       <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
-      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></symbol>
+      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx="0.8" fill="#fff"/>
+    </symbol>
   </defs>
   <g id="canopy">
-  <g id="branches" fill="none" stroke="url(#gt-wood)" stroke-linecap="round">
-    <path class="gt-br" style="--d:0" d="M236 262Q204 216.8 196 162" stroke-width="16" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M196 162Q175.2 136 146 120" stroke-width="7" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M196 162Q187.4 129.4 192 96" stroke-width="9" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M192 96Q205.3 63.2 232 40" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M192 96Q170.1 72.8 140 62" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M205 178Q211.2 142.3 236 116" stroke-width="5" pathLength="1"/>
-    <path class="gt-br" style="--d:0" d="M236 268Q192.4 224.8 134 206" stroke-width="12" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M134 206Q96.4 160.6 90 102" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M112 158Q88 139.9 58 138" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M134 206Q91.6 189 46 186" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M160 220Q136 193.6 124 160" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M110 205Q91.7 222.7 68 232" stroke-width="5" pathLength="1"/>
-    <path class="gt-br" style="--d:0" d="M252 262Q288 222 302 170" stroke-width="16" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M302 170Q302.6 132.1 286 98" stroke-width="7" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M302 170Q313.4 138.4 334 112" stroke-width="9" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M334 112Q328.3 83.8 336 56" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M334 112Q361.8 108.2 386 94" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M290 140Q281 89.3 296 40" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M282 196Q276.3 171.4 260 152" stroke-width="5" pathLength="1"/>
-    <path class="gt-br" style="--d:3" d="M360 102Q393.2 107.3 418 130" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:0" d="M254 270Q296.2 238.7 348 230" stroke-width="12" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M348 230Q366.4 193.2 366 152" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M348 230Q387.2 212.8 430 212" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M392 220Q408 197.4 412 170" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M348 230Q376.4 256.9 414 268" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:1" d="M300 252Q299 244 298 236" stroke-width="6" pathLength="1"/>
-    <path class="gt-br" style="--d:2" d="M296 250Q304.6 225.4 322 206" stroke-width="4" pathLength="1"/>
-    <path class="gt-br" style="--d:0" d="M262 300Q315.4 293.5 366 312" stroke-width="9" pathLength="1"/>
-  </g>
-  <g id="nodes" fill="url(#gt-wood)">
-    <circle class="gt-node" style="--d:2" cx="140" cy="62" r="17"/>
-    <circle class="gt-node" style="--d:2.1" cx="124" cy="160" r="10"/>
-    <circle class="gt-node" style="--d:2.2" cx="58" cy="138" r="13"/>
-    <circle class="gt-node" style="--d:2.3" cx="68" cy="232" r="14"/>
-    <circle class="gt-node" style="--d:2" cx="236" cy="116" r="12"/>
-    <circle class="gt-node" style="--d:3.1" cx="296" cy="40" r="11"/>
-    <circle class="gt-node" style="--d:3.2" cx="418" cy="130" r="14"/>
-    <circle class="gt-node" style="--d:3.3" cx="412" cy="170" r="11"/>
-    <circle class="gt-node" style="--d:3" cx="190" cy="36" r="9"/>
-    <circle class="gt-node" style="--d:2.1" cx="322" cy="206" r="9"/>
-  </g>
-  <g id="portraits">
-    <g transform="translate(232 36)"><use class="gt-portrait" style="--d:3.2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(90 100)"><use class="gt-portrait" style="--d:2.3" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(146 120)"><use class="gt-portrait" style="--d:2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(44 186)"><use class="gt-portrait" style="--d:2.1" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(298 234)"><use class="gt-portrait" style="--d:2.2" href="#gt-face-b" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(336 52)"><use class="gt-portrait" style="--d:3.3" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(286 96)"><g class="gt-portrait gt-wink" style="--d:2">
-      <circle r="20" fill="#2A9D8F"/>
-      <circle r="16" fill="#D8BFA0"/>
-      <circle cx="-11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
-      <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#D8BFA0"/>
-      
-      <g class="gt-face-eyes"><circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
-      <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/><circle cx="7" cy="-3" r="2" fill="#1B4D6E"/></g>
-      <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
-      <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx=".8" fill="#fff"/></g></g>
-    <g transform="translate(388 92)"><use class="gt-portrait" style="--d:3.1" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(260 150)"><use class="gt-portrait" style="--d:2.2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(366 150)"><use class="gt-portrait" style="--d:2.3" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(430 212)"><use class="gt-portrait" style="--d:2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(414 268)"><use class="gt-portrait" style="--d:2.1" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-    <g transform="translate(366 312)"><use class="gt-portrait" style="--d:1.2" href="#gt-face-s" x="-22" y="-22" width="44" height="44"/></g>
-  </g>
+    <g id="branches" fill="none" stroke="url(#gt-wood)" stroke-linecap="round">
+      <path d="M230 272Q210 236 180 204" stroke-width="22" pathLength="1"/>
+      <path d="M262 270Q284 230 298 184" stroke-width="22" pathLength="1"/>
+      <path d="M246 266Q238 214 222 166" stroke-width="20" pathLength="1"/>
+      <path d="M264 300Q300 252 346 228" stroke-width="18" pathLength="1"/>
+      <path d="M268 322Q344 282 416 272" stroke-width="13" pathLength="1"/>
+      <path d="M180 204Q150 190 118 200" stroke-width="13" pathLength="1"/>
+      <path d="M180 204Q166 172 164 142" stroke-width="13" pathLength="1"/>
+      <path d="M298 184Q314 154 320 124" stroke-width="13" pathLength="1"/>
+      <path d="M222 166Q206 134 204 100" stroke-width="12" pathLength="1"/>
+      <path d="M346 228Q368 192 370 150" stroke-width="10" pathLength="1"/>
+      <path d="M293.6 197.7Q284 136 290 98" stroke-width="9" pathLength="1"/>
+      <path d="M346 228Q390 214 432 214" stroke-width="9" pathLength="1"/>
+      <path d="M283.8 224.2Q278 172 264 154" stroke-width="8" pathLength="1"/>
+      <path d="M298.4 261.7Q302 252 300 238" stroke-width="8" pathLength="1"/>
+      <path d="M343 289.5Q350 306 372 318" stroke-width="8" pathLength="1"/>
+      <path d="M226.6 180.5Q246 140 252 116" stroke-width="7" pathLength="1"/>
+      <path d="M336.9 233Q344 214 336 204" stroke-width="6" pathLength="1"/>
+      <path d="M164 142Q154 128 150 120" stroke-width="9" pathLength="1"/>
+      <path d="M320 124Q322 92 336 62" stroke-width="9" pathLength="1"/>
+      <path d="M118 200Q84 184 46 192" stroke-width="8" pathLength="1"/>
+      <path d="M204 100Q210 62 240 38" stroke-width="8" pathLength="1"/>
+      <path d="M204 100Q176 66 146 56" stroke-width="8" pathLength="1"/>
+      <path d="M320 124Q350 96 388 94" stroke-width="8" pathLength="1"/>
+      <path d="M118 200Q94 160 64 142" stroke-width="7" pathLength="1"/>
+      <path d="M146.4 195.9Q104 226 70 240" stroke-width="7" pathLength="1"/>
+      <path d="M167.5 166.3Q126 106 94 100" stroke-width="7" pathLength="1"/>
+      <path d="M320 124Q290 84 284 44" stroke-width="6" pathLength="1"/>
+      <path d="M358.9 202.1Q396 182 414 172" stroke-width="6" pathLength="1"/>
+      <path d="M173.8 188.1Q140 170 124 160" stroke-width="5" pathLength="1"/>
+      <path d="M206.5 120.2Q194 66 188 36" stroke-width="5" pathLength="1"/>
+      <path d="M369.5 96.6Q402 108 422 134" stroke-width="6" pathLength="1"/>
+    </g>
+    <g id="nodes" fill="url(#gt-wood)">
+      <circle cx="252" cy="116" r="12"/>
+      <circle cx="336" cy="204" r="9"/>
+      <circle cx="124" cy="160" r="9"/>
+      <circle cx="414" cy="172" r="11"/>
+      <circle cx="70" cy="240" r="14"/>
+      <circle cx="188" cy="36" r="9"/>
+      <circle cx="146" cy="56" r="17"/>
+      <circle cx="64" cy="142" r="12"/>
+      <circle cx="284" cy="44" r="11"/>
+      <circle cx="422" cy="134" r="14"/>
+    </g>
+    <g id="portraits">
+      <g transform="translate(416 272)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(300 238)">
+        <use href="#gt-face-b" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(372 318)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(264 154)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(290 98)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(370 150)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(432 214)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(94 100)">
+        <use href="#gt-face-b" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(150 120)">
+        <use href="#gt-face-b" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(336 62)">
+        <use href="#gt-face-s" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(46 192)">
+        <g>
+          <circle r="20" fill="#2477A0"/>
+          <circle r="16" fill="#8DD3EC"/>
+          <circle cx="-11" cy="-12" r="4.5" fill="#8DD3EC" stroke="#1B4D6E" stroke-width="1.5"/>
+          <circle cx="11" cy="-12" r="4.5" fill="#8DD3EC" stroke="#1B4D6E" stroke-width="1.5"/>
+          <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#8DD3EC"/>
+          <path d="M-7 15a7 6 0 0 1 14 0z" fill="#fff"/>
+          <g>
+            <circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+            <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+            <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/>
+            <circle cx="7" cy="-3" r="2" fill="#1B4D6E"/>
+          </g>
+          <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
+          <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx="0.8" fill="#fff"/>
+        </g>
+      </g>
+      <g transform="translate(240 38)">
+        <use href="#gt-face-b" x="-22" y="-22" width="44" height="44"/>
+      </g>
+      <g transform="translate(388 94)">
+        <g>
+          <circle r="20" fill="#2A9D8F"/>
+          <circle r="16" fill="#D8BFA0"/>
+          <circle cx="-11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+          <circle cx="11" cy="-12" r="4.5" fill="#D8BFA0" stroke="#1B4D6E" stroke-width="1.5"/>
+          <path d="M-14 4c0-12 5-17 14-17s14 5 14 17c0 8-6 12-14 12s-14-4-14-12z" fill="#D8BFA0"/>
+          <g>
+            <circle cx="-6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+            <circle cx="6" cy="-3" r="5" fill="#fff" stroke="#1B4D6E" stroke-width="1.5"/>
+            <circle cx="-5" cy="-3" r="2" fill="#1B4D6E"/>
+            <circle cx="7" cy="-3" r="2" fill="#1B4D6E"/>
+          </g>
+          <ellipse cy="4" rx="3" ry="2" fill="#1B4D6E"/>
+          <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx="0.8" fill="#fff"/>
+        </g>
+      </g>
+    </g>
   </g>
   <g id="gopher" clip-path="url(#gt-hide)">
-    <g class="gt-peek">
-      <g transform="translate(140 342) rotate(9) scale(.86)">
+    <g>
+      <g transform="translate(148 342) rotate(9) scale(.86)">
         <g id="gopher-feet">
-          <ellipse cx="-30" cy="112" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-width="4" stroke-linejoin="round"/>
-          <ellipse cx="38" cy="116" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-width="4" stroke-linejoin="round" transform="rotate(-20 38 116)"/>
+          <ellipse cx="-30" cy="112" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="4"/>
+          <ellipse cx="38" cy="116" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="4" transform="rotate(-20 38 116)"/>
         </g>
         <g id="gopher-ears">
-          <circle cx="-56" cy="-92" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="-56" cy="-92" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="5"/>
           <circle cx="-56" cy="-92" r="6" fill="#2F7FA3"/>
-          <circle cx="50" cy="-118" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="50" cy="-118" r="15" fill="#6CC6E4" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="5"/>
           <circle cx="50" cy="-118" r="6" fill="#2F7FA3"/>
         </g>
-        <path id="gopher-body" d="M-66 -62C-68 -110 -30 -128 4 -128C44 -128 72 -106 72 -62L74 58C74 98 44 114 6 114C-38 114 -66 96 -68 56Z" fill="#6CC6E4" stroke="#1B4D6E" stroke-width="5" stroke-linejoin="round"/>
-        <path id="gopher-belly" d="M24 -18C52 -18 64 12 64 44C64 82 48 102 22 102C-4 102 -16 78 -16 42C-16 8 -2 -18 24 -18Z" fill="#FFFFFF"/>
-        <g id="gopher-cheeks" fill="#F4A261" opacity=".85">
+        <path id="gopher-body" d="M-66 -62C-68 -110 -30 -128 4 -128C44 -128 72 -106 72 -62L74 58C74 98 44 114 6 114C-38 114 -66 96 -68 56Z" fill="#6CC6E4" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="5"/>
+        <path id="gopher-belly" d="M24 -18C52 -18 64 12 64 44C64 82 48 102 22 102C-4 102 -16 78 -16 42C-16 8 -2 -18 24 -18Z" fill="#fff"/>
+        <g id="gopher-cheeks" fill="#F4A261" opacity="0.8">
           <ellipse cx="-40" cy="-30" rx="10" ry="6"/>
           <ellipse cx="50" cy="-40" rx="10" ry="6"/>
         </g>
         <g id="gopher-eyes">
-          <g class="gt-eye">
+          <g>
             <circle cx="-28" cy="-72" r="25" fill="#fff" stroke="#1B4D6E" stroke-width="4.5"/>
-            <g class="gt-pupil" fill="#1B4D6E"><circle cx="-19" cy="-78" r="9.5"/><circle cx="-16" cy="-81" r="3" fill="#fff"/></g>
+            <g fill="#1B4D6E">
+              <circle cx="-19" cy="-78" r="9.5"/>
+              <circle cx="-16" cy="-81" r="3" fill="#fff"/>
+            </g>
           </g>
-          <g class="gt-eye">
+          <g>
             <circle cx="30" cy="-82" r="25" fill="#fff" stroke="#1B4D6E" stroke-width="4.5"/>
-            <g class="gt-pupil" fill="#1B4D6E"><circle cx="39" cy="-88" r="9.5"/><circle cx="42" cy="-91" r="3" fill="#fff"/></g>
+            <g fill="#1B4D6E">
+              <circle cx="39" cy="-88" r="9.5"/>
+              <circle cx="42" cy="-91" r="3" fill="#fff"/>
+            </g>
           </g>
         </g>
         <g id="gopher-nose">
@@ -142,14 +202,18 @@
     </g>
   </g>
   <g id="trunk">
-    <path d="M136 462C178 457 202 442 212 412C220 382 218 332 216 292C214 270 214 254 212 242L214 222C226 232 238 244 244 252C252 244 264 236 278 228L272 248C270 262 272 282 272 312C272 352 278 400 302 428C318 446 340 456 362 462C332 467 306 462 292 455C286 464 276 472 262 476C254 466 249 459 244 453C220 464 180 468 136 462Z" fill="url(#gt-wood)"/>
-    <g class="gt-grain" fill="none" stroke="#9FD3E0" stroke-opacity=".45" stroke-width="3" stroke-linecap="round">
-      <path d="M236 452C242 410 232 360 234 300C235 285 234 272 236 262"/><path d="M254 446C258 404 250 350 254 300C256 285 254 272 256 262"/><path d="M226 424C218 410 206 444 176 456"/><path d="M278 420C288 440 306 450 330 458"/>
+    <path d="M148 462C186 458 208 444 214 414C221 384 220 336 220 296C220 282 219 270 216 258L272 258C268 272 267 284 267 298C267 342 270 392 292 424C308 446 334 456 364 462C334 468 308 465 292 458C285 466 275 472 262 477C254 469 249 462 243 456C216 466 182 468 148 462Z" fill="url(#gt-wood)"/>
+    <g fill="none" stroke="#9FD3E0" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round">
+      <path d="M236 452C242 410 232 360 234 300C235 285 234 274 236 266"/>
+      <path d="M254 446C258 404 250 350 254 300C256 285 254 274 256 266"/>
+      <path d="M226 426C218 412 206 444 176 456"/>
+      <path d="M278 420C288 440 306 450 332 458"/>
     </g>
   </g>
-  <g id="gopher-paws" transform="translate(140 342) rotate(9) scale(.86)">
-    <path class="gt-paw" d="M76 -96C88 -106 106 -100 106 -88C106 -76 92 -72 80 -76Z" fill="#F4A261" stroke="#1B4D6E" stroke-width="4.5" stroke-linejoin="round"/>
-        <path class="gt-paw" d="M44 10C62 -2 88 -10 106 -10C120 -10 122 6 110 12C94 20 70 26 54 27C40 28 34 16 44 10Z" fill="#F4A261" stroke="#1B4D6E" stroke-width="4.5" stroke-linejoin="round"/>
+  <g id="gopher-paws" transform="translate(148 342) rotate(9) scale(.86)">
+    <path d="M52 24C68 18 84 14 96 14C106 6 124 12 124 26C124 38 110 44 98 38C84 40 70 42 60 42C46 42 42 30 52 24Z" fill="#F4A261" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="4.5"/>
+    <path d="M48 -36C66 -42 84 -46 100 -48C112 -56 132 -50 134 -36C136 -22 122 -14 108 -18C92 -16 72 -14 58 -14C44 -14 40 -30 48 -36Z" fill="#F4A261" stroke="#1B4D6E" stroke-linejoin="round" stroke-width="4.5"/>
+    <path d="M126 -47C131 -41 131 -31 126 -24M116 -50C121 -44 121 -33 117 -25" fill="none" stroke="#1B4D6E" stroke-width="3" stroke-linecap="round"/>
   </g>
   <g id="wordmark">
     <path id="wordmark-go" fill="#16627A" d="M88.5 573.2Q79.8 573.2 72.6 570.5Q65.4 567.7 60 562.6Q54.7 557.5 51.7 550.7Q48.7 543.8 48.7 535.6Q48.7 527.4 51.7 520.5Q54.7 513.7 60.1 508.6Q65.5 503.5 72.8 500.7Q80 498 88.8 498Q98.4 498 106.2 501.2Q113.9 504.4 119.2 510.5L108.4 520.5Q104.5 516.4 99.8 514.3Q95.1 512.3 89.6 512.3Q84.3 512.3 79.9 514Q75.6 515.6 72.4 518.8Q69.2 521.9 67.5 526.1Q65.8 530.4 65.8 535.6Q65.8 540.7 67.5 545Q69.2 549.2 72.4 552.4Q75.6 555.6 79.9 557.2Q84.2 558.9 89.4 558.9Q94.4 558.9 99.2 557.2Q100.8 556.7 102.5 555.9V534.5H117.9V564Q112 568.5 104.1 570.9Q96.3 573.2 88.5 573.2ZM159 572.8Q150 572.8 143.1 569.1Q136.2 565.3 132.2 558.8Q128.2 552.3 128.2 544Q128.2 535.6 132.2 529.1Q136.2 522.6 143.1 518.9Q150 515.2 159 515.2Q167.8 515.2 174.8 518.9Q181.7 522.6 185.7 529Q189.7 535.5 189.7 544Q189.7 552.3 185.7 558.8Q181.7 565.3 174.8 569.1Q167.8 572.8 159 572.8ZM159 559.5Q163 559.5 166.3 557.6Q169.5 555.8 171.3 552.3Q173.2 548.8 173.2 544Q173.2 539.1 171.3 535.7Q169.5 532.3 166.3 530.4Q163 528.5 159 528.5Q154.9 528.5 151.7 530.4Q148.5 532.3 146.5 535.7Q144.6 539.1 144.6 544Q144.6 548.8 146.5 552.3Q148.5 555.8 151.7 557.6Q154.9 559.5 159 559.5Z"/>
