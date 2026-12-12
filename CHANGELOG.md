@@ -9,6 +9,11 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Family tree: a search box inside the chart, in Classic and Lineage, finds a person without
+  leaving it. People already in the chart come first; choosing one moves to their card, selects it
+  and opens the person panel, while choosing anyone else makes them the center person. `/` focuses
+  the box, arrow keys and Enter pick a result and Escape clears it and returns to the chart (#63)
+
 - Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
   through GEDCOM. Shared events keep everyone who took part with their role, children keep their
   relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
