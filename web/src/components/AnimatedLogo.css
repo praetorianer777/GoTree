@@ -1,0 +1,224 @@
+/*
+ * Timeline: the tree grows (0–2.6 s), the gopher peeks out from behind the trunk,
+ * looks around, blinks and settles into its hug (2.5–4.9 s), then only a calm
+ * idle loop remains. `--t` on a branch, node or portrait is its start time in
+ * seconds, set by AnimatedLogo. Everything sits behind no-preference so reduced
+ * motion gets the static final frame; every hidden start state comes from
+ * animation fill, never from a base style.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .gt-logo .gt-trunk {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: gt-rise 0.6s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+
+  .gt-logo .gt-br {
+    stroke-dasharray: 1;
+    animation: gt-draw 0.42s cubic-bezier(0.4, 0.3, 0.6, 1) calc(var(--t) * 1s) both;
+  }
+
+  .gt-logo .gt-node,
+  .gt-logo .gt-portrait {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gt-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--t) * 1s) both;
+  }
+
+  .gt-logo .gt-wordmark {
+    animation: gt-fade-up 0.6s ease-out 2s both;
+  }
+
+  /* Rotating around the top of the trunk keeps the limbs attached while the
+     tips move most. */
+  .gt-logo .gt-canopy {
+    transform-origin: 246px 266px;
+    animation: gt-sway 8s ease-in-out 4.8s infinite;
+  }
+
+  .gt-logo .gt-peek {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: gt-peek 2.1s 2.5s both;
+  }
+
+  .gt-logo .gt-pupil {
+    animation:
+      gt-glance 0.8s ease-in-out 3.15s both,
+      gt-drift 9s ease-in-out 5s infinite;
+  }
+
+  .gt-logo .gt-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      gt-blink 0.22s ease-in-out 3.95s,
+      gt-blink-idle 12s ease-in-out 4.8s infinite;
+  }
+
+  /* The left edge of the arm's box is its shoulder, so the arm swings round
+     the trunk from there as the gopher settles. */
+  .gt-logo .gt-paw {
+    transform-box: fill-box;
+    transform-origin: 0% 50%;
+  }
+
+  .gt-logo .gt-arm {
+    animation: gt-grab 0.45s 4.35s both;
+  }
+
+  .gt-logo .gt-paw-far {
+    animation: gt-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) 4.6s both;
+  }
+
+  .gt-logo .gt-wink .gt-face-eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .gt-logo .gt-wink-a .gt-face-eyes {
+    animation: gt-wink 9s ease-in-out 6s infinite;
+  }
+
+  .gt-logo .gt-wink-b .gt-face-eyes {
+    animation: gt-wink 13s ease-in-out 9.5s infinite;
+  }
+}
+
+@keyframes gt-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes gt-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gt-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes gt-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes gt-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(0.8deg);
+  }
+  70% {
+    transform: rotate(-0.6deg);
+  }
+}
+
+/* Starts wholly behind the trunk (the clip path hides what sticks out on the
+   right), leans out head first, holds while the eyes glance and blink, then
+   settles into the hug. */
+@keyframes gt-peek {
+  0% {
+    transform: translate(190px, 8px);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  25%,
+  74% {
+    transform: translate(100px, 4px) rotate(-22deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  92% {
+    transform: translate(-4px, 0) rotate(1.5deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes gt-glance {
+  0%,
+  100% {
+    transform: none;
+  }
+  22%,
+  44% {
+    transform: translate(-9px, 2px);
+  }
+  64%,
+  88% {
+    transform: translate(7px, -1px);
+  }
+}
+
+@keyframes gt-drift {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translate(-2.5px, 1px);
+  }
+  65% {
+    transform: translate(2px, -0.5px);
+  }
+}
+
+@keyframes gt-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Two blinks per 12 s cycle, 5.4 s and 6.6 s apart, so it never feels
+   metronomic. */
+@keyframes gt-blink-idle {
+  0%,
+  43%,
+  47%,
+  96%,
+  100% {
+    transform: none;
+  }
+  45%,
+  98% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes gt-wink {
+  0%,
+  96%,
+  100% {
+    transform: none;
+  }
+  98% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes gt-grab {
+  0% {
+    transform: rotate(40deg) scale(0);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.4, 1);
+  }
+  70% {
+    transform: rotate(-5deg) scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+  }
+}
