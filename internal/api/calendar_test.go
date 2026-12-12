@@ -30,6 +30,12 @@ func TestCalendarFeed(t *testing.T) {
 			t.Errorf("feed lacks %q:\n%s", want, body)
 		}
 	}
+	_, body = get(t, ts.URL+"/ical/"+feed.Token+".ics?lang=de")
+	for _, want := range []string{"SUMMARY:Geburtstag: Anna Weber (geboren 1850)", "SUMMARY:Gedenktag: Anna Weber (gestorben 1920)"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("German feed lacks %q:\n%s", want, body)
+		}
+	}
 	if resp, _ := get(t, ts.URL+"/ical/"+feed.Token); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("without .ics: %d", resp.StatusCode)
 	}

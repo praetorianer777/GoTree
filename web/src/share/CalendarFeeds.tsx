@@ -9,8 +9,11 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
 import { Form } from '../components/Form'
 import { TextField } from '../components/TextField'
+import { formatDay } from '../lib/format'
 
-const feedUrl = (token: string) => `${window.location.origin}/ical/${token}.ics`
+// The feed speaks the language the address was created in; English needs no parameter.
+const feedUrl = (token: string, lng: string) =>
+  `${window.location.origin}/ical/${token}.ics${lng === 'en' ? '' : `?lang=${encodeURIComponent(lng)}`}`
 
 /** Secret calendar subscriptions for birthdays and anniversaries. */
 export function CalendarFeeds() {
@@ -28,7 +31,6 @@ export function CalendarFeeds() {
       void queryClient.invalidateQueries({ queryKey: ['calendar-feeds'] })
     },
   })
-  const day = (iso: string) => new Date(iso).toLocaleDateString()
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -58,7 +60,7 @@ export function CalendarFeeds() {
                 <p className="text-sm text-slate-600 dark:text-slate-400">
                   {[
                     f.includeLiving ? t('calendar.withLiving') : t('calendar.deceasedOnly'),
-                    f.lastUsedAt ? t('sharing.lastUsed', { date: day(f.lastUsedAt) }) : t('sharing.neverUsed'),
+                    f.lastUsedAt ? t('sharing.lastUsed', { date: formatDay(f.lastUsedAt) }) : t('sharing.neverUsed'),
                   ].join(' · ')}
                 </p>
               </div>
@@ -97,10 +99,10 @@ export function CalendarFeeds() {
 }
 
 function CreatedFeed({ feed, onDone }: { feed: CalendarFeed; onDone: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const id = useId()
   const [copied, setCopied] = useState(false)
-  const url = feedUrl(feed.token!)
+  const url = feedUrl(feed.token!, i18n.language)
   const webcal = url.replace(/^https?:/, 'webcal:')
   return (
     <div className="space-y-3 rounded-xl border-2 border-brand-500 p-4">
