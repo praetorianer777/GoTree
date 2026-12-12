@@ -257,9 +257,19 @@ export function AnimatedLogo({
         </g>
       </g>
       <g transform="translate(148 342) rotate(9) scale(.86)" className="gt-gopher-paws">
-        <path d="M52 24C68 18 84 14 96 14C106 6 124 12 124 26C124 38 110 44 98 38C84 40 70 42 60 42C46 42 42 30 52 24Z" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4.5" className="gt-paw" />
-        <path d="M48 -36C66 -42 84 -46 100 -48C112 -56 132 -50 134 -36C136 -22 122 -14 108 -18C92 -16 72 -14 58 -14C44 -14 40 -30 48 -36Z" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4.5" className="gt-paw" />
-        <path d="M126 -47C131 -41 131 -31 126 -24M116 -50C121 -44 121 -33 117 -25" fill="none" stroke="#1B4D6E" strokeWidth="3" strokeLinecap="round" className="gt-paw" />
+        <g className="gt-paw gt-paw-far">
+          <g transform="translate(83 -60) rotate(-24) scale(0.8)">
+            <path d="M-11 -10C-2 -15 12 -14 17 -6C21 1 18 10 9 12C1 14 -8 12 -12 6C-15 1 -15 -6 -11 -10Z" fill="#F4A97A" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="5.6" />
+            <path d="M17.5 -1.5C14.5 -0.8 12 -0.8 9.5 -1.6M15.5 5.2C12.5 5.4 10 4.8 8 3.8" fill="none" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="2.8" />
+          </g>
+        </g>
+        <g className="gt-paw gt-arm">
+          <path d="M47.9 8.4C49.6 9.6 54.8 13.4 58.3 15.5C61.8 17.6 65.3 19.5 69 21C72.6 22.4 76.4 23.5 80.2 24.1C84 24.6 88 24.7 91.7 24.2C95.4 23.7 99.1 22.5 102.4 21C105.7 19.6 108.8 17.5 111.6 15.3C114.5 13.1 117 10.5 119.3 7.9C121.7 5.3 124.8 1.1 125.9 -0.3A12.5 12.5 0 0 0 106.1 -15.7C105.4 -15 103.1 -12.8 101.5 -11.8C99.9 -10.8 98.1 -10.2 96.6 -9.8C95.1 -9.4 93.6 -9.3 92.2 -9.2C90.8 -9.1 89.6 -9.1 88.3 -9.2C87 -9.2 85.9 -9.2 84.4 -9.3C83 -9.4 81.5 -9.5 79.8 -10C78.1 -10.4 76.1 -11 74.2 -12.1C72.3 -13.1 69.1 -15.7 68.1 -16.4A16 16 0 0 0 47.9 8.4Z" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="5" />
+          <g transform="translate(121 -11) rotate(-12) scale(1.1)">
+            <path d="M-11 -10C-2 -15 12 -14 17 -6C21 1 18 10 9 12C1 14 -8 12 -12 6C-15 1 -15 -6 -11 -10Z" fill="#F4A97A" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="4.3" />
+            <path d="M17.5 -1.5C14.5 -0.8 12 -0.8 9.5 -1.6M15.5 5.2C12.5 5.4 10 4.8 8 3.8" fill="none" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="2.1" />
+          </g>
+        </g>
       </g>
       {full && (
         <g className="gt-wordmark">
