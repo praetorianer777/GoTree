@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AnimatedLogo } from '../components/AnimatedLogo'
 import { GopherCredit } from '../components/GopherCredit'
+import { LanguageLinks } from '../components/Language'
 import { PageHeading } from '../components/PageHeading'
 
 const projectUrl = 'https://github.com/praetorianer777/GoTree'
@@ -68,12 +69,18 @@ export function AuthCard({ title, intro, children }: { title: string; intro?: st
       {/* One footer for both layouts: below the form on a phone, at the foot
           of the dark panel from md up. */}
       <footer className="flex flex-col items-center gap-2 px-4 pb-8 text-center md:col-start-1 md:row-start-2 md:flex-row md:items-end md:justify-between md:gap-6 md:bg-panel md:px-12 md:pt-12 md:pb-10 md:text-left lg:px-16 md:[--gt-focus:var(--gt-panel-focus)]">
-        <a
-          href={projectUrl}
-          className="inline-flex min-h-control items-center text-sm font-medium text-slate-800 underline underline-offset-4 dark:text-slate-200 md:text-panel-ink md:dark:text-panel-ink"
-        >
-          {t('auth.about')}
-        </a>
+        <div className="flex flex-col items-center gap-1 md:items-start">
+          <LanguageLinks
+            className="text-slate-800 dark:text-slate-200 md:-ml-2 md:text-panel-ink md:dark:text-panel-ink"
+            buttonClassName="hover:underline"
+          />
+          <a
+            href={projectUrl}
+            className="inline-flex min-h-control items-center text-sm font-medium text-slate-800 underline underline-offset-4 dark:text-slate-200 md:text-panel-ink md:dark:text-panel-ink"
+          >
+            {t('auth.about')}
+          </a>
+        </div>
         <GopherCredit tone="auth" className="max-w-xs md:text-right" />
       </footer>
     </div>

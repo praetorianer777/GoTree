@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { ImportReport, TagStat } from '../api/types'
+import { formatNumber } from '../lib/format'
 
 const countKeys = ['persons', 'families', 'events', 'places', 'sources', 'repositories', 'citations', 'media'] as const
 
@@ -10,7 +11,7 @@ export function ImportReportView({ report }: { report: ImportReport }) {
   const kept = byOutcome('kept')
   const dropped = byOutcome('dropped')
   const gramps = report.format === 'gramps'
-  const seconds = (report.durationMs / 1000).toFixed(1)
+  const seconds = formatNumber(report.durationMs / 1000, 1)
   const missingMedia = report.missingMedia ?? []
 
   return (

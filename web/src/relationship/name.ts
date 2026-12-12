@@ -15,9 +15,19 @@ function gendered(t: TFunction, g: Gender, build: (g: 'M' | 'F' | 'U') => string
   return t('relationship.either', { a: build('F'), b: build('M') })
 }
 
+/**
+ * Puts a prefix before a term. A prefix that ends in a letter is written
+ * together with the term, which then loses its capital: "Ur" and "Großvater"
+ * become "Urgroßvater", while "great-" and "grandfather" stay as they are.
+ */
+function prefixed(prefix: string, term: string): string {
+  if (!prefix) return term
+  return /\p{L}$/u.test(prefix) ? prefix + term.charAt(0).toLocaleLowerCase() + term.slice(1) : prefix + term
+}
+
 function greats(t: TFunction, n: number): string {
   if (n <= 0) return ''
-  if (n <= 2) return t('relationship.great').repeat(n)
+  if (n <= 2) return n === 2 ? prefixed(t('relationship.great'), t('relationship.great')) : t('relationship.great')
   return t('relationship.greatTimes', { count: n })
 }
 
@@ -35,27 +45,45 @@ export function kinshipName(t: TFunction, k: Pick<Kinship, 'up' | 'down' | 'half
     name =
       k.up === 1
         ? term('parent', g)
-        : gendered(t, g, (x) => greats(t, k.up - 2) + term('grandparent', x), true)
+        : gendered(t, g, (x) => prefixed(greats(t, k.up - 2), term('grandparent', x)), true)
   } else if (k.up === 0) {
-    name = k.down === 1 ? term('child', g) : gendered(t, g, (x) => greats(t, k.down - 2) + term('grandchild', x), true)
+    name =
+      k.down === 1
+        ? term('child', g)
+        : gendered(t, g, (x) => prefixed(greats(t, k.down - 2), term('grandchild', x)), true)
   } else if (k.up === 1 && k.down === 1) {
-    name = half + term('sibling', g)
+    name = prefixed(half, term('sibling', g))
   } else if (k.up === 1) {
-    const grand = k.down >= 3 ? greats(t, k.down - 3) + t('relationship.grand') : ''
-    name = gendered(t, g, (x) => half + grand + term('nephew', x), false)
+    const grand = k.down >= 3 ? prefixed(greats(t, k.down - 3), t('relationship.grand')) : ''
+    name = gendered(t, g, (x) => prefixed(half, prefixed(grand, term('nephew', x))), false)
   } else if (k.down === 1) {
-    name = gendered(t, g, (x) => half + greats(t, k.up - 2) + term('uncle', x), false)
+    name = gendered(t, g, (x) => prefixed(half, prefixed(uncleGreats(t, k.up - 2), term('uncle', x))), false)
   } else {
     const degree = Math.min(k.up, k.down) - 1
     const removed = Math.abs(k.up - k.down)
-    name = half + t('relationship.cousin', { ordinal: ordinal(t, degree) })
+    name = prefixed(half, t(`relationship.cousin_${g}` as 'relationship.cousin_U', { ordinal: ordinal(t, degree) }))
     if (removed > 0) name = t('relationship.removed', { name, count: removed })
   }
   return k.adoptive ? t('relationship.adoptive', { name }) : name
 }
 
+/**
+ * The prefix for an aunt or uncle n generations further up. English counts
+ * "great-" n times; German starts with "Groß" and adds "Ur" from the second,
+ * so the first step has its own word.
+ */
+function uncleGreats(t: TFunction, n: number): string {
+  if (n <= 0) return ''
+  if (n <= 3) return prefixed(greats(t, n - 1), t('relationship.grandUncle'))
+  return t('relationship.greatTimesUncle', { n, urs: n - 1 })
+}
+
 const spouseTerm = (t: TFunction, sex: Sex | undefined) =>
   t(`relationship.spouse_${gender(sex)}` as 'relationship.spouse_U')
+
+/** "cousin’s husband"; German needs the owner's gender for the article. */
+const possessive = (t: TFunction, ownerSex: Sex | undefined, owner: string, name: string) =>
+  t(`relationship.possessive_${gender(ownerSex)}` as 'relationship.possessive_U', { owner, name })
 
 const is = (k: Kinship, up: number, down: number) => k.up === up && k.down === down
 
@@ -81,13 +109,13 @@ export function relationshipName(t: TFunction, rep: RelationshipReport): string 
       if (is(k, 1, 0)) return term('stepParent')
       if (is(k, 0, 1)) return term('childInLaw')
       if (is(k, 1, 1) && !k.half) return term('siblingInLaw')
-      return t('relationship.possessive', { owner: kinshipName(t, k, via?.sex), name: spouseTerm(t, b?.sex) })
+      return possessive(t, via?.sex, kinshipName(t, k, via?.sex), spouseTerm(t, b?.sex))
     case 'relative_of_spouse':
       if (!k) return null
       if (is(k, 1, 0)) return term('parentInLaw')
       if (is(k, 0, 1)) return term('stepChild')
       if (is(k, 1, 1) && !k.half) return term('siblingInLaw')
-      return t('relationship.possessive', { owner: spouseTerm(t, via?.sex), name: kinshipName(t, k, b?.sex) })
+      return possessive(t, via?.sex, spouseTerm(t, via?.sex), kinshipName(t, k, b?.sex))
     default:
       return null
   }

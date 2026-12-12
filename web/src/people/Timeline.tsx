@@ -3,6 +3,7 @@ import type { TimelineItem } from './timelineItems'
 import { Button } from '../components/Button'
 import { partnerLabel } from './familyLabel'
 import { CitationText } from '../sources/CitationEditor'
+import { gedcomDate } from '../lib/gedcomDate'
 
 interface Props {
   items: TimelineItem[]
@@ -42,7 +43,7 @@ export function Timeline({ items, personId, onEdit }: Props) {
                 )}
               </p>
               <p className="text-sm text-slate-700 dark:text-slate-300">
-                {e.date.raw ? (e.date.valid ? e.date.normalized : e.date.raw) : t('event.noDate')}
+                {e.date.raw ? (e.date.valid ? gedcomDate(t, e.date.normalized) : e.date.raw) : t('event.noDate')}
                 {e.date.raw && !e.date.valid && <span className="ml-1 italic">({t('date.unrecognizedShort')})</span>}
                 {e.place && <> · {e.place.fullName}</>}
               </p>
@@ -64,7 +65,7 @@ export function Timeline({ items, personId, onEdit }: Props) {
               )}
             </div>
             {onEdit && (
-              <Button variant="ghost" onClick={() => onEdit({ event: e, family })}>
+              <Button variant="ghost" className="break-normal" onClick={() => onEdit({ event: e, family })}>
                 {t('common.edit')}
                 <span className="sr-only">: {label}</span>
               </Button>

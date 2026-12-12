@@ -9,6 +9,7 @@ import type { Family, PersonRef, ShareInfo } from '../api/types'
 import { SelectField } from '../components/Field'
 import { PageHeading } from '../components/PageHeading'
 import { ModeSwitch } from '../components/Appearance'
+import { LanguageLinks } from '../components/Language'
 import { useDebounced } from '../hooks/useDebounced'
 import { fullName, lifespan } from '../lib/people'
 import { PersonHrefContext, usePersonHref } from '../lib/personHref'
@@ -96,7 +97,8 @@ export function ShareApp() {
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               {t('share.readOnly')}
             </span>
-            <div className="ml-auto">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <LanguageLinks className="text-slate-800 dark:text-slate-200" buttonClassName="hover:underline" />
               <ModeSwitch />
             </div>
           </div>

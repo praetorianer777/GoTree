@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
 import { Form } from '../components/Form'
 import { TextField } from '../components/TextField'
+import { formatDay } from '../lib/format'
 
 /** Tokens for scripts and companion apps, created and revoked by their user. */
 export function ApiTokens() {
@@ -106,16 +107,15 @@ export function ApiTokens() {
 }
 
 function describe(t: TFunction, tok: ApiToken): string {
-  const day = (iso: string) => new Date(iso).toLocaleDateString()
   return [
     t(`apiTokens.role_${tok.role}`),
-    t('apiTokens.created', { date: day(tok.createdAt) }),
-    tok.lastUsedAt ? t('apiTokens.lastUsed', { date: day(tok.lastUsedAt) }) : t('apiTokens.neverUsed'),
+    t('apiTokens.created', { date: formatDay(tok.createdAt) }),
+    tok.lastUsedAt ? t('apiTokens.lastUsed', { date: formatDay(tok.lastUsedAt) }) : t('apiTokens.neverUsed'),
     tok.revokedAt
-      ? t('apiTokens.revokedOn', { date: day(tok.revokedAt) })
+      ? t('apiTokens.revokedOn', { date: formatDay(tok.revokedAt) })
       : tok.expiresAt
         ? // expiresAt is the first moment it no longer works; show the last day it does.
-          t('apiTokens.expires', { date: day(new Date(new Date(tok.expiresAt).getTime() - 1).toISOString()) })
+          t('apiTokens.expires', { date: formatDay(new Date(new Date(tok.expiresAt).getTime() - 1).toISOString()) })
         : t('apiTokens.noExpiry'),
   ].join(' · ')
 }

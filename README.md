@@ -82,6 +82,27 @@ Layout: `cmd/gotree` (entry point), `internal/` (`config`, `db` + migrations, `g
 dates, `store` domain logic, `api` HTTP handlers), `web/` (React app, embedded into the binary
 via `web/embed.go`).
 
+### Adding a language
+
+GoTree speaks English and German. The UI follows the browser language until someone picks one in
+Settings → Appearance, the account menu or the sign-in page; the choice is kept in `localStorage`.
+To add a language:
+
+1. Copy `web/src/locales/en.json` to `web/src/locales/<code>.json` and translate every value.
+   Keep the `{{placeholders}}` and `<tags>`; plural keys (`_one`, `_other`) follow
+   [i18next's plural rules](https://www.i18next.com/translation-function/plurals); a language with
+   more plural forms than `_one` and `_other` needs its extra suffixes allowed in the key test below.
+2. Register it in `web/src/i18n.ts` (`resources` and `languages`), add `language.<code>` with the
+   language's own name to every locale, and allow the code in `web/public/theme.js`.
+3. `gedDate.format` is `gedcom` to show dates as GEDCOM writes them (`ABT 12 MAR 1850`), or a BCP 47
+   locale (`de-DE`) to spell them out with `Intl` and the `gedDate.*` phrases (`um 12. März 1850`).
+4. `serverError.*` translates the server's English messages; the English values must match the
+   server's text exactly, since they are how a message is recognized.
+5. The calendar feed has its own few strings in `internal/api/calendar.go` (`feedLanguages`).
+
+`web/src/locales/locales.test.ts` fails when a locale misses a key of English, has an extra or an
+empty one, or uses a placeholder English does not pass.
+
 ## Releasing
 
 `./release.sh` derives the next version from the Conventional Commits since the last tag, moves

@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { languageChoices, useLanguageChoice } from '../lib/language'
 import { useThemeChoice } from '../lib/theme'
+import { LanguageName } from './Language'
 import { modes } from './modes'
 import { ChevronDownIcon, LogOutIcon, SettingsIcon } from './icons'
 
@@ -19,12 +21,13 @@ interface Props {
 
 /**
  * The account controls in the header, as a WAI-ARIA menu button: who is
- * signed in, the theme, the settings and logging out. Items are found by
+ * signed in, the theme, the language, the settings and logging out. Items are found by
  * their role, so a new entry only needs `role="menuitem"` and `tabIndex={-1}`.
  */
 export function AccountMenu({ name, onLogOut }: Props) {
   const { t } = useTranslation()
   const [theme, setTheme] = useThemeChoice()
+  const [language, setLanguage] = useLanguageChoice()
   const [open, setOpen] = useState(false)
   // Which item takes focus once the menu has rendered: the first or the last.
   const [initial, setInitial] = useState<'first' | 'last'>('first')
@@ -157,6 +160,31 @@ export function AccountMenu({ name, onLogOut }: Props) {
                   <Icon />
                   <span className="flex-1">{t(`theme.${value}`)}</span>
                   {theme === value && <span aria-hidden="true">✓</span>}
+                </button>
+              ))}
+            </fieldset>
+            <hr className="my-2 border-slate-200 dark:border-slate-700" />
+            <fieldset>
+              <legend className="px-3 pb-1 text-sm font-semibold text-slate-600 dark:text-slate-400">
+                {t('account.language')}
+              </legend>
+              {languageChoices.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={language === value}
+                  tabIndex={-1}
+                  onClick={() => {
+                    setLanguage(value)
+                    close(true)
+                  }}
+                  className={`${item} aria-checked:font-semibold`}
+                >
+                  <span className="flex-1">
+                    <LanguageName choice={value} />
+                  </span>
+                  {language === value && <span aria-hidden="true">✓</span>}
                 </button>
               ))}
             </fieldset>
