@@ -70,8 +70,8 @@ export function LineagePerson({ data }: NodeProps<Node<LineagePersonData>>) {
           'nodrag transition-[box-shadow,translate] duration-150 hover:-translate-y-px',
           card,
           data.root
-            ? 'border-[3px] border-[#C9A24A] bg-[#FFFBEF] dark:border-[#d6b25c] dark:bg-[#2a2416]'
-            : 'border-2 border-[#DDBF72] bg-white dark:border-[#7a6431] dark:bg-[#1f1c14]',
+            ? 'border-[3px] border-[#957528] bg-[#FFFBEF] dark:border-[#d6b25c] dark:bg-[#2a2416]'
+            : 'border-2 border-[#A8832F] bg-white dark:border-[#7a6431] dark:bg-[#1f1c14]',
           data.selected ? 'ring-4 ring-brand-500/60' : '',
         ].join(' ')}
       >
@@ -138,7 +138,7 @@ export function LineageRepeat({ data }: NodeProps<Node<RepeatNodeData>>) {
         tabIndex={-1}
         onClick={() => data.onJump(data.person.id)}
         style={interactive}
-        className={`nodrag ${card} border-2 border-dashed border-[#C9A24A] bg-[#FFFCF4] text-xs text-[#3A4350] dark:border-[#d6b25c] dark:bg-[#1b1912] dark:text-[#e4dccb]`}
+        className={`nodrag ${card} border-2 border-dashed border-[#A8832F] bg-[#FFFCF4] text-xs text-[#3A4350] dark:border-[#d6b25c] dark:bg-[#1b1912] dark:text-[#e4dccb]`}
       >
         <span className="line-clamp-3">
           <span aria-hidden="true">↺ </span>

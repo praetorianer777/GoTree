@@ -139,7 +139,7 @@ function CreatedToken({ token, onDone }: { token: ApiToken; onDone: () => void }
         readOnly
         value={value}
         onFocus={(e) => e.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 font-mono text-sm dark:border-slate-600 dark:bg-slate-900"
+        className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
       />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}>

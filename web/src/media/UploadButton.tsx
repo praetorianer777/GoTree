@@ -61,7 +61,7 @@ export function UploadButton({ owner, onUploaded }: Props) {
       />
       <label
         htmlFor={id}
-        className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-400 px-4 font-medium hover:bg-slate-100 peer-focus-visible:outline peer-focus-visible:outline-3 peer-focus-visible:outline-brand-500 peer-disabled:opacity-60 dark:border-slate-600 dark:hover:bg-slate-800"
+        className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-100 peer-focus-visible:outline peer-focus-visible:outline-3 peer-focus-visible:outline-brand-500 peer-disabled:opacity-60 dark:border-slate-500 dark:hover:bg-slate-800"
       >
         + {t('media.upload')}
       </label>

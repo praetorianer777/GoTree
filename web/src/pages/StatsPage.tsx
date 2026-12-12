@@ -68,7 +68,7 @@ function Figure({ title, caption, children }: { title: string; caption: string; 
         <figcaption className="text-slate-700 dark:text-slate-300">{caption}</figcaption>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable regions must be reachable by keyboard (WCAG 2.1.1) */}
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- same reason */}
-        <div className="overflow-x-auto" tabIndex={0} role="group" aria-labelledby={id}>
+        <div className="overflow-x-auto" tabIndex={0} role="group" aria-labelledby={id} data-reflow-exempt>
           {children}
         </div>
       </figure>
