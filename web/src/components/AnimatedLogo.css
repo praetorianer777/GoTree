@@ -1,6 +1,6 @@
 /*
  * Timeline: the tree grows (0–2.6 s), the gopher peeks out from behind the trunk,
- * looks around, blinks and settles into its hug (2.5–4.7 s), then only a calm
+ * looks around, blinks and settles into its hug (2.5–4.9 s), then only a calm
  * idle loop remains. `--t` on a branch, node or portrait is its start time in
  * seconds, set by AnimatedLogo. Everything sits behind no-preference so reduced
  * motion gets the static final frame; every hidden start state comes from
@@ -56,10 +56,19 @@
       gt-blink-idle 12s ease-in-out 4.8s infinite;
   }
 
+  /* The left edge of the arm's box is its shoulder, so the arm swings round
+     the trunk from there as the gopher settles. */
   .gt-logo .gt-paw {
     transform-box: fill-box;
     transform-origin: 0% 50%;
-    animation: gt-grab 0.3s ease-out 4.35s both;
+  }
+
+  .gt-logo .gt-arm {
+    animation: gt-grab 0.45s 4.35s both;
+  }
+
+  .gt-logo .gt-paw-far {
+    animation: gt-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) 4.6s both;
   }
 
   .gt-logo .gt-wink .gt-face-eyes {
@@ -201,8 +210,15 @@
 }
 
 @keyframes gt-grab {
-  from {
-    opacity: 0;
-    transform: translateX(-14px) scale(0.7);
+  0% {
+    transform: rotate(40deg) scale(0);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.4, 1);
+  }
+  70% {
+    transform: rotate(-5deg) scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
   }
 }
