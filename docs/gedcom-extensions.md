@@ -77,3 +77,54 @@ says who it was. `TYPE` is how they got it: `inherited`, `gift`, `purchased`, `m
 ## _to
 
 `_HEIRLOOM._CUST._TO` — until when.
+
+## _story
+
+`0 @T1@ _STORY` — a story or diary entry told in the family's own words, as a record of its own:
+
+```
+0 @T1@ _STORY
+1 TITL The wedding
+1 TEXT It rained all day.
+2 CONT
+2 CONT We danced anyway.
+1 DATE 12 JUN 1950
+1 PLAC Leipzig, Sachsen, Deutschland
+1 TYPE diary
+1 _MOOD positive
+1 _AUTH @I1@
+1 _PRIV private
+1 SOUR @S3@
+1 OBJE @O7@
+```
+
+`TITL` is the title, `TEXT` the story in Markdown, `DATE` and `PLAC` when and where it happened,
+`TYPE` its kind (`diary`, `memory`, `anecdote`, `other`), `SOUR` and `OBJE` sources, recordings and
+photos as for any record.
+
+The people, families and events a story is about point at it with `_STORY @T…@`, at level 1 under
+`INDI` and `FAM` and at level 2 under an event:
+
+```
+0 @F1@ FAM
+1 MARR
+2 DATE 12 JUN 1950
+2 _STORY @T1@
+```
+
+Private stories are only in a full export by someone who may edit the tree. A story about, or
+written by, someone left out of the export or reduced to their name is left out, and so are its
+recordings and photos.
+
+## _mood
+
+`_STORY._MOOD` — how the story feels: `positive`, `negative` or `informative`.
+
+## _auth
+
+`_STORY._AUTH @I…@` — the person in the tree who told or wrote the story.
+
+## _priv
+
+`_STORY._PRIV private` — the story is shown only to those who may edit the tree, not to viewers
+or share links.

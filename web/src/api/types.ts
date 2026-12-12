@@ -338,7 +338,7 @@ export interface MediaRegion {
 }
 
 export interface MediaLink {
-  entityType: 'person' | 'event' | 'family' | 'source' | 'heirloom'
+  entityType: 'person' | 'event' | 'family' | 'source' | 'heirloom' | 'story'
   entityId: number
   label: string
   personId: number | null
@@ -374,6 +374,7 @@ export interface TagStat {
 }
 
 export interface ImportReport {
+  format: 'gedcom' | 'gramps'
   version: string
   encoding: string
   source: string
@@ -383,6 +384,7 @@ export interface ImportReport {
   invalidDates: number
   invalidDateExamples: string[]
   brokenReferences: string[]
+  missingMedia: string[]
   durationMs: number
 }
 
@@ -516,8 +518,16 @@ export interface DayEvent {
   personIds: number[]
 }
 
+export interface DayStory {
+  id: number
+  title: string
+  year: number
+  kind: StoryKind
+}
+
 export interface DayReport {
   events: DayEvent[]
+  stories: DayStory[]
   persons: Record<number, PersonRef>
 }
 
@@ -530,6 +540,26 @@ export interface CalendarFeed {
   createdAt: string
   /** Only present right after creating the feed. */
   token?: string
+}
+
+export type ApiTokenRole = 'read' | 'edit'
+
+export interface ApiToken {
+  id: number
+  name: string
+  role: ApiTokenRole
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  /** Only present right after creating the token. */
+  token?: string
+}
+
+export interface ApiTokenInput {
+  name: string
+  role: ApiTokenRole
+  expiresOn: string
 }
 
 export type ResearchEntity = 'person' | 'source' | 'place'
@@ -774,4 +804,60 @@ export interface MapData {
   places: Record<number, MapPlace>
   persons: Record<number, PersonRef>
   unmapped: number
+}
+
+export type StoryKind = 'diary' | 'memory' | 'anecdote' | 'other'
+export type StoryMood = '' | 'positive' | 'negative' | 'informative'
+export type StoryPrivacy = 'private' | 'family'
+export type StoryLinkType = 'person' | 'family' | 'event'
+
+export interface StoryLink {
+  entityType: StoryLinkType
+  entityId: number
+  /** The person, the partners of the family, or the people of the event. */
+  persons: PersonRef[]
+  eventType?: string
+  eventDate?: string
+}
+
+export interface Story {
+  id: number
+  title: string
+  text: string
+  date: string
+  place: PlaceRef | null
+  kind: StoryKind
+  mood: StoryMood
+  author: PersonRef | null
+  privacy: StoryPrivacy
+  links: StoryLink[]
+  citations: CitationRef[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface StoryRef {
+  id: number
+  title: string
+  date: string
+  kind: StoryKind
+  mood: StoryMood
+  privacy: StoryPrivacy
+  author: PersonRef | null
+  excerpt: string
+  hasRecording: boolean
+}
+
+export interface StoryInput {
+  title: string
+  text: string
+  date: string
+  placeId: number | null
+  kind: StoryKind
+  mood: StoryMood
+  authorId: number | null
+  privacy: StoryPrivacy
+  links: { entityType: StoryLinkType; entityId: number }[]
+  addCitations?: NewCitation[]
+  removeCitations?: number[]
 }

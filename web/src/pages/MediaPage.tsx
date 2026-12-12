@@ -489,10 +489,11 @@ function LinkLabel({ link }: { link: MediaLink }) {
       name: link.label || t('person.unknown'),
     })
   }
-  if (link.entityType === 'source' || link.entityType === 'heirloom') {
+  if (link.entityType === 'source' || link.entityType === 'heirloom' || link.entityType === 'story') {
+    const section = { source: 'sources', heirloom: 'heirlooms', story: 'stories' }[link.entityType]
     return (
       <Link
-        to={`/${link.entityType === 'source' ? 'sources' : 'heirlooms'}/${link.entityId}`}
+        to={`/${section}/${link.entityId}`}
         className="text-brand-700 underline underline-offset-4 dark:text-brand-100"
       >
         {text}

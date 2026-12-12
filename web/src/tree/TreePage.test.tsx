@@ -26,8 +26,20 @@ const graph: TreeGraph = {
     '5': person(5, 'Mia'),
   },
   families: [
-    { id: 10, partner1Id: 2, partner2Id: 3, unionType: 'married', children: [{ personId: 1, relationPartner1: 'birth', relationPartner2: 'birth' }] },
-    { id: 11, partner1Id: 1, partner2Id: 4, unionType: 'married', children: [{ personId: 5, relationPartner1: 'birth', relationPartner2: 'birth' }] },
+    {
+      id: 10,
+      partner1Id: 2,
+      partner2Id: 3,
+      unionType: 'married',
+      children: [{ personId: 1, relationPartner1: 'birth', relationPartner2: 'birth' }],
+    },
+    {
+      id: 11,
+      partner1Id: 1,
+      partner2Id: 4,
+      unionType: 'married',
+      children: [{ personId: 5, relationPartner1: 'birth', relationPartner2: 'birth' }],
+    },
   ],
   truncated: false,
 }
@@ -43,7 +55,9 @@ describe('tree page', () => {
     expect(paul).toHaveAttribute('aria-current', 'true')
     expect(paul).toHaveAccessibleName(expect.stringContaining('Male'))
     // Only the root is in the tab order; arrow keys reach the others.
-    const tabbable = within(chart).getAllByRole('button').filter((b) => b.getAttribute('tabindex') === '0')
+    const tabbable = within(chart)
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('tabindex') === '0')
     expect(tabbable.map((b) => b.dataset.treePerson)).toEqual(['1'])
 
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/tree/1?up=2&down=2'))).toBe(true)
@@ -53,10 +67,108 @@ describe('tree page', () => {
     // which needs event.view, and jsdom leaves it null. Real clicks are
     // covered by the Playwright tests.
     fireEvent.click(within(chart).getByRole('button', { name: /^Eva Weber/ }))
-    await waitFor(() => expect(within(chart).getByRole('button', { name: /^Eva Weber/ })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() =>
+      expect(within(chart).getByRole('button', { name: /^Eva Weber/ })).toHaveAttribute('aria-pressed', 'true'),
+    )
     const panel = await screen.findByRole('region', { name: 'Eva Weber' })
     expect(within(panel).getByRole('button', { name: 'Center tree here' })).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Open page' })).toHaveAttribute('href', '/people/4')
+  })
+
+  it('finds a person in the chart and selects them', async () => {
+    mockApi({
+      'GET /api/tree/1': [200, graph],
+      'GET /api/persons': [200, { items: [graph.persons['4'], person(9, 'Eva', { surname: 'Otto' })], total: 2 }],
+    })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    await within(chart).findByRole('button', { name: /^Paul Weber/ })
+
+    fireEvent.keyDown(document.body, { key: '/' })
+    const box = within(chart).getByRole('combobox', { name: 'Find a person in the chart' })
+    expect(box).toHaveFocus()
+    fireEvent.change(box, { target: { value: 'eva' } })
+
+    const list = await within(chart).findByRole('listbox', { name: 'People found' })
+    const inChart = within(list).getByRole('group', { name: 'In the chart' })
+    expect(within(inChart).getAllByRole('option').map((o) => o.textContent)).toEqual(['Eva Weber'])
+    // Eva Weber comes back from the server too, but is listed once.
+    const others = await within(list).findByRole('group', { name: 'Elsewhere in the tree' })
+    expect(within(others).getAllByRole('option').map((o) => o.textContent)).toEqual(['Eva Otto'])
+    expect(await screen.findByText('1 in the chart, 1 elsewhere in the tree.')).toHaveAttribute('role', 'status')
+
+    fireEvent.keyDown(box, { key: 'ArrowDown' })
+    expect(box).toHaveAttribute('aria-activedescendant', within(inChart).getByRole('option').id)
+    fireEvent.keyDown(box, { key: 'Enter' })
+
+    await waitFor(() =>
+      expect(within(chart).getByRole('button', { name: /^Eva Weber/ })).toHaveAttribute('aria-pressed', 'true'),
+    )
+    expect(await screen.findByRole('region', { name: 'Eva Weber' })).toBeInTheDocument()
+    expect(box).toHaveValue('')
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('centers the tree on someone found outside the chart', async () => {
+    const otto = person(9, 'Otto')
+    mockApi({
+      'GET /api/tree/1': [200, graph],
+      'GET /api/tree/9': [200, { rootId: 9, persons: { '9': otto }, families: [], truncated: false }],
+      'GET /api/persons': [200, { items: [graph.persons['1'], otto], total: 2 }],
+    })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    await within(chart).findByRole('button', { name: /^Paul Weber/ })
+
+    const box = within(chart).getByRole('combobox', { name: 'Find a person in the chart' })
+    fireEvent.focus(box)
+    fireEvent.change(box, { target: { value: 'otto' } })
+    const others = await within(chart).findByRole('group', { name: 'Elsewhere in the tree' })
+    fireEvent.click(within(others).getByRole('option', { name: 'Otto Weber' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tree of Otto Weber' })).toBeInTheDocument()
+  })
+
+  it('clears the search on Escape and returns to the chart', async () => {
+    mockApi({ 'GET /api/tree/1': [200, graph], 'GET /api/persons': [200, { items: [], total: 0 }] })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    const paul = await within(chart).findByRole('button', { name: /^Paul Weber/ })
+
+    const box = within(chart).getByRole('combobox', { name: 'Find a person in the chart' })
+    box.focus()
+    fireEvent.change(box, { target: { value: 'mia' } })
+    expect(await within(chart).findByRole('option', { name: 'Mia Weber' })).toBeInTheDocument()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(box).toHaveValue('')
+    expect(paul).toHaveFocus()
+  })
+
+  it('switches to the lineage style and remembers it', async () => {
+    localStorage.clear()
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    const { unmount } = renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    await within(chart).findByRole('button', { name: /^Paul Weber/ })
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Lineage' }))
+    expect(await within(chart).findByRole('button', { name: /^Hans Weber Father/ })).toBeInTheDocument()
+    expect(within(chart).getByRole('button', { name: /^Mia Weber Child/ })).toBeInTheDocument()
+    expect(within(chart).getByRole('button', { name: /^Paul Weber Center of the tree/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    expect(within(chart).getByText('Weber family')).toBeInTheDocument()
+    expect(within(chart).getByText('Est. 1890')).toBeInTheDocument()
+    expect(within(chart).getByText('Generation I · Parents')).toBeInTheDocument()
+    expect(within(chart).getByText('Generation III · Children')).toBeInTheDocument()
+    expect(localStorage.getItem('gotree.treeStyle')).toBe('lineage')
+
+    unmount()
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    expect(await screen.findByRole('radio', { name: 'Lineage' })).toBeChecked()
+    localStorage.clear()
   })
 
   it('shows the same tree as nested lists', async () => {

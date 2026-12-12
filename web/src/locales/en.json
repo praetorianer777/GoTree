@@ -23,9 +23,11 @@
     "research": "Research",
     "transcribe": "Transcribe",
     "chart": "Wall chart",
+    "stories": "Stories",
     "heirlooms": "Heirlooms",
     "stats": "Statistics",
-    "map": "Migration map"
+    "map": "Migration map",
+    "settings": "Settings"
   },
   "dashboard": {
     "title": "Welcome to GoTree",
@@ -78,7 +80,7 @@
     "title": "Keyboard shortcuts",
     "intro": "Shortcuts work when no text field has focus.",
     "key": "shortcut {{key}}",
-    "search": "Search people",
+    "search": "Search people; on the tree chart, find a person in it",
     "newPerson": "New person",
     "edit": "Edit the person",
     "addEvent": "Add a life event",
@@ -297,6 +299,14 @@
     },
     "generations": "Generations",
     "centerOn": "Center on",
+    "search": {
+      "label": "Find a person in the chart",
+      "placeholder": "Find a person (/)",
+      "results": "People found",
+      "shown": "In the chart",
+      "others": "Elsewhere in the tree",
+      "found": "{{shown}} in the chart, {{others}} elsewhere in the tree."
+    },
     "bloodOnly": "Blood relatives only",
     "display": "Display as",
     "mode": {
@@ -321,7 +331,30 @@
     "centerHere": "Center tree here",
     "openPage": "Open page",
     "addRelative": "Add a relative",
-    "leafy": "Leafy look"
+    "style": "Chart style",
+    "styles": {
+      "classic": "Classic",
+      "lineage": "Lineage"
+    },
+    "lineage": {
+      "title": "The family tree",
+      "subtitle": "A generational lineage",
+      "est": "Est. {{year}}",
+      "generation": "Generation {{numeral}} · {{name}}",
+      "rows": {
+        "up1": "Parents",
+        "up2": "Grandparents",
+        "up3": "Great-grandparents",
+        "up4": "Great-great-grandparents",
+        "upN": "{{count}}× great-grandparents",
+        "self": "{{name}}’s generation",
+        "down1": "Children",
+        "down2": "Grandchildren",
+        "down3": "Great-grandchildren",
+        "down4": "Great-great-grandchildren",
+        "downN": "{{count}}× great-grandchildren"
+      }
+    }
   },
   "citation": {
     "sources": "Sources",
@@ -437,10 +470,12 @@
     "addAsEvent": "Add as event for {{name}}"
   },
   "transfer": {
-    "importTitle": "Import a GEDCOM file",
-    "importIntro": "GEDCOM is the exchange format of genealogy programs. Export your tree from Ancestry, MyHeritage, FamilySearch, webtrees, Gramps or RootsMagic and import it here. Nothing is lost: what GoTree does not use is kept and written back on export.",
-    "file": "GEDCOM file",
-    "fileHint": "A .ged file, or a .zip / .gdz containing one. GEDCOM 5.5, 5.5.1 and 7.0.",
+    "importTitle": "Import a family tree",
+    "importIntro": "Bring your tree over from another program. GEDCOM is the exchange format of genealogy programs: export from Ancestry, MyHeritage, FamilySearch, webtrees or RootsMagic and import it here. From Gramps, import its own format instead, which keeps more and can bring the photos along. Nothing is lost: what GoTree does not use is kept and written back on export, or listed in the report.",
+    "file": "File to import",
+    "fileHint": "A GEDCOM file (.ged, or a .zip / .gdz containing one; GEDCOM 5.5, 5.5.1 and 7.0), a Gramps XML file (.gramps) or a Gramps package with its media (.gpkg).",
+    "mediaFile": "Media files (optional)",
+    "mediaHint": "A .gramps file holds no photos. Add a zip of the media folder or the media export of Gramps Web; files are matched by name or by their checksum.",
     "importButton": "Import",
     "replaceButton": "Replace the tree",
     "replaceWarning": "Your tree already has data. Importing replaces its people, families, events, places and sources. Photos stay in the media list.",
@@ -452,6 +487,7 @@
     "importFailed": "The import failed: {{message}}",
     "reportTitle": "Import finished",
     "reportFrom": "From {{source}}, GEDCOM {{version}} in {{encoding}}, in {{seconds}} s.",
+    "reportFromGramps": "From Gramps {{version}}, in {{seconds}} s.",
     "unknownProgram": "an unknown program",
     "counts": {
       "persons": "People",
@@ -460,7 +496,8 @@
       "places": "Places",
       "sources": "Sources",
       "repositories": "Archives",
-      "citations": "Citations"
+      "citations": "Citations",
+      "media": "Media"
     },
     "viewPeople": "Go to the people",
     "invalidDates_one": "{{count}} date is not in GEDCOM format",
@@ -469,10 +506,14 @@
     "brokenRefs_one": "{{count}} broken reference",
     "brokenRefs_other": "{{count}} broken references",
     "brokenRefsHint": "The file points to records it does not contain; these links were skipped.",
+    "missingMedia_one": "{{count}} media file is missing",
+    "missingMedia_other": "{{count}} media files are missing",
+    "missingMediaHint": "The file refers to them but they were not in the upload. Import again with the media files to bring them in.",
     "warnings_one": "{{count}} problem while reading",
     "warnings_other": "{{count}} problems while reading",
     "atLine": "Line {{line}}: {{message}}",
     "tagsSummary": "What happened to every GEDCOM tag ({{kept}} kept as is, {{dropped}} dropped)",
+    "partsSummary": "What happened to every part of the Gramps file ({{kept}} kept, {{dropped}} dropped)",
     "tagsHint": "Mapped tags became GoTree data. Kept tags are stored unchanged and written back when you export. Dropped tags are listed with the reason.",
     "keptTitle": "Kept as is",
     "droppedTitle": "Dropped",
@@ -687,7 +728,8 @@
     "DEAT_one": "died",
     "DEAT_other": "died",
     "yearsAgo_one": "{{count}} year ago",
-    "yearsAgo_other": "{{count}} years ago"
+    "yearsAgo_other": "{{count}} years ago",
+    "stories": "Stories from this day"
   },
   "sharing": {
     "intro": "A share link lets relatives browse the tree without an account. They can only look, never change anything, and living people stay private. You can withdraw a link at any time.",
@@ -983,6 +1025,67 @@
       "modern": "Modern (coloured title band)"
     }
   },
+  "story": {
+    "intro": "Diary entries, memories and anecdotes, told in the family’s own words — what happened and how it felt.",
+    "new": "New story",
+    "edit": "Edit story",
+    "delete": "Delete story",
+    "deleteConfirm": "Delete “{{title}}”? Its recordings and photos stay in the media list.",
+    "search": "Search the stories’ titles and text",
+    "filters": "Filter stories",
+    "filterPerson": "About or told by",
+    "all": "All",
+    "year": "Year",
+    "count_one": "{{count}} story",
+    "count_other": "{{count}} stories",
+    "none": "No stories recorded yet.",
+    "personNone": "No stories about this person yet.",
+    "forPerson": "Stories",
+    "title": "Title",
+    "text": "Story",
+    "textHint": "Markdown works: **bold**, *italic*, # headings, - lists and > quotes.",
+    "noText": "No text yet.",
+    "date": "When",
+    "kind": "Kind",
+    "kinds": {
+      "diary": "Diary entry",
+      "memory": "Memory",
+      "anecdote": "Anecdote",
+      "other": "Other"
+    },
+    "mood": "Mood",
+    "moodUnset": "Not set",
+    "moods": {
+      "positive": "Happy",
+      "negative": "Sad",
+      "informative": "Factual"
+    },
+    "author": "Told or written by",
+    "toldBy": "Told by",
+    "by": "by {{name}}",
+    "about": "Who it is about",
+    "noLinks": "Not linked to anyone yet.",
+    "addLinkPerson": "Find a person",
+    "linkWhat": "Link to",
+    "addLink": "Add link",
+    "removeLink": "Remove {{name}}",
+    "allLinked": "Everything about this person is linked already.",
+    "linkFamily": "Family of {{names}}",
+    "linkEvent": "{{event}} of {{names}}",
+    "privacyLegend": "Who may read it",
+    "privacy": {
+      "family": "Family",
+      "private": "Private"
+    },
+    "privacyHint": {
+      "family": "Everyone with access to the tree, share links and exports.",
+      "private": "Only those who may edit the tree; left out of share links and exports."
+    },
+    "media": "Recordings and photos",
+    "recording": "Recording",
+    "hasRecording": "with recording",
+    "transcript": "Transcript"
+  },
   "heirloom": {
     "intro": "Objects handed down in the family — a watch, a chest, a family Bible — with who held them and how they got them.",
     "new": "New heirloom",
@@ -1100,5 +1203,42 @@
     "legendMarker": "People at a place",
     "legendApproximate": "Place shown at an enclosing place",
     "legendTrail": "Moves so far; older ones fade"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "apiTokens": {
+    "title": "API tokens",
+    "intro": "An API token lets a script or a companion app, such as a diary app or a backup job, use GoTree on your behalf in this tree. It can never do more than you can, and changes made with it are recorded under its name.",
+    "docs": "The API is described at /api/openapi.json.",
+    "new": "New API token",
+    "create": "Create token",
+    "count_one": "{{count}} API token",
+    "count_other": "{{count}} API tokens",
+    "name": "Name",
+    "nameHint": "What uses it, e.g. “Voice diary on my phone”. Changes made with the token show this name.",
+    "role": "Access",
+    "role_read": "Read only",
+    "roleReadHint": "Can look at everything in the tree but not change anything.",
+    "role_edit": "Read and edit",
+    "roleEditHint": "Can also add and change people, media and stories, like you.",
+    "expiresOn": "Works until (optional)",
+    "expiresOnHint": "The token stops working after this day. Leave empty to keep it until you revoke it.",
+    "createdTitle": "API token “{{name}}” is ready",
+    "createdHint": "Copy the token now and put it into the app or script. For safety GoTree keeps only a fingerprint of it, so it cannot be shown again later.",
+    "tokenLabel": "API token",
+    "copy": "Copy token",
+    "copied": "Copied.",
+    "done": "Done",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke API token",
+    "revokeConfirm": "Revoke “{{name}}”? Anything using it loses access immediately. This cannot be undone; you can create a new token instead.",
+    "revoked": "revoked",
+    "revokedOn": "revoked on {{date}}",
+    "created": "created {{date}}",
+    "expires": "works until {{date}}",
+    "noExpiry": "no end date",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "not used yet"
   }
 }

@@ -9,7 +9,7 @@ import { Button } from './Button'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { ThemeSwitch } from './ThemeSwitch'
 import { UpdateNotice } from './UpdateNotice'
-import { ChartIcon, CheckIcon, HeirloomIcon, MapIcon, HomeIcon, LinkIcon, PeopleIcon, PhotoIcon, ResearchIcon, ShareIcon, TranscribeIcon, SourceIcon, TransferIcon, TreeIcon } from './icons'
+import { BookIcon, ChartIcon, CheckIcon, HeirloomIcon, MapIcon, HomeIcon, LinkIcon, PeopleIcon, PhotoIcon, ResearchIcon, SettingsIcon, ShareIcon, TranscribeIcon, SourceIcon, TransferIcon, TreeIcon } from './icons'
 
 // The phone bar has room for five; the rest appear from md up and are
 // reachable on phones through the pages that use them.
@@ -19,6 +19,7 @@ const navItems = [
   { to: '/tree', key: 'nav.tree', Icon: TreeIcon, end: false, phone: true },
   { to: '/sources', key: 'nav.sources', Icon: SourceIcon, end: false, phone: true },
   { to: '/media', key: 'nav.media', Icon: PhotoIcon, end: false, phone: false },
+  { to: '/stories', key: 'nav.stories', Icon: BookIcon, end: false, phone: false },
   { to: '/heirlooms', key: 'nav.heirlooms', Icon: HeirloomIcon, end: false, phone: false },
   { to: '/map', key: 'nav.map', Icon: MapIcon, end: false, phone: false },
   { to: '/stats', key: 'nav.stats', Icon: ChartIcon, end: false, phone: false },
@@ -28,6 +29,7 @@ const navItems = [
   { to: '/quality', key: 'nav.quality', Icon: CheckIcon, end: false, phone: false },
   { to: '/sharing', key: 'nav.sharing', Icon: ShareIcon, end: false, phone: false },
   { to: '/import-export', key: 'nav.importExport', Icon: TransferIcon, end: false, phone: true },
+  { to: '/settings', key: 'nav.settings', Icon: SettingsIcon, end: false, phone: false },
 ] as const
 
 export function Layout() {
@@ -58,6 +60,12 @@ export function Layout() {
       ? {}
       : {
           '/': () => {
+            // A page with its own search box, like the tree chart, keeps "/" for it.
+            const local = document.querySelector<HTMLElement>('[data-page-search]')
+            if (local) {
+              local.focus()
+              return
+            }
             navigate('/people')
             setTimeout(() => document.getElementById('people-search')?.focus(), 50)
           },
@@ -108,7 +116,7 @@ export function Layout() {
       <div className="md:flex">
         <nav
           aria-label={t('app.mainNavigation')}
-          className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-slate-100 pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-950 md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:w-60 md:shrink-0 md:border-t-0 md:border-r md:pb-0"
+          className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-slate-100 pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-950 md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:w-60 md:shrink-0 md:overflow-y-auto md:border-t-0 md:border-r md:pb-0"
         >
           <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1 md:p-3">
             {navItems.map(({ to, key, Icon, end, phone }) => (
