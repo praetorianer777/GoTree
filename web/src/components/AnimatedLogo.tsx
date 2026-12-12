@@ -53,7 +53,7 @@ export function AnimatedLogo({
           <stop offset="1" stopColor={wood[2]} />
         </linearGradient>
         <clipPath id={id('hide')}>
-          <path d="M0 0H244C238 120 236 300 246 480H0Z" />
+          <path d="M0 0H244C238 120 236 300 230 480H0Z" />
         </clipPath>
         <symbol id={id('face-b')} viewBox="-22 -22 44 44">
           <circle r="20" fill="#2477A0" />
@@ -87,15 +87,58 @@ export function AnimatedLogo({
           <rect x="-1.8" y="5.5" width="3.6" height="3.5" rx="0.8" fill="#fff" />
         </symbol>
       </defs>
+      <g clipPath={url('hide')} className="gt-gopher">
+        <g className="gt-peek">
+          <g transform="translate(156 368) rotate(9) scale(.86)">
+            <g className="gt-gopher-feet">
+              <ellipse cx="-30" cy="106" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4" />
+              <ellipse cx="38" cy="110" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4" transform="rotate(-20 38 110)" />
+            </g>
+            <g className="gt-gopher-ears">
+              <circle cx="-56" cy="-92" r="15" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" />
+              <circle cx="-56" cy="-92" r="6" fill="#2F7FA3" />
+              <circle cx="50" cy="-118" r="15" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" />
+              <circle cx="50" cy="-118" r="6" fill="#2F7FA3" />
+            </g>
+            <path d="M-66 -62C-68 -110 -30 -128 4 -128C44 -128 72 -106 72 -62L74 58C74 98 44 114 6 114C-38 114 -66 96 -68 56Z" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" className="gt-gopher-body" />
+            <path d="M24 -18C52 -18 64 12 64 44C64 82 48 102 22 102C-4 102 -16 78 -16 42C-16 8 -2 -18 24 -18Z" fill="#fff" className="gt-gopher-belly" />
+            <g fill="#F4A261" opacity="0.8" className="gt-gopher-cheeks">
+              <ellipse cx="-40" cy="-30" rx="10" ry="6" />
+              <ellipse cx="50" cy="-40" rx="10" ry="6" />
+            </g>
+            <g className="gt-gopher-eyes">
+              <g className="gt-eye">
+                <circle cx="-28" cy="-72" r="25" fill="#fff" stroke="#1B4D6E" strokeWidth="4.5" />
+                <g fill="#1B4D6E" className="gt-pupil">
+                  <circle cx="-19" cy="-78" r="9.5" />
+                  <circle cx="-16" cy="-81" r="3" fill="#fff" />
+                </g>
+              </g>
+              <g className="gt-eye">
+                <circle cx="30" cy="-82" r="25" fill="#fff" stroke="#1B4D6E" strokeWidth="4.5" />
+                <g fill="#1B4D6E" className="gt-pupil">
+                  <circle cx="39" cy="-88" r="9.5" />
+                  <circle cx="42" cy="-91" r="3" fill="#fff" />
+                </g>
+              </g>
+            </g>
+            <g className="gt-gopher-nose">
+              <ellipse cx="4" cy="-44" rx="17" ry="12" fill="#F2B37A" stroke="#1B4D6E" strokeWidth="3.5" />
+              <ellipse cx="4" cy="-51" rx="9" ry="6" fill="#1B4D6E" />
+            </g>
+            <path d="M-3 -34h12v9a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3z" fill="#fff" stroke="#1B4D6E" strokeWidth="3" className="gt-gopher-teeth" />
+          </g>
+        </g>
+      </g>
       <g className="gt-canopy">
         <g fill="none" stroke={url('wood')} strokeLinecap="round" className="gt-branches">
-          <path d="M230 272Q210 236 180 204" strokeWidth="22" pathLength="1" className="gt-br" style={t(0.6)} />
+          <path d="M244 272Q224 226 182 198" strokeWidth="22" pathLength="1" className="gt-br" style={t(0.6)} />
           <path d="M262 270Q284 230 298 184" strokeWidth="22" pathLength="1" className="gt-br" style={t(0.6)} />
           <path d="M246 266Q238 214 222 166" strokeWidth="20" pathLength="1" className="gt-br" style={t(0.6)} />
           <path d="M264 300Q300 252 346 228" strokeWidth="18" pathLength="1" className="gt-br" style={t(0.6)} />
           <path d="M268 322Q344 282 416 272" strokeWidth="13" pathLength="1" className="gt-br" style={t(0.6)} />
-          <path d="M180 204Q150 190 118 200" strokeWidth="13" pathLength="1" className="gt-br" style={t(1)} />
-          <path d="M180 204Q166 172 164 142" strokeWidth="13" pathLength="1" className="gt-br" style={t(1)} />
+          <path d="M182 198Q150 190 118 200" strokeWidth="13" pathLength="1" className="gt-br" style={t(1)} />
+          <path d="M182 198Q166 172 164 142" strokeWidth="13" pathLength="1" className="gt-br" style={t(1)} />
           <path d="M298 184Q314 154 320 124" strokeWidth="13" pathLength="1" className="gt-br" style={t(1)} />
           <path d="M222 166Q206 134 204 100" strokeWidth="12" pathLength="1" className="gt-br" style={t(1)} />
           <path d="M346 228Q368 192 370 150" strokeWidth="10" pathLength="1" className="gt-br" style={t(1)} />
@@ -113,11 +156,11 @@ export function AnimatedLogo({
           <path d="M204 100Q176 66 146 56" strokeWidth="8" pathLength="1" className="gt-br" style={t(1.4)} />
           <path d="M320 124Q350 96 388 94" strokeWidth="8" pathLength="1" className="gt-br" style={t(1.4)} />
           <path d="M118 200Q94 160 64 142" strokeWidth="7" pathLength="1" className="gt-br" style={t(1.4)} />
-          <path d="M146.4 195.9Q104 226 70 240" strokeWidth="7" pathLength="1" className="gt-br" style={t(1.2)} />
-          <path d="M167.5 166.3Q126 106 94 100" strokeWidth="7" pathLength="1" className="gt-br" style={t(1.2)} />
+          <path d="M146.8 194.6Q104 226 70 240" strokeWidth="7" pathLength="1" className="gt-br" style={t(1.2)} />
+          <path d="M167.8 165.4Q126 106 94 100" strokeWidth="7" pathLength="1" className="gt-br" style={t(1.2)} />
           <path d="M320 124Q290 84 284 44" strokeWidth="6" pathLength="1" className="gt-br" style={t(1.4)} />
           <path d="M358.9 202.1Q396 182 414 172" strokeWidth="6" pathLength="1" className="gt-br" style={t(1.1)} />
-          <path d="M173.8 188.1Q140 170 124 160" strokeWidth="5" pathLength="1" className="gt-br" style={t(1.1)} />
+          <path d="M174.9 184.8Q140 170 124 160" strokeWidth="5" pathLength="1" className="gt-br" style={t(1.1)} />
           <path d="M206.5 120.2Q194 66 188 36" strokeWidth="5" pathLength="1" className="gt-br" style={t(1.3)} />
           <path d="M369.5 96.6Q402 108 422 134" strokeWidth="6" pathLength="1" className="gt-br" style={t(1.7)} />
         </g>
@@ -204,51 +247,8 @@ export function AnimatedLogo({
           </g>
         </g>
       </g>
-      <g clipPath={url('hide')} className="gt-gopher">
-        <g className="gt-peek">
-          <g transform="translate(148 342) rotate(9) scale(.86)">
-            <g className="gt-gopher-feet">
-              <ellipse cx="-30" cy="112" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4" />
-              <ellipse cx="38" cy="116" rx="18" ry="9" fill="#F4A261" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="4" transform="rotate(-20 38 116)" />
-            </g>
-            <g className="gt-gopher-ears">
-              <circle cx="-56" cy="-92" r="15" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" />
-              <circle cx="-56" cy="-92" r="6" fill="#2F7FA3" />
-              <circle cx="50" cy="-118" r="15" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" />
-              <circle cx="50" cy="-118" r="6" fill="#2F7FA3" />
-            </g>
-            <path d="M-66 -62C-68 -110 -30 -128 4 -128C44 -128 72 -106 72 -62L74 58C74 98 44 114 6 114C-38 114 -66 96 -68 56Z" fill="#6CC6E4" stroke="#1B4D6E" strokeLinejoin="round" strokeWidth="5" className="gt-gopher-body" />
-            <path d="M24 -18C52 -18 64 12 64 44C64 82 48 102 22 102C-4 102 -16 78 -16 42C-16 8 -2 -18 24 -18Z" fill="#fff" className="gt-gopher-belly" />
-            <g fill="#F4A261" opacity="0.8" className="gt-gopher-cheeks">
-              <ellipse cx="-40" cy="-30" rx="10" ry="6" />
-              <ellipse cx="50" cy="-40" rx="10" ry="6" />
-            </g>
-            <g className="gt-gopher-eyes">
-              <g className="gt-eye">
-                <circle cx="-28" cy="-72" r="25" fill="#fff" stroke="#1B4D6E" strokeWidth="4.5" />
-                <g fill="#1B4D6E" className="gt-pupil">
-                  <circle cx="-19" cy="-78" r="9.5" />
-                  <circle cx="-16" cy="-81" r="3" fill="#fff" />
-                </g>
-              </g>
-              <g className="gt-eye">
-                <circle cx="30" cy="-82" r="25" fill="#fff" stroke="#1B4D6E" strokeWidth="4.5" />
-                <g fill="#1B4D6E" className="gt-pupil">
-                  <circle cx="39" cy="-88" r="9.5" />
-                  <circle cx="42" cy="-91" r="3" fill="#fff" />
-                </g>
-              </g>
-            </g>
-            <g className="gt-gopher-nose">
-              <ellipse cx="4" cy="-44" rx="17" ry="12" fill="#F2B37A" stroke="#1B4D6E" strokeWidth="3.5" />
-              <ellipse cx="4" cy="-51" rx="9" ry="6" fill="#1B4D6E" />
-            </g>
-            <path d="M-3 -34h12v9a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3z" fill="#fff" stroke="#1B4D6E" strokeWidth="3" className="gt-gopher-teeth" />
-          </g>
-        </g>
-      </g>
       <g className="gt-trunk">
-        <path d="M148 462C186 458 208 444 214 414C221 384 220 336 220 296C220 282 219 270 216 258L272 258C268 272 267 284 267 298C267 342 270 392 292 424C308 446 334 456 364 462C334 468 308 465 292 458C285 466 275 472 262 477C254 469 249 462 243 456C216 466 182 468 148 462Z" fill={url('wood')} />
+        <path d="M148 462C186 458 208 444 214 414C221 384 220 336 220 296C220 282 224 272 233 264L272 258C268 272 267 284 267 298C267 342 270 392 292 424C308 446 334 456 364 462C334 468 308 465 292 458C285 466 275 472 262 477C254 469 249 462 243 456C216 466 182 468 148 462Z" fill={url('wood')} />
         <g fill="none" stroke="#9FD3E0" strokeOpacity="0.4" strokeWidth="3" strokeLinecap="round">
           <path d="M236 452C242 410 232 360 234 300C235 285 234 274 236 266" />
           <path d="M254 446C258 404 250 350 254 300C256 285 254 274 256 266" />
@@ -256,9 +256,9 @@ export function AnimatedLogo({
           <path d="M278 420C288 440 306 450 332 458" />
         </g>
       </g>
-      <g transform="translate(148 342) rotate(9) scale(.86)" className="gt-gopher-paws">
+      <g transform="translate(156 368) rotate(9) scale(.86)" className="gt-gopher-paws">
         <g className="gt-paw gt-paw-far">
-          <g transform="translate(83 -60) rotate(-24) scale(0.8)">
+          <g transform="translate(78 -60) rotate(-24) scale(0.8)">
             <path d="M-11 -10C-2 -15 12 -14 17 -6C21 1 18 10 9 12C1 14 -8 12 -12 6C-15 1 -15 -6 -11 -10Z" fill="#F4A97A" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="5.6" />
             <path d="M17.5 -1.5C14.5 -0.8 12 -0.8 9.5 -1.6M15.5 5.2C12.5 5.4 10 4.8 8 3.8" fill="none" stroke="#1B4D6E" strokeLinejoin="round" strokeLinecap="round" strokeWidth="2.8" />
           </g>
