@@ -2,6 +2,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -21,6 +22,7 @@ import type { FrameData, GenerationData, LineageEdgeData, LineagePersonData } fr
 import type { TreeIndex } from './model'
 import { edgeTypes, nodeTypes } from './nodeTypes'
 import type { PersonNodeData, RepeatNodeData } from './nodes'
+import { TreeSearch } from './TreeSearch'
 
 interface Props {
   layout: TreeLayout
@@ -116,13 +118,33 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     [layout],
   )
 
-  const reveal = (id: number, focus: boolean) => {
+  const shown = useMemo(
+    () => [...byPerson.keys()].flatMap((id) => index.persons.get(id) ?? []),
+    [byPerson, index],
+  )
+
+  const card = (id: number) => document.querySelector<HTMLElement>(`[data-tree-person="${id}"]`)
+
+  const reveal = (id: number, focus: boolean, duration = 250) => {
     const n = byPerson.get(id)
     if (!n) return
     const c = center(n)
-    void flow.setCenter(c.x, c.y, { zoom: Math.max(flow.getZoom(), 0.8), duration: 250 })
+    void flow.setCenter(c.x, c.y, { zoom: Math.max(flow.getZoom(), 0.8), duration })
     setFocusId(id)
-    if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tree-person="${id}"]`)?.focus())
+    if (!focus) return
+    requestAnimationFrame(() => {
+      const el = card(id)
+      // Large trees only render the cards in view; this one appears once the pan ends.
+      if (el) el.focus()
+      else setTimeout(() => card(id)?.focus(), duration + 50)
+    })
+  }
+
+  const leaveSearch = () => {
+    const current = card(focusId)
+    // Large trees only render the cards in view, so the tab stop may need panning to.
+    if (current) current.focus({ preventScroll: true })
+    else reveal(focusId, true)
   }
 
   const onKey = (id: number, e: KeyboardEvent<HTMLButtonElement>) => {
@@ -250,6 +272,17 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
           size={1.5}
           color={lineage ? ground : dark ? '#2a3128' : '#cdc3ad'}
         />
+        <Panel position="top-left" className="!m-2 w-[min(20rem,calc(100%-1rem))]">
+          <TreeSearch
+            shown={shown}
+            onPickShown={(id) => {
+              reveal(id, true, 400)
+              onSelect(id)
+            }}
+            onPickOther={onCenter}
+            onLeave={leaveSearch}
+          />
+        </Panel>
         <Controls showInteractive={false} position="bottom-left" />
         <MiniMap
           className="!hidden md:!block"
