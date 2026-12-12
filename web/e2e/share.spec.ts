@@ -43,6 +43,12 @@ test('share a branch read-only and withdraw the link', async ({ page, browser })
   await expect(onThisDay).toContainText('1880')
   await expectAccessible(visitor)
 
+  // The visitor gets the same mode control as the app, and the view follows the theme.
+  await visitor.locator('label').filter({ has: visitor.getByRole('radio', { name: 'Dark' }) }).click()
+  await expect(visitor.locator('html')).toHaveClass(/dark/)
+  await expect(visitor.locator('html')).toHaveAttribute('data-theme', 'forest')
+  await expectAccessible(visitor)
+
   await visitor.getByRole('link', { name: `Start with Hans ${surname}` }).click()
   await expect(visitor.getByRole('heading', { level: 1, name: `Hans ${surname}` })).toBeVisible()
   await expect(visitor.getByRole('button', { name: /Edit/ })).toHaveCount(0)
