@@ -9,6 +9,27 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
+  through GEDCOM. Shared events keep everyone who took part with their role, children keep their
+  relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
+  confidence, and photos come along from the package or a zip of the media folder, matched by path,
+  name or checksum, with Gramps' photo regions as face tags. The report lists media files that
+  were not in the upload and everything GoTree had no place for (#58)
+
+- API tokens for scripts and companion apps: create them under Settings with a name, read or edit
+  access (never more than your own) and an optional end date; each is bound to one tree, shown once,
+  stored only as a hash, shows when it was last used and can be revoked. Send it as
+  `Authorization: Bearer`; failed attempts are throttled, and changes made with a token are logged
+  under its name. The API is described in OpenAPI at `/api/openapi.json`, with curl examples in
+  `docs/api.md` (#57)
+
+- Stories: diary entries, memories and anecdotes in Markdown with a date, place, kind, mood and
+  author, linked to people, families and events, with recordings and their transcripts, photos and
+  sources; a list with search and filters by person, kind, mood and year, a section on each person
+  page and in share links, and stories in "On this day". Private stories are only for those who may
+  edit the tree and stay out of share links and exports; GEDCOM files carry the others as
+  documented _STORY records that GoTree reads back (#55)
+
 - Statistics: lifespan by decade of birth, age at first and later marriages, children per family,
   the most common surnames and given names and how given names changed by decade, each chart with
   its numbers; migration map: watch the family move through their dated events on an

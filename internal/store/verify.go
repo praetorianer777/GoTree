@@ -41,6 +41,8 @@ var countQueries = []struct{ kind, query string }{
 	{"citations", `SELECT count(*) FROM citations WHERE tree_id = ?`},
 	{"heirlooms", `SELECT count(*) FROM heirlooms WHERE tree_id = ?`},
 	{"custody", `SELECT count(*) FROM heirloom_custody c JOIN heirlooms h ON h.id = c.heirloom_id WHERE h.tree_id = ?`},
+	{"stories", `SELECT count(*) FROM stories WHERE tree_id = ?`},
+	{"story links", `SELECT count(*) FROM story_links l JOIN stories s ON s.id = l.story_id WHERE s.tree_id = ?`},
 }
 
 func (s *Store) treeCounts(ctx context.Context, treeID int64) (map[string]int, error) {

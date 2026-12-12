@@ -1,5 +1,7 @@
 import { del, getJSON, postJSON, putJSON, uploadFile } from './client'
 import type {
+  ApiToken,
+  ApiTokenInput,
   EventInput,
   Family,
   FamilyInput,
@@ -47,6 +49,9 @@ import type {
   HeirloomInput,
   HeirloomRef,
   MapData,
+  Story,
+  StoryInput,
+  StoryRef,
   Stats,
 } from './types'
 
@@ -89,7 +94,7 @@ export const listRepositories = (q: string, signal?: AbortSignal) =>
 export const createRepository = (name: string) =>
   postJSON<Repository>('/repositories', { name, address: '', url: '', notes: '' })
 
-export type MediaOwner = { entityType: 'person' | 'event' | 'family' | 'source' | 'heirloom'; entityId: number }
+export type MediaOwner = { entityType: 'person' | 'event' | 'family' | 'source' | 'heirloom' | 'story'; entityId: number }
 
 export const listMedia = (owner: MediaOwner | null, signal?: AbortSignal) =>
   getJSON<MediaRef[]>(`/media${owner ? `?${qs(owner)}` : '?limit=200'}`, signal)
@@ -113,6 +118,8 @@ export const thumbUrl = (id: number, size: 128 | 256 | 512 | 1024, regionId?: nu
 
 export const importGedcom = (file: File, mode: 'empty' | 'replace') =>
   uploadFile<ImportReport>(`/import/gedcom?${qs({ mode })}`, file)
+export const importGramps = (file: File, media: File | null, mode: 'empty' | 'replace') =>
+  uploadFile<ImportReport>(`/import/gramps?${qs({ mode })}`, file, media ? { media } : {})
 
 export type ExportVersion = '5.5.1' | '7.0'
 export type Privacy = 'all' | 'exclude-living' | 'name-only'
@@ -145,6 +152,8 @@ export const shareApi = (token: string) => {
       getJSON<TreeGraph>(`${base}/tree/${id}?${qs(opts)}`, signal),
     onThisDay: (month: number, day: number, signal?: AbortSignal) =>
       getJSON<DayReport>(`${base}/onthisday?${qs({ month, day })}`, signal),
+    personStories: (id: number, signal?: AbortSignal) => getJSON<StoryRef[]>(`${base}/persons/${id}/stories`, signal),
+    story: (id: number, signal?: AbortSignal) => getJSON<Story>(`${base}/stories/${id}`, signal),
   }
 }
 
@@ -152,6 +161,10 @@ export const listCalendarFeeds = (signal?: AbortSignal) => getJSON<CalendarFeed[
 export const createCalendarFeed = (input: { label: string; includeLiving: boolean }) =>
   postJSON<CalendarFeed>('/calendar-feeds', input)
 export const revokeCalendarFeed = (id: number) => del(`/calendar-feeds/${id}`)
+
+export const listApiTokens = (signal?: AbortSignal) => getJSON<ApiToken[]>('/tokens', signal)
+export const createApiToken = (input: ApiTokenInput) => postJSON<ApiToken>('/tokens', input)
+export const revokeApiToken = (id: number) => del(`/tokens/${id}`)
 
 export type ResearchQuery = { status?: string; person?: number; task?: number; limit?: number }
 const researchQs = (f: ResearchQuery) =>
@@ -187,6 +200,23 @@ export const getHeirloom = (id: number, signal?: AbortSignal) => getJSON<Heirloo
 export const createHeirloom = (input: HeirloomInput) => postJSON<Heirloom>('/heirlooms', input)
 export const updateHeirloom = (id: number, input: HeirloomInput) => putJSON<Heirloom>(`/heirlooms/${id}`, input)
 export const deleteHeirloom = (id: number) => del(`/heirlooms/${id}`)
+
+export interface StoryFilter {
+  q?: string
+  person?: number
+  kind?: string
+  mood?: string
+  year?: number
+}
+export const listStories = (f: StoryFilter, signal?: AbortSignal) =>
+  getJSON<StoryRef[]>(
+    `/stories?${qs({ q: f.q ?? '', person: f.person ?? 0, kind: f.kind ?? '', mood: f.mood ?? '', year: f.year ?? 0 })}`,
+    signal,
+  )
+export const getStory = (id: number, signal?: AbortSignal) => getJSON<Story>(`/stories/${id}`, signal)
+export const createStory = (input: StoryInput) => postJSON<Story>('/stories', input)
+export const updateStory = (id: number, input: StoryInput) => putJSON<Story>(`/stories/${id}`, input)
+export const deleteStory = (id: number) => del(`/stories/${id}`)
 
 export const getStats = (signal?: AbortSignal) => getJSON<Stats>('/stats', signal)
 export const getMapData = (scope: 'all' | 'ancestors' | 'descendants', root: number | null, signal?: AbortSignal) =>

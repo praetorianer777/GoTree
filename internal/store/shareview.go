@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sort"
 )
 
@@ -305,19 +306,28 @@ type DayEvent struct {
 
 // DayReport lists what happened on one day of the year.
 type DayReport struct {
-	Events  []DayEvent          `json:"events"`
+	Events []DayEvent `json:"events"`
+	// Stories are stories dated to the day; private ones only for those
+	// who may edit the tree.
+	Stories []DayStory          `json:"stories"`
 	Persons map[int64]PersonRef `json:"persons"`
 }
 
 // OnThisDay lists births, marriages and deaths of deceased people on the
-// given month and day, oldest first. Only exact dates count; for a share
-// link, only people the link shows in full.
+// given month and day, oldest first, and the stories dated to that day.
+// Only exact dates count; for a share link, only people the link shows in
+// full, and stories only when it shows everyone they are about in full.
 func (s *Store) OnThisDay(ctx context.Context, a Actor, month, day int) (DayReport, error) {
 	living, err := s.livingAll(ctx, a)
 	if err != nil {
 		return DayReport{}, err
 	}
-	return s.onThisDay(ctx, a, month, day, func(id int64) bool { return !living[id] })
+	rep, err := s.onThisDay(ctx, a, month, day, func(id int64) bool { return !living[id] })
+	if err != nil {
+		return rep, err
+	}
+	rep.Stories, err = s.storiesOnDay(ctx, a, month, day, func(int64) bool { return true })
+	return rep, err
 }
 
 // ShareOnThisDay is OnThisDay for a share link.
@@ -326,7 +336,73 @@ func (s *Store) ShareOnThisDay(ctx context.Context, sh Share, month, day int) (D
 	if err != nil {
 		return DayReport{}, err
 	}
-	return s.onThisDay(ctx, sh.Actor, month, day, func(id int64) bool { return sc.full(id) && !sc.living[id] })
+	rep, err := s.onThisDay(ctx, sh.Actor, month, day, func(id int64) bool { return sc.full(id) && !sc.living[id] })
+	if err != nil {
+		return rep, err
+	}
+	rep.Stories, err = s.storiesOnDay(ctx, sh.Actor, month, day, sc.full)
+	return rep, err
+}
+
+// ShareStories lists the family stories about a person the link shows in
+// full, leaving out those about anyone else it does not show in full.
+func (s *Store) ShareStories(ctx context.Context, sh Share, personID int64) ([]StoryRef, error) {
+	sc, err := s.scopeOf(ctx, sh)
+	if err != nil {
+		return nil, err
+	}
+	if !sc.full(personID) {
+		return []StoryRef{}, nil
+	}
+	list, err := s.ListStories(ctx, sh.Actor, StoryFilter{PersonID: personID})
+	if err != nil {
+		return nil, err
+	}
+	out := []StoryRef{}
+	for _, r := range list {
+		st, err := s.shareStory(ctx, sh, sc, r.ID)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		r.Author, r.HasRecording = st.Author, false
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// ShareStory returns a family story when the link shows everyone it is
+// about in full.
+func (s *Store) ShareStory(ctx context.Context, sh Share, id int64) (Story, error) {
+	sc, err := s.scopeOf(ctx, sh)
+	if err != nil {
+		return Story{}, err
+	}
+	return s.shareStory(ctx, sh, sc, id)
+}
+
+func (s *Store) shareStory(ctx context.Context, sh Share, sc *shareScope, id int64) (Story, error) {
+	st, err := s.GetStory(ctx, sh.Actor, id)
+	if err != nil {
+		return Story{}, err
+	}
+	var author sql.NullInt64
+	if st.Author != nil {
+		author = sql.NullInt64{Int64: st.Author.ID, Valid: true}
+	}
+	if !storyShown(st.Links, author, sc.full) {
+		return Story{}, ErrNotFound
+	}
+	st.Author = sc.refPtr(st.Author)
+	for i := range st.Links {
+		for j := range st.Links[i].Persons {
+			st.Links[i].Persons[j] = sc.ref(st.Links[i].Persons[j])
+		}
+	}
+	st.CreatedAt, st.UpdatedAt = "", ""
+	return st, nil
 }
 
 func (s *Store) onThisDay(ctx context.Context, a Actor, month, day int, show func(int64) bool) (DayReport, error) {

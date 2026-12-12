@@ -149,3 +149,98 @@ func TestHeirloomMigrationKeepsLinks(t *testing.T) {
 		t.Errorf("%d links left after deleting the person", n)
 	}
 }
+
+// Migration 10 rebuilds media_links and citation_links again, now with
+// heirloom links in them.
+func TestStoryMigrationKeepsLinks(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 9); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO heirlooms (id, tree_id, name, created_at, updated_at) VALUES (1, 1, 'Ring', '', '')`,
+		`INSERT INTO sources (id, tree_id, title, created_at, updated_at) VALUES (1, 1, 's', '', '')`,
+		`INSERT INTO citations (id, tree_id, source_id, created_at, updated_at) VALUES (1, 1, 1, '', '')`,
+		`INSERT INTO citation_links (citation_id, entity_type, entity_id) VALUES (1, 'heirloom', 1)`,
+		`INSERT INTO media (id, tree_id, sha256, mime, kind, size, original_name, created_at, updated_at) VALUES (1, 1, printf('%064d', 0), 'image/jpeg', 'image', 1, 'a.jpg', '', '')`,
+		`INSERT INTO media_links (media_id, entity_type, entity_id, sort_order) VALUES (1, 'heirloom', 1, 2)`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = conn.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM citation_links) + (SELECT count(*) FROM media_links WHERE sort_order = 2)`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d of 2 links survived", n)
+	}
+	for _, q := range []string{
+		`INSERT INTO stories (id, tree_id, title, created_at, updated_at) VALUES (1, 1, 'Story', '', '')`,
+		`INSERT INTO media_links (media_id, entity_type, entity_id) VALUES (1, 'story', 1)`,
+		`INSERT INTO citation_links (citation_id, entity_type, entity_id) VALUES (1, 'story', 1)`,
+		`DELETE FROM heirlooms WHERE id = 1`,
+		`DELETE FROM stories WHERE id = 1`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	_ = conn.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM citation_links) + (SELECT count(*) FROM media_links)`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d links left after deleting the heirloom and the story", n)
+	}
+}
+
+// Migration 11 adds a column to change_log; going down must drop it again
+// without losing the log.
+func TestAPITokenMigrationGoesDownAndUp(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'u', 'x', '', '')`,
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO api_tokens (user_id, tree_id, name, token_hash, role, created_at) VALUES (1, 1, 'app', x'00', 'read', '')`,
+		`INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, at) VALUES (1, 1, 'app', 'person', 1, 'create', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := provider.DownTo(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM change_log`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("change_log after down: %d rows, %v", n, err)
+	}
+	if _, err := conn.ExecContext(ctx, `SELECT token_name FROM change_log`); err == nil {
+		t.Error("token_name survived the down migration")
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM api_tokens`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("api_tokens after up: %d rows, %v", n, err)
+	}
+}
