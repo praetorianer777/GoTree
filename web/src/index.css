@@ -35,6 +35,10 @@
   --text-sm--line-height: 1.5;
   --text-legal: 0.75rem;
   --text-legal--line-height: 1.5;
+
+  /* Cormorant Garamond only if it is installed: the app loads no fonts
+     from the network, so it works offline. */
+  --font-lineage: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 }
 
 @layer base {

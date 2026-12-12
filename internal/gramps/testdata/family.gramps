@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE database PUBLIC "-//Gramps//DTD Gramps XML 1.7.2//EN"
+"http://gramps-project.org/xml/1.7.2/grampsxml.dtd">
+<database xmlns="http://gramps-project.org/xml/1.7.2/">
+  <header>
+    <created date="2026-12-11" version="6.0.8"/>
+    <researcher>
+    </researcher>
+  </header>
+  <tags>
+    <tag handle="_tag1" change="1" name="ToDo" color="#000000000000" priority="0"/>
+  </tags>
+  <events>
+    <event handle="_eBirthKarl" change="1" id="E0001">
+      <type>Birth</type>
+      <dateval val="1850-03-04"/>
+      <place hlink="_pLeipzig"/>
+      <citationref hlink="_cBaptism"/>
+    </event>
+    <event handle="_eBaptKarl" change="1" id="E0002">
+      <type>Baptism</type>
+      <dateval val="1850-03-10" cformat="Julian"/>
+      <place hlink="_pLeipzig"/>
+      <description>in St. Thomas</description>
+    </event>
+    <event handle="_eDeathKarl" change="1" id="E0003">
+      <type>Death</type>
+      <dateval val="1920" type="about"/>
+      <noteref hlink="_nDeath"/>
+    </event>
+    <event handle="_eMarriage" change="1" id="E0004">
+      <type>Marriage</type>
+      <daterange start="1875-05" stop="1875-06"/>
+      <place hlink="_pLeipzig"/>
+    </event>
+    <event handle="_eBirthAnna" change="1" id="E0005">
+      <type>Birth</type>
+      <dateval val="1852" quality="estimated"/>
+    </event>
+    <event handle="_eBirthPaul" change="1" id="E0006">
+      <type>Birth</type>
+      <dateval val="1878-11-02"/>
+      <place hlink="_pHalle"/>
+    </event>
+    <event handle="_eMilitary" change="1" id="E0007">
+      <type>Military Service</type>
+      <datespan start="1870" stop="1871"/>
+    </event>
+    <event handle="_eEmigration" change="1" id="E0008">
+      <type>Emigration</type>
+      <datestr val="during the war"/>
+    </event>
+    <event handle="_eFestival" change="1" id="E0009">
+      <type>Village festival</type>
+      <dateval val="1880-08-15" type="before"/>
+    </event>
+    <event handle="_eOrphan" change="1" id="E0010">
+      <type>Census</type>
+      <dateval val="1890"/>
+    </event>
+  </events>
+  <people>
+    <person handle="_iKarl" change="1" id="I0001">
+      <gender>M</gender>
+      <name type="Birth Name">
+        <first>Karl Friedrich</first>
+        <call>Karl</call>
+        <surname prefix="von" prim="1">Weber</surname>
+        <suffix>Sr.</suffix>
+        <title>Dr.</title>
+        <nick>Fritz</nick>
+        <citationref hlink="_cBaptism"/>
+      </name>
+      <name alt="1" type="Also Known As">
+        <first>Charles</first>
+        <surname>Weaver</surname>
+      </name>
+      <eventref hlink="_eBirthKarl" role="Primary"/>
+      <eventref hlink="_eBaptKarl" role="Primary"/>
+      <eventref hlink="_eDeathKarl" role="Primary"/>
+      <eventref hlink="_eMilitary" role="Primary"/>
+      <eventref hlink="_eFestival" role="Primary"/>
+      <objref hlink="_oPhoto">
+        <region corner1_x="10" corner1_y="20" corner2_x="40" corner2_y="70"/>
+      </objref>
+      <address>
+        <dateval val="1880"/>
+        <street>Thomasgasse 1</street>
+        <city>Leipzig</city>
+        <country>Deutschland</country>
+      </address>
+      <attribute type="Occupation" value="Weber"/>
+      <attribute type="Nickname" value="der Alte"/>
+      <attribute type="Caste" value="Bürger"/>
+      <url href="https://example.org/karl" type="Web Home" description="Family page"/>
+      <parentin hlink="_fKarlAnna"/>
+      <personref hlink="_iPaul" rel="Godfather"/>
+      <noteref hlink="_nKarl"/>
+      <tagref hlink="_tag1"/>
+    </person>
+    <person handle="_iAnna" change="1" id="I0002">
+      <gender>F</gender>
+      <name type="Birth Name">
+        <first>Anna</first>
+        <surname>Schulz</surname>
+      </name>
+      <name alt="1" type="Married Name">
+        <first>Anna</first>
+        <surname>Weber</surname>
+      </name>
+      <eventref hlink="_eBirthAnna" role="Primary"/>
+      <eventref hlink="_eBaptKarl" role="Godmother"/>
+      <eventref hlink="_eEmigration" role="Primary"/>
+      <parentin hlink="_fKarlAnna"/>
+    </person>
+    <person handle="_iPaul" change="1" id="I0003">
+      <gender>M</gender>
+      <name type="Birth Name">
+        <first>Paul</first>
+        <surname connector="-">Weber</surname>
+        <surname>Schulz</surname>
+      </name>
+      <eventref hlink="_eBirthPaul" role="Primary"/>
+      <eventref hlink="_eMarriage" role="Witness"/>
+      <childof hlink="_fKarlAnna"/>
+    </person>
+    <person handle="_iLena" change="1" id="I0004" priv="1">
+      <gender>X</gender>
+      <name type="Birth Name">
+        <first>Lena</first>
+        <surname>Weber</surname>
+      </name>
+      <childof hlink="_fKarlAnna"/>
+    </person>
+  </people>
+  <families>
+    <family handle="_fKarlAnna" change="1" id="F0001">
+      <rel type="Married"/>
+      <father hlink="_iKarl"/>
+      <mother hlink="_iAnna"/>
+      <eventref hlink="_eMarriage" role="Family"/>
+      <childref hlink="_iPaul"/>
+      <childref hlink="_iLena" mrel="Adopted" frel="Stepchild"/>
+      <citationref hlink="_cRegister"/>
+      <noteref hlink="_nFamily"/>
+    </family>
+  </families>
+  <citations>
+    <citation handle="_cBaptism" change="1" id="C0001">
+      <page>S. 12, Nr. 34</page>
+      <confidence>4</confidence>
+      <noteref hlink="_nCitation"/>
+      <sourceref hlink="_sChurch"/>
+    </citation>
+    <citation handle="_cRegister" change="1" id="C0002">
+      <page>Nr. 7</page>
+      <confidence>1</confidence>
+      <sourceref hlink="_sChurch"/>
+    </citation>
+  </citations>
+  <sources>
+    <source handle="_sChurch" change="1" id="S0001">
+      <stitle>Kirchenbuch St. Thomas</stitle>
+      <sauthor>Ev.-luth. Kirchgemeinde</sauthor>
+      <spubinfo>Leipzig 1850-1900</spubinfo>
+      <reporef hlink="_rArchive" callno="KB 12" medium="Book"/>
+    </source>
+  </sources>
+  <places>
+    <placeobj handle="_pGermany" change="1" id="P0001" type="Country">
+      <pname value="Deutschland"/>
+      <pname value="Germany" lang="en"/>
+    </placeobj>
+    <placeobj handle="_pSaxony" change="1" id="P0002" type="State">
+      <pname value="Sachsen"/>
+      <placeref hlink="_pGermany"/>
+    </placeobj>
+    <placeobj handle="_pLeipzig" change="1" id="P0003" type="City">
+      <pname value="Leipzig"/>
+      <pname value="Lipsk" lang="pl"/>
+      <coord long="12.3731" lat="51.3397"/>
+      <placeref hlink="_pSaxony"/>
+      <noteref hlink="_nPlace"/>
+    </placeobj>
+    <placeobj handle="_pHalle" change="1" id="P0004" type="City">
+      <ptitle>Halle (Saale)</ptitle>
+      <coord long="E11.97" lat="N51.48"/>
+      <placeref hlink="_pSaxony"/>
+    </placeobj>
+  </places>
+  <objects>
+    <object handle="_oPhoto" change="1" id="O0001">
+      <file src="photos/karl.jpg" mime="image/jpeg" checksum="0123456789abcdef0123456789abcdef" description="Karl in 1900"/>
+      <dateval val="1900"/>
+    </object>
+    <object handle="_oMissing" change="1" id="O0002">
+      <file src="gone.jpg" mime="image/jpeg" checksum="ffffffffffffffffffffffffffffffff" description="Lost photo"/>
+    </object>
+  </objects>
+  <repositories>
+    <repository handle="_rArchive" change="1" id="R0001">
+      <rname>Stadtarchiv Leipzig</rname>
+      <type>Archive</type>
+      <address>
+        <street>Torgauer Straße 74</street>
+        <city>Leipzig</city>
+      </address>
+      <url href="https://www.leipzig.de/stadtarchiv" type="Web Home"/>
+    </repository>
+  </repositories>
+  <notes>
+    <note handle="_nKarl" change="1" id="N0001" type="Person Note">
+      <text>Karl ran the weaving shop.
+He had two looms.</text>
+      <style name="bold">
+        <range start="0" end="4"/>
+      </style>
+    </note>
+    <note handle="_nDeath" change="1" id="N0002" type="Event Note">
+      <text>Died of influenza.</text>
+    </note>
+    <note handle="_nFamily" change="1" id="N0003" type="Family Note">
+      <text>Married in a hurry.</text>
+    </note>
+    <note handle="_nCitation" change="1" id="N0004" type="Citation">
+      <text>Entry is hard to read.</text>
+    </note>
+    <note handle="_nPlace" change="1" id="N0005" type="Place Note">
+      <text>Trade fair city.</text>
+    </note>
+  </notes>
+</database>

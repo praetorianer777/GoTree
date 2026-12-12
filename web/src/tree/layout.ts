@@ -7,6 +7,18 @@ export const GAP_X = 24
 export const ROW_H = 140
 export const JUNCTION = 12
 
+/** Card and spacing sizes; the lineage style uses larger cards. */
+export interface LayoutSizes {
+  cardW: number
+  cardH: number
+  repeatW: number
+  gapX: number
+  rowH: number
+  junction: number
+}
+
+export const DEFAULT_SIZES: LayoutSizes = { cardW: CARD_W, cardH: CARD_H, repeatW: REPEAT_W, gapX: GAP_X, rowH: ROW_H, junction: JUNCTION }
+
 export type NodeKind = 'person' | 'junction' | 'unknown' | 'repeat'
 
 /** A positioned node; x/y is the top-left corner, as React Flow expects. */
@@ -40,11 +52,12 @@ export interface LayoutOptions {
   generations: number
   /** Hide partners who are not descendants of the root. */
   bloodOnly: boolean
+  sizes?: LayoutSizes
 }
 
 const personId = (id: number) => `p${id}`
 const junctionId = (familyId: number) => `f${familyId}`
-const junctionY = (row: number) => row * ROW_H - (ROW_H - CARD_H) / 2 - JUNCTION / 2
+const junctionY = (s: LayoutSizes, row: number) => row * s.rowH - (s.rowH - s.cardH) / 2 - s.junction / 2
 
 /**
  * Minimal tidy layout for trees with nodes of different widths: each
@@ -59,23 +72,25 @@ interface Box {
   place: (centerX: number) => void
 }
 
-function span(b: Box): number {
-  const kids = b.children.reduce((sum, c, i) => sum + span(c) + (i > 0 ? GAP_X : 0), 0)
+function span(b: Box, gap: number): number {
+  const kids = b.children.reduce((sum, c, i) => sum + span(c, gap) + (i > 0 ? gap : 0), 0)
   return Math.max(b.width, kids)
 }
 
-function arrange(b: Box, centerX: number) {
+function arrange(b: Box, centerX: number, gap: number) {
   b.place(centerX)
-  const total = b.children.reduce((sum, c, i) => sum + span(c) + (i > 0 ? GAP_X : 0), 0)
+  const total = b.children.reduce((sum, c, i) => sum + span(c, gap) + (i > 0 ? gap : 0), 0)
   let left = centerX - total / 2
   for (const c of b.children) {
-    const w = span(c)
-    arrange(c, left + w / 2)
-    left += w + GAP_X
+    const w = span(c, gap)
+    arrange(c, left + w / 2, gap)
+    left += w + gap
   }
 }
 
 class Builder {
+  constructor(readonly s: LayoutSizes) {}
+
   nodes = new Map<string, LayoutNode>()
   edges = new Map<string, LayoutEdge>()
 
@@ -94,73 +109,75 @@ class Builder {
   }
 }
 
-function cardNode(n: AncestorNode | DescendantNode | { kind: 'unknown'; key: string }, cx: number, row: number, rootId: number): LayoutNode {
-  const y = row * ROW_H
+function cardNode(s: LayoutSizes, n: AncestorNode | DescendantNode | { kind: 'unknown'; key: string }, cx: number, row: number, rootId: number): LayoutNode {
+  const y = row * s.rowH
   switch (n.kind) {
     case 'person':
-      return { id: personId(n.personId), kind: 'person', personId: n.personId, x: cx - CARD_W / 2, y, w: CARD_W, h: CARD_H, root: n.personId === rootId }
+      return { id: personId(n.personId), kind: 'person', personId: n.personId, x: cx - s.cardW / 2, y, w: s.cardW, h: s.cardH, root: n.personId === rootId }
     case 'repeat':
-      return { id: `r-${n.key}`, kind: 'repeat', personId: n.personId, x: cx - REPEAT_W / 2, y: y + 8, w: REPEAT_W, h: CARD_H - 16 }
+      return { id: `r-${n.key}`, kind: 'repeat', personId: n.personId, x: cx - s.repeatW / 2, y: y + 8, w: s.repeatW, h: s.cardH - 16 }
     case 'unknown':
-      return { id: `u-${n.key}`, kind: 'unknown', x: cx - CARD_W / 2, y: y + 8, w: CARD_W, h: CARD_H - 16 }
+      return { id: `u-${n.key}`, kind: 'unknown', x: cx - s.cardW / 2, y: y + 8, w: s.cardW, h: s.cardH - 16 }
   }
 }
 
 /** Ancestors above the root: row 0 is the root, row -1 the parents, … */
 function layoutAncestors(b: Builder, root: AncestorNode, rootId: number) {
+  const s = b.s
   const toBox = (n: AncestorNode, row: number, childOf?: string): Box => ({
-    width: n.kind === 'repeat' ? REPEAT_W : CARD_W,
+    width: n.kind === 'repeat' ? s.repeatW : s.cardW,
     children: n.kind === 'person' ? n.parents.map((p) => toBox(p, row - 1, n.familyId !== undefined ? junctionId(n.familyId) : undefined)) : [],
     place: (cx) => {
-      const id = b.node(cardNode(n, cx, row, rootId))
+      const id = b.node(cardNode(s, n, cx, row, rootId))
       if (childOf) b.edge(id, childOf)
       if (n.kind === 'person' && n.familyId !== undefined) {
-        const j = b.node({ id: junctionId(n.familyId), kind: 'junction', familyId: n.familyId, x: cx - JUNCTION / 2, y: junctionY(row), w: JUNCTION, h: JUNCTION })
+        const j = b.node({ id: junctionId(n.familyId), kind: 'junction', familyId: n.familyId, x: cx - s.junction / 2, y: junctionY(s, row), w: s.junction, h: s.junction })
         b.edge(j, id)
       }
     },
   })
-  arrange(toBox(root, 0), 0)
+  arrange(toBox(root, 0), 0, s.gapX)
 }
 
 /** Descendants below the root: the person and their partners side by side,
  * a junction under each couple, the children in the next row. */
 function layoutDescendants(b: Builder, root: DescendantNode, rootId: number, bloodOnly: boolean) {
+  const s = b.s
   const partnerWidth = (f: { partnerId: number | null; partnerRepeat: boolean }) =>
-    bloodOnly || f.partnerId === null ? 0 : f.partnerRepeat ? REPEAT_W : CARD_W
+    bloodOnly || f.partnerId === null ? 0 : f.partnerRepeat ? s.repeatW : s.cardW
 
   const toBox = (n: DescendantNode, row: number, childOf?: string): Box => {
     const fams = n.kind === 'person' ? n.families : []
-    const width = CARD_W + fams.reduce((sum, f) => sum + (partnerWidth(f) ? GAP_X + partnerWidth(f) : 0), 0)
+    const width = s.cardW + fams.reduce((sum, f) => sum + (partnerWidth(f) ? s.gapX + partnerWidth(f) : 0), 0)
     return {
       width,
       children: fams.flatMap((f) => f.children.map((c) => toBox(c, row + 1, junctionId(f.familyId)))),
       place: (cx) => {
         let left = cx - width / 2
-        const self = b.node(cardNode(n, left + CARD_W / 2, row, rootId))
+        const self = b.node(cardNode(s, n, left + s.cardW / 2, row, rootId))
         if (childOf) b.edge(childOf, self)
-        let lastRight = left + CARD_W
-        left += CARD_W
+        let lastRight = left + s.cardW
+        left += s.cardW
         let unknownOffset = 0
         for (const f of fams) {
           const pw = partnerWidth(f)
           let jx: number
           if (pw) {
-            const partnerLeft = left + GAP_X
+            const partnerLeft = left + s.gapX
             const partner =
               f.partnerRepeat
-                ? b.node({ id: `r-${n.key}-${f.familyId}`, kind: 'repeat', personId: f.partnerId!, x: partnerLeft, y: row * ROW_H + 8, w: pw, h: CARD_H - 16 })
-                : b.node({ id: personId(f.partnerId!), kind: 'person', personId: f.partnerId!, x: partnerLeft, y: row * ROW_H, w: pw, h: CARD_H })
+                ? b.node({ id: `r-${n.key}-${f.familyId}`, kind: 'repeat', personId: f.partnerId!, x: partnerLeft, y: row * s.rowH + 8, w: pw, h: s.cardH - 16 })
+                : b.node({ id: personId(f.partnerId!), kind: 'person', personId: f.partnerId!, x: partnerLeft, y: row * s.rowH, w: pw, h: s.cardH })
             jx = (lastRight + partnerLeft) / 2
             left = partnerLeft + pw
             lastRight = left
             b.edge(partner, junctionId(f.familyId))
           } else {
             // No partner card: the junction sits under the person.
-            jx = cx - width / 2 + CARD_W / 2 + unknownOffset
-            unknownOffset += JUNCTION * 2
+            jx = cx - width / 2 + s.cardW / 2 + unknownOffset
+            unknownOffset += s.junction * 2
           }
-          const j = b.node({ id: junctionId(f.familyId), kind: 'junction', familyId: f.familyId, x: jx - JUNCTION / 2, y: junctionY(row + 1), w: JUNCTION, h: JUNCTION })
+          const j = b.node({ id: junctionId(f.familyId), kind: 'junction', familyId: f.familyId, x: jx - s.junction / 2, y: junctionY(s, row + 1), w: s.junction, h: s.junction })
           b.edge(self, j)
         }
       },
@@ -169,11 +186,11 @@ function layoutDescendants(b: Builder, root: DescendantNode, rootId: number, blo
   const box = toBox(root, 0)
   // Center the root card, not the whole couple, on x = 0 so the ancestor
   // half of an hourglass lines up with it.
-  arrange(box, box.width / 2 - CARD_W / 2)
+  arrange(box, box.width / 2 - s.cardW / 2, s.gapX)
 }
 
 export function layoutTree(idx: TreeIndex, opts: LayoutOptions): TreeLayout {
-  const b = new Builder()
+  const b = new Builder(opts.sizes ?? DEFAULT_SIZES)
   const root = idx.rootId
   const gens = opts.view === 'family' ? 1 : opts.generations
 
@@ -189,13 +206,14 @@ export function layoutTree(idx: TreeIndex, opts: LayoutOptions): TreeLayout {
 
 /** Siblings stand left of the root in its row, under the parents' junction. */
 function addSiblings(b: Builder, idx: TreeIndex, rootId: number) {
+  const s = b.s
   const fam = primaryParentFamily(idx, rootId)
   if (!fam) return
   const siblings = fam.children.map((c) => c.personId).filter((id) => id !== rootId && idx.persons.has(id))
   if (siblings.length === 0) return
   const j = junctionId(fam.id)
   if (!b.nodes.has(j)) {
-    b.node({ id: j, kind: 'junction', familyId: fam.id, x: -JUNCTION / 2, y: junctionY(0), w: JUNCTION, h: JUNCTION })
+    b.node({ id: j, kind: 'junction', familyId: fam.id, x: -s.junction / 2, y: junctionY(s, 0), w: s.junction, h: s.junction })
     b.edge(j, personId(rootId))
   }
   siblings.forEach((id, i) => {
@@ -203,10 +221,10 @@ function addSiblings(b: Builder, idx: TreeIndex, rootId: number) {
       id: personId(id),
       kind: 'person',
       personId: id,
-      x: -CARD_W / 2 - (i + 1) * (CARD_W + GAP_X),
+      x: -s.cardW / 2 - (i + 1) * (s.cardW + s.gapX),
       y: 0,
-      w: CARD_W,
-      h: CARD_H,
+      w: s.cardW,
+      h: s.cardH,
     })
     b.edge(j, node)
   })

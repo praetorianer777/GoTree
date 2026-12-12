@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, getAuthState } from '../api/client'
-import { importGedcom, listPersons } from '../api/endpoints'
+import { importGedcom, importGramps, listPersons } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeading } from '../components/PageHeading'
@@ -47,13 +47,16 @@ function ImportSection() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const fileId = useId()
+  const mediaId = useId()
   const [file, setFile] = useState<File | null>(null)
+  const [media, setMedia] = useState<File | null>(null)
+  const isGramps = file ? /\.(gramps|gpkg)$/i.test(file.name) : false
   const [confirmReplace, setConfirmReplace] = useState(false)
   const people = useQuery({ queryKey: ['persons', 'count'], queryFn: ({ signal }) => listPersons('', 1, 0, signal) })
   const hasData = (people.data?.total ?? 0) > 0
 
   const run = useMutation({
-    mutationFn: (mode: 'empty' | 'replace') => importGedcom(file!, mode),
+    mutationFn: (mode: 'empty' | 'replace') => (isGramps ? importGramps(file!, media, mode) : importGedcom(file!, mode)),
     onSuccess: () => {
       setConfirmReplace(false)
       void queryClient.invalidateQueries()
@@ -79,15 +82,34 @@ function ImportSection() {
         <input
           id={fileId}
           type="file"
-          accept=".ged,.zip,.gdz"
+          accept=".ged,.zip,.gdz,.gramps,.gpkg"
           onChange={(e) => {
             setFile(e.target.files?.[0] ?? null)
+            setMedia(null)
             run.reset()
           }}
           className="mt-1 block w-full text-base file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-slate-500 file:bg-white file:px-4 file:font-medium dark:file:border-slate-500 dark:file:bg-slate-900 dark:file:text-slate-100"
         />
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('transfer.fileHint')}</p>
       </div>
+      {isGramps && !file?.name.toLowerCase().endsWith('.gpkg') && (
+        <div>
+          <label htmlFor={mediaId} className="block text-sm font-medium">
+            {t('transfer.mediaFile')}
+          </label>
+          <input
+            id={mediaId}
+            type="file"
+            accept=".zip"
+            onChange={(e) => {
+              setMedia(e.target.files?.[0] ?? null)
+              run.reset()
+            }}
+            className="mt-1 block w-full text-base file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-slate-400 file:bg-white file:px-4 file:font-medium dark:file:border-slate-600 dark:file:bg-slate-900 dark:file:text-slate-100"
+          />
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('transfer.mediaHint')}</p>
+        </div>
+      )}
       {hasData && <p className="font-medium text-amber-800 dark:text-amber-300">{t('transfer.replaceWarning')}</p>}
       <Button
         disabled={!file}

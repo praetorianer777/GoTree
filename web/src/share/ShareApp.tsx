@@ -18,6 +18,9 @@ import { layoutTree, type TreeView } from '../tree/layout'
 import { indexGraph } from '../tree/model'
 import { TreeCanvas } from '../tree/TreeCanvas'
 import { TreeList } from '../tree/TreeList'
+import { StoryHrefContext } from '../stories/storyHref'
+import { StoryList } from '../stories/StoryList'
+import { StoryView } from '../stories/StoryView'
 import { OnThisDay } from './OnThisDay'
 
 /**
@@ -32,6 +35,7 @@ export function ShareApp() {
   const info = useQuery({ queryKey: ['share', token, 'info'], queryFn: ({ signal }) => api.info(signal), retry: false })
   const base = `/share/${token}`
   const href = useMemo(() => (id: number) => `${base}/people/${id}`, [base])
+  const storyHref = useMemo(() => (id: number) => `${base}/stories/${id}`, [base])
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
@@ -75,6 +79,7 @@ export function ShareApp() {
 
   return (
     <PersonHrefContext.Provider value={href}>
+      <StoryHrefContext.Provider value={storyHref}>
       <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         <a
           href="#main"
@@ -112,6 +117,7 @@ export function ShareApp() {
               <Route path="people" element={<SharePeople token={token} />} />
               <Route path="people/:id" element={<SharePerson token={token} />} />
               <Route path="tree" element={<ShareTree token={token} startId={info.data.startId} />} />
+              <Route path="stories/:id" element={<ShareStory token={token} />} />
             </Routes>
           )}
         </main>
@@ -119,6 +125,7 @@ export function ShareApp() {
           <GopherCredit />
         </footer>
       </div>
+      </StoryHrefContext.Provider>
     </PersonHrefContext.Provider>
   )
 }
@@ -329,6 +336,7 @@ function SharePerson({ token }: { token: string }) {
           </div>
         ))}
       </section>
+      <ShareStories token={token} personId={p.id} />
       {p.notes && (
         <section className="space-y-3">
           <h2 className="border-b border-slate-200 pb-2 text-xl font-semibold dark:border-slate-800">
@@ -339,6 +347,39 @@ function SharePerson({ token }: { token: string }) {
       )}
     </article>
   )
+}
+
+function ShareStories({ token, personId }: { token: string; personId: number }) {
+  const { t } = useTranslation()
+  const stories = useQuery({
+    queryKey: ['share', token, 'person', personId, 'stories'],
+    queryFn: ({ signal }) => shareApi(token).personStories(personId, signal),
+  })
+  if (!stories.data || stories.data.length === 0) return null
+  return (
+    <section className="space-y-3">
+      <h2 className="border-b border-slate-200 pb-2 text-xl font-semibold dark:border-slate-800">{t('story.forPerson')}</h2>
+      <StoryList stories={stories.data} excerpts={false} />
+    </section>
+  )
+}
+
+function ShareStory({ token }: { token: string }) {
+  const { t } = useTranslation()
+  const id = Number(useParams().id)
+  const story = useQuery({
+    queryKey: ['share', token, 'story', id],
+    queryFn: ({ signal }) => shareApi(token).story(id, signal),
+  })
+  if (story.isError) {
+    return (
+      <p role="alert" className="font-medium">
+        {story.error instanceof ApiError && story.error.status === 404 ? t('notFound.title') : t('common.loadFailed')}
+      </p>
+    )
+  }
+  if (story.isPending) return <p role="status">{t('app.loading')}</p>
+  return <StoryView story={story.data} />
 }
 
 const shareViews: TreeView[] = ['pedigree', 'descendants', 'hourglass']

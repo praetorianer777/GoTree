@@ -2,6 +2,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -11,11 +12,17 @@ import {
 import '@xyflow/react/dist/style.css'
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { fullName } from '../lib/people'
 import { useDark } from '../lib/theme'
+import { kinWords } from './kin'
 import type { LayoutNode, TreeLayout } from './layout'
+import { earliestYear, lineageChart, roman } from './lineage'
+import type { FrameData, GenerationData, LineageEdgeData, LineagePersonData } from './lineageNodes'
 import type { TreeIndex } from './model'
-import { edgeTypes, nodeTypes, type TreeLook } from './nodeTypes'
+import { edgeTypes, nodeTypes } from './nodeTypes'
 import type { PersonNodeData, RepeatNodeData } from './nodes'
+import { TreeSearch } from './TreeSearch'
 
 interface Props {
   layout: TreeLayout
@@ -23,7 +30,10 @@ interface Props {
   selectedId: number | null
   onSelect: (id: number) => void
   onCenter: (id: number) => void
-  look?: TreeLook
+  /** Draws the printed generational lineage instead of the classic chart. */
+  lineageStyle?: boolean
+  /** Shown in the lineage style's frame; defaults to "The family tree". */
+  title?: string
 }
 
 export function TreeCanvas(props: Props) {
@@ -73,7 +83,23 @@ function neighbour(nodes: LayoutNode[], from: LayoutNode, key: string): LayoutNo
   return best
 }
 
-function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' }: Props) {
+/** The chart's background colour per style, light and dark. */
+const grounds = {
+  classic: ['#faf7ef', '#0f1510'],
+  lineage: ['#FAF6EC', '#16140e'],
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** "Grandparents", "Paul's generation", "Children", … for a row relative to the root. */
+function rowName(t: TFunction, row: number, name: string): string {
+  if (row === 0) return t('tree.lineage.rows.self', { name })
+  const n = Math.abs(row)
+  const dir = row < 0 ? 'up' : 'down'
+  return n <= 4 ? t(`tree.lineage.rows.${dir}${n as 1 | 2 | 3 | 4}`) : t(`tree.lineage.rows.${dir}N`, { count: n - 2 })
+}
+
+function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = false, title }: Props) {
   const { t } = useTranslation()
   const flow = useReactFlow()
   const dark = useDark()
@@ -92,13 +118,33 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
     [layout],
   )
 
-  const reveal = (id: number, focus: boolean) => {
+  const shown = useMemo(
+    () => [...byPerson.keys()].flatMap((id) => index.persons.get(id) ?? []),
+    [byPerson, index],
+  )
+
+  const card = (id: number) => document.querySelector<HTMLElement>(`[data-tree-person="${id}"]`)
+
+  const reveal = (id: number, focus: boolean, duration = 250) => {
     const n = byPerson.get(id)
     if (!n) return
     const c = center(n)
-    void flow.setCenter(c.x, c.y, { zoom: Math.max(flow.getZoom(), 0.8), duration: 250 })
+    void flow.setCenter(c.x, c.y, { zoom: Math.max(flow.getZoom(), 0.8), duration })
     setFocusId(id)
-    if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tree-person="${id}"]`)?.focus())
+    if (!focus) return
+    requestAnimationFrame(() => {
+      const el = card(id)
+      // Large trees only render the cards in view; this one appears once the pan ends.
+      if (el) el.focus()
+      else setTimeout(() => card(id)?.focus(), duration + 50)
+    })
+  }
+
+  const leaveSearch = () => {
+    const current = card(focusId)
+    // Large trees only render the cards in view, so the tab stop may need panning to.
+    if (current) current.focus({ preventScroll: true })
+    else reveal(focusId, true)
   }
 
   const onKey = (id: number, e: KeyboardEvent<HTMLButtonElement>) => {
@@ -109,12 +155,16 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
     if (to) reveal(to.personId!, true)
   }
 
+  const lineage = useMemo(() => (lineageStyle ? lineageChart(layout) : null), [layout, lineageStyle])
+  const kin = useMemo(() => (lineageStyle ? kinWords(index, t) : null), [index, lineageStyle, t])
+
   const nodes: Node[] = useMemo(
-    () =>
-      layout.nodes.map((n): Node => {
-        const base = { id: n.id, position: { x: n.x, y: n.y }, width: n.w, height: n.h, type: n.kind }
+    () => {
+      const cards = (lineage?.nodes ?? layout.nodes).map((n): Node => {
+        const type = lineage ? `lineage-${n.kind}` : n.kind
+        const base = { id: n.id, position: { x: n.x, y: n.y }, width: n.w, height: n.h, type }
         if (n.kind === 'person') {
-          const data: PersonNodeData = {
+          const data: PersonNodeData | LineagePersonData = {
             person: index.persons.get(n.personId!)!,
             root: n.personId === rootId,
             selected: n.personId === selectedId,
@@ -125,7 +175,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
             },
             onCenter,
             onKey,
-            look,
+            kin: capitalize(n.personId === rootId ? t('tree.rootPerson') : (kin?.get(n.personId!) ?? '')),
           }
           return { ...base, data }
         }
@@ -133,18 +183,51 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
           const data: RepeatNodeData = {
             person: index.persons.get(n.personId!)!,
             onJump: (id) => reveal(id, true),
-            look,
           }
           return { ...base, data }
         }
-        return { ...base, data: { look } }
-      }),
+        return { ...base, data: {} }
+      })
+      if (!lineage) return cards
+      const { frame, rows } = lineage
+      const root = index.persons.get(rootId)
+      const rootName = (root && fullName(root)) ?? t('person.unknown')
+      const est = earliestYear(index.persons.values())
+      const frameData: FrameData = {
+        title: title || t('tree.lineage.title'),
+        subtitle: t('tree.lineage.subtitle'),
+        est: est && t('tree.lineage.est', { year: est }),
+      }
+      const labels = rows.map((r, i): Node => {
+        const data: GenerationData = {
+          text: t('tree.lineage.generation', { numeral: roman(i + 1), name: rowName(t, r.row, rootName) }),
+        }
+        const position = { x: r.x, y: r.y }
+        return { id: `lineage-gen-${r.row}`, type: 'lineage-generation', position, width: r.w, height: r.h, data }
+      })
+      const framed: Node = {
+        id: 'lineage-frame',
+        type: 'lineage-frame',
+        position: { x: frame.x, y: frame.y },
+        width: frame.w,
+        height: frame.h,
+        // Below the connectors, which React Flow draws under nodes of zIndex 0.
+        zIndex: -1,
+        data: frameData,
+      }
+      return [framed, ...labels, ...cards]
+    },
     // onKey and reveal only read layout-derived values that are deps here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, index, selectedId, focusId, rootId, onSelect, onCenter, look],
+    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t],
   )
   const edges: Edge[] = useMemo(() => {
-    if (look === 'leafy') return layout.edges.map((e) => ({ ...e, type: 'vine', focusable: false }))
+    if (lineage) {
+      return lineage.edges.map((e) => {
+        const data: LineageEdgeData = { path: e.path, dot: e.dot }
+        return { id: e.id, source: e.source, target: e.target, type: 'lineage', focusable: false, data }
+      })
+    }
     return layout.edges.map((e) => ({
       ...e,
       type: 'smoothstep',
@@ -152,8 +235,8 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
       focusable: false,
       style: { strokeWidth: 2, stroke: dark ? '#a59a82' : '#7b715f' },
     }))
-  }, [layout, dark, look])
-  const leafy = look === 'leafy'
+  }, [layout, lineage, dark])
+  const ground = grounds[lineage ? 'lineage' : 'classic'][dark ? 1 : 0]
 
   // Re-frame the chart whenever a different tree is shown.
   useEffect(() => {
@@ -184,11 +267,22 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
         disableKeyboardA11y
       >
         <Background
-          bgColor={leafy ? (dark ? '#0b140f' : '#f7f3e6') : dark ? '#0f1510' : '#faf7ef'}
+          bgColor={ground}
           gap={20}
           size={1.5}
-          color={leafy ? (dark ? '#1f3a26' : '#d9d0b4') : dark ? '#2a3128' : '#cdc3ad'}
+          color={lineage ? ground : dark ? '#2a3128' : '#cdc3ad'}
         />
+        <Panel position="top-left" className="!m-2 w-[min(20rem,calc(100%-1rem))]">
+          <TreeSearch
+            shown={shown}
+            onPickShown={(id) => {
+              reveal(id, true, 400)
+              onSelect(id)
+            }}
+            onPickOther={onCenter}
+            onLeave={leaveSearch}
+          />
+        </Panel>
         <Controls showInteractive={false} position="bottom-left" />
         <MiniMap
           className="!hidden md:!block"
@@ -196,7 +290,9 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, look = 'leafy' 
           zoomable
           ariaLabel={t('tree.minimap')}
           nodeBorderRadius={8}
-          nodeColor={(n) => (n.type === 'person' ? (dark ? '#5d5444' : '#cdc3ad') : 'transparent')}
+          nodeColor={(n) =>
+            n.type === 'person' ? (dark ? '#5d5444' : '#cdc3ad') : n.type === 'lineage-person' ? (dark ? '#7a6431' : '#DDBF72') : 'transparent'
+          }
           maskColor={dark ? 'rgb(15 21 16 / 0.6)' : 'rgb(242 237 224 / 0.6)'}
         />
       </ReactFlow>

@@ -73,6 +73,7 @@ export function Dashboard() {
             <ul className="mt-2 grid gap-2 sm:grid-cols-2">
               {(
                 [
+                  ['/stories', 'nav.stories'],
                   ['/media', 'nav.media'],
                   ['/heirlooms', 'nav.heirlooms'],
                   ['/chart', 'nav.chart'],

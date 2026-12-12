@@ -7,6 +7,8 @@ import { MapPage } from './pages/MapPage'
 import { StatsPage } from './pages/StatsPage'
 import { HeirloomPage } from './pages/HeirloomPage'
 import { HeirloomsPage } from './pages/HeirloomsPage'
+import { StoriesPage } from './pages/StoriesPage'
+import { StoryPage } from './pages/StoryPage'
 import { NotFound } from './pages/NotFound'
 import { PeoplePage } from './pages/PeoplePage'
 import { PersonPage } from './pages/PersonPage'
@@ -15,6 +17,7 @@ import { RelationshipPage } from './pages/RelationshipPage'
 import { ResearchPage } from './pages/ResearchPage'
 import { TranscribePage } from './pages/TranscribePage'
 import { TranscriptionPage } from './pages/TranscriptionPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { SharingPage } from './pages/SharingPage'
 import { ShareApp } from './share/ShareApp'
 import { ImportExportPage } from './pages/ImportExportPage'
@@ -50,6 +53,8 @@ function AuthedApp() {
           <Route path="sources/:id" element={<SourcePage />} />
           <Route path="heirlooms" element={<HeirloomsPage />} />
           <Route path="heirlooms/:id" element={<HeirloomPage />} />
+          <Route path="stories" element={<StoriesPage />} />
+          <Route path="stories/:id" element={<StoryPage />} />
           <Route path="media" element={<MediaListPage />} />
           <Route path="media/:id" element={<MediaPage />} />
           <Route path="relationship" element={<RelationshipPage />} />
@@ -60,6 +65,7 @@ function AuthedApp() {
           <Route path="transcribe/:id" element={<TranscriptionPage />} />
           <Route path="sharing" element={<SharingPage />} />
           <Route path="import-export" element={<ImportExportPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
