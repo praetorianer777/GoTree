@@ -42,6 +42,8 @@ type TagStat struct {
 
 // ImportReport describes what an import did.
 type ImportReport struct {
+	// Format is "gedcom" or "gramps".
+	Format   string `json:"format"`
 	Version  string `json:"version"`
 	Encoding string `json:"encoding"`
 	Source   string `json:"source"`
@@ -54,7 +56,9 @@ type ImportReport struct {
 	InvalidDates        int      `json:"invalidDates"`
 	InvalidDateExamples []string `json:"invalidDateExamples"`
 	BrokenReferences    []string `json:"brokenReferences"`
-	DurationMS          int64    `json:"durationMs"`
+	// MissingMedia lists media whose files were not in the upload.
+	MissingMedia []string `json:"missingMedia"`
+	DurationMS   int64    `json:"durationMs"`
 }
 
 // keptNode is a GEDCOM line stored verbatim in extra_json, so an export can
@@ -172,18 +176,37 @@ func (im *importer) broken(n *gedcom.Node, what string) {
 func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document, mode string) (ImportReport, error) {
 	started := s.Now()
 	report := ImportReport{
-		Version: doc.Version, Encoding: doc.Encoding, Source: doc.Source,
+		Format: "gedcom", Version: doc.Version, Encoding: doc.Encoding, Source: doc.Source,
 		Counts: map[string]int{}, Warnings: doc.Warnings,
-		InvalidDateExamples: []string{}, BrokenReferences: []string{},
+		InvalidDateExamples: []string{}, BrokenReferences: []string{}, MissingMedia: []string{},
 	}
 	if report.Warnings == nil {
 		report.Warnings = []gedcom.Warning{}
 	}
-	if mode != ImportIntoEmpty && mode != ImportReplace {
-		return report, &ValidationError{Fields: map[string]string{"mode": "must be empty or replace"}}
-	}
+	err := s.importInto(ctx, a, mode, &report, func(tx *sql.Tx) error {
+		im := &importer{
+			s: s, tx: tx, a: a, doc: doc, now: s.now(), report: &report, tags: map[string]*TagStat{},
+			persons: map[string]int64{}, families: map[string]int64{}, sources: map[string]int64{},
+			repos: map[string]int64{}, notes: map[string]string{}, places: map[string]int64{},
+			pedigree: map[string]map[string]string{},
+		}
+		if err := im.prepare(ctx); err != nil {
+			return err
+		}
+		defer im.close()
+		return im.run(ctx)
+	})
+	report.DurationMS = s.Now().Sub(started).Milliseconds()
+	return report, err
+}
 
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+// importInto runs an import in one transaction: it checks the mode, empties
+// the tree for a replace, and records the import in the change log.
+func (s *Store) importInto(ctx context.Context, a Actor, mode string, report *ImportReport, run func(tx *sql.Tx) error) error {
+	if mode != ImportIntoEmpty && mode != ImportReplace {
+		return &ValidationError{Fields: map[string]string{"mode": "must be empty or replace"}}
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
 		if mode == ImportReplace {
 			if err := clearTree(ctx, tx, a.TreeID); err != nil {
 				return err
@@ -199,28 +222,15 @@ func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document,
 				return ErrTreeNotEmpty
 			}
 		}
-
-		im := &importer{
-			s: s, tx: tx, a: a, doc: doc, now: s.now(), report: &report, tags: map[string]*TagStat{},
-			persons: map[string]int64{}, families: map[string]int64{}, sources: map[string]int64{},
-			repos: map[string]int64{}, notes: map[string]string{}, places: map[string]int64{},
-			pedigree: map[string]map[string]string{},
-		}
-		if err := im.prepare(ctx); err != nil {
+		if err := run(tx); err != nil {
 			return err
 		}
-		defer im.close()
-		if err := im.run(ctx); err != nil {
-			return err
-		}
-		summary, _ := json.Marshal(map[string]any{"source": doc.Source, "version": doc.Version, "counts": report.Counts})
+		summary, _ := json.Marshal(map[string]any{"source": report.Source, "version": report.Version, "counts": report.Counts})
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, after_json, at)
-			VALUES (?, ?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.tokenName(), a.TreeID, string(summary), im.now)
+			VALUES (?, ?, ?, 'import', ?, 'create', ?, ?)`, a.TreeID, nullID(a.UserID), a.tokenName(), a.TreeID, string(summary), s.now())
 		return err
 	})
-	report.DurationMS = s.Now().Sub(started).Milliseconds()
-	return report, err
 }
 
 // clearTree removes the genealogy data of a tree. Media stay, without
@@ -369,8 +379,13 @@ func (im *importer) run(ctx context.Context) error {
 		}
 	}
 
-	stats := make([]TagStat, 0, len(im.tags))
-	for _, t := range im.tags {
+	im.report.Tags = sortedTags(im.tags)
+	return nil
+}
+
+func sortedTags(tags map[string]*TagStat) []TagStat {
+	stats := make([]TagStat, 0, len(tags))
+	for _, t := range tags {
 		stats = append(stats, *t)
 	}
 	sort.Slice(stats, func(i, j int) bool {
@@ -379,8 +394,7 @@ func (im *importer) run(ctx context.Context) error {
 		}
 		return stats[i].Path < stats[j].Path
 	})
-	im.report.Tags = stats
-	return nil
+	return stats
 }
 
 func (im *importer) noteText(n *gedcom.Node) string {

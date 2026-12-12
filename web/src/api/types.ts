@@ -374,6 +374,7 @@ export interface TagStat {
 }
 
 export interface ImportReport {
+  format: 'gedcom' | 'gramps'
   version: string
   encoding: string
   source: string
@@ -383,6 +384,7 @@ export interface ImportReport {
   invalidDates: number
   invalidDateExamples: string[]
   brokenReferences: string[]
+  missingMedia: string[]
   durationMs: number
 }
 

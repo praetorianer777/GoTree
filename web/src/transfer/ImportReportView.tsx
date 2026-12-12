@@ -2,13 +2,16 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { ImportReport, TagStat } from '../api/types'
 
-const countKeys = ['persons', 'families', 'events', 'places', 'sources', 'repositories', 'citations'] as const
+const countKeys = ['persons', 'families', 'events', 'places', 'sources', 'repositories', 'citations', 'media'] as const
 
 export function ImportReportView({ report }: { report: ImportReport }) {
   const { t } = useTranslation()
   const byOutcome = (o: TagStat['outcome']) => report.tags.filter((x) => x.outcome === o)
   const kept = byOutcome('kept')
   const dropped = byOutcome('dropped')
+  const gramps = report.format === 'gramps'
+  const seconds = (report.durationMs / 1000).toFixed(1)
+  const missingMedia = report.missingMedia ?? []
 
   return (
     <section aria-labelledby="import-report" className="space-y-4 rounded-xl border border-leaf-500 p-4">
@@ -16,20 +19,24 @@ export function ImportReportView({ report }: { report: ImportReport }) {
         {t('transfer.reportTitle')}
       </h3>
       <p>
-        {t('transfer.reportFrom', {
-          source: report.source || t('transfer.unknownProgram'),
-          version: report.version || '?',
-          encoding: report.encoding,
-          seconds: (report.durationMs / 1000).toFixed(1),
-        })}
+        {gramps
+          ? t('transfer.reportFromGramps', { version: report.version || '?', seconds })
+          : t('transfer.reportFrom', {
+              source: report.source || t('transfer.unknownProgram'),
+              version: report.version || '?',
+              encoding: report.encoding,
+              seconds,
+            })}
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-        {countKeys.map((k) => (
+        {countKeys
+          .filter((k) => k !== 'media' || gramps || (report.counts.media ?? 0) > 0)
+          .map((k) => (
           <div key={k}>
             <dt className="text-sm text-slate-600 dark:text-slate-400">{t(`transfer.counts.${k}`)}</dt>
             <dd className="text-xl font-semibold">{report.counts[k] ?? 0}</dd>
           </div>
-        ))}
+          ))}
       </dl>
       <p>
         <Link to="/people" className="font-medium text-brand-700 underline underline-offset-4 dark:text-brand-100">
@@ -47,6 +54,11 @@ export function ImportReportView({ report }: { report: ImportReport }) {
           {report.brokenReferences}
         </Problem>
       )}
+      {missingMedia.length > 0 && (
+        <Problem title={t('transfer.missingMedia', { count: missingMedia.length })} hint={t('transfer.missingMediaHint')}>
+          {missingMedia}
+        </Problem>
+      )}
       {report.warnings.length > 0 && (
         <Problem title={t('transfer.warnings', { count: report.warnings.length })}>
           {report.warnings.map((w) => (w.line ? t('transfer.atLine', { line: w.line, message: w.message }) : w.message))}
@@ -55,7 +67,7 @@ export function ImportReportView({ report }: { report: ImportReport }) {
 
       <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
         <summary className="cursor-pointer font-medium">
-          {t('transfer.tagsSummary', { kept: kept.length, dropped: dropped.length })}
+          {t(gramps ? 'transfer.partsSummary' : 'transfer.tagsSummary', { kept: kept.length, dropped: dropped.length })}
         </summary>
         <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{t('transfer.tagsHint')}</p>
         <TagTable title={t('transfer.keptTitle')} tags={kept} />

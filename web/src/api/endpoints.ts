@@ -118,6 +118,8 @@ export const thumbUrl = (id: number, size: 128 | 256 | 512 | 1024, regionId?: nu
 
 export const importGedcom = (file: File, mode: 'empty' | 'replace') =>
   uploadFile<ImportReport>(`/import/gedcom?${qs({ mode })}`, file)
+export const importGramps = (file: File, media: File | null, mode: 'empty' | 'replace') =>
+  uploadFile<ImportReport>(`/import/gramps?${qs({ mode })}`, file, media ? { media } : {})
 
 export type ExportVersion = '5.5.1' | '7.0'
 export type Privacy = 'all' | 'exclude-living' | 'name-only'

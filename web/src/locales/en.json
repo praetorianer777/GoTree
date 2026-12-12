@@ -323,7 +323,30 @@
     "centerHere": "Center tree here",
     "openPage": "Open page",
     "addRelative": "Add a relative",
-    "leafy": "Leafy look"
+    "style": "Chart style",
+    "styles": {
+      "classic": "Classic",
+      "lineage": "Lineage"
+    },
+    "lineage": {
+      "title": "The family tree",
+      "subtitle": "A generational lineage",
+      "est": "Est. {{year}}",
+      "generation": "Generation {{numeral}} · {{name}}",
+      "rows": {
+        "up1": "Parents",
+        "up2": "Grandparents",
+        "up3": "Great-grandparents",
+        "up4": "Great-great-grandparents",
+        "upN": "{{count}}× great-grandparents",
+        "self": "{{name}}’s generation",
+        "down1": "Children",
+        "down2": "Grandchildren",
+        "down3": "Great-grandchildren",
+        "down4": "Great-great-grandchildren",
+        "downN": "{{count}}× great-grandchildren"
+      }
+    }
   },
   "citation": {
     "sources": "Sources",
@@ -439,10 +462,12 @@
     "addAsEvent": "Add as event for {{name}}"
   },
   "transfer": {
-    "importTitle": "Import a GEDCOM file",
-    "importIntro": "GEDCOM is the exchange format of genealogy programs. Export your tree from Ancestry, MyHeritage, FamilySearch, webtrees, Gramps or RootsMagic and import it here. Nothing is lost: what GoTree does not use is kept and written back on export.",
-    "file": "GEDCOM file",
-    "fileHint": "A .ged file, or a .zip / .gdz containing one. GEDCOM 5.5, 5.5.1 and 7.0.",
+    "importTitle": "Import a family tree",
+    "importIntro": "Bring your tree over from another program. GEDCOM is the exchange format of genealogy programs: export from Ancestry, MyHeritage, FamilySearch, webtrees or RootsMagic and import it here. From Gramps, import its own format instead, which keeps more and can bring the photos along. Nothing is lost: what GoTree does not use is kept and written back on export, or listed in the report.",
+    "file": "File to import",
+    "fileHint": "A GEDCOM file (.ged, or a .zip / .gdz containing one; GEDCOM 5.5, 5.5.1 and 7.0), a Gramps XML file (.gramps) or a Gramps package with its media (.gpkg).",
+    "mediaFile": "Media files (optional)",
+    "mediaHint": "A .gramps file holds no photos. Add a zip of the media folder or the media export of Gramps Web; files are matched by name or by their checksum.",
     "importButton": "Import",
     "replaceButton": "Replace the tree",
     "replaceWarning": "Your tree already has data. Importing replaces its people, families, events, places and sources. Photos stay in the media list.",
@@ -454,6 +479,7 @@
     "importFailed": "The import failed: {{message}}",
     "reportTitle": "Import finished",
     "reportFrom": "From {{source}}, GEDCOM {{version}} in {{encoding}}, in {{seconds}} s.",
+    "reportFromGramps": "From Gramps {{version}}, in {{seconds}} s.",
     "unknownProgram": "an unknown program",
     "counts": {
       "persons": "People",
@@ -462,7 +488,8 @@
       "places": "Places",
       "sources": "Sources",
       "repositories": "Archives",
-      "citations": "Citations"
+      "citations": "Citations",
+      "media": "Media"
     },
     "viewPeople": "Go to the people",
     "invalidDates_one": "{{count}} date is not in GEDCOM format",
@@ -471,10 +498,14 @@
     "brokenRefs_one": "{{count}} broken reference",
     "brokenRefs_other": "{{count}} broken references",
     "brokenRefsHint": "The file points to records it does not contain; these links were skipped.",
+    "missingMedia_one": "{{count}} media file is missing",
+    "missingMedia_other": "{{count}} media files are missing",
+    "missingMediaHint": "The file refers to them but they were not in the upload. Import again with the media files to bring them in.",
     "warnings_one": "{{count}} problem while reading",
     "warnings_other": "{{count}} problems while reading",
     "atLine": "Line {{line}}: {{message}}",
     "tagsSummary": "What happened to every GEDCOM tag ({{kept}} kept as is, {{dropped}} dropped)",
+    "partsSummary": "What happened to every part of the Gramps file ({{kept}} kept, {{dropped}} dropped)",
     "tagsHint": "Mapped tags became GoTree data. Kept tags are stored unchanged and written back when you export. Dropped tags are listed with the reason.",
     "keptTitle": "Kept as is",
     "droppedTitle": "Dropped",

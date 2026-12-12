@@ -12,7 +12,7 @@ test('import a GEDCOM file and read the report', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Import & export' })).toBeVisible()
   await expectAccessible(page)
 
-  await page.getByLabel('GEDCOM file', { exact: true }).setInputFiles(ancestry)
+  await page.getByLabel('File to import', { exact: true }).setInputFiles(ancestry)
   await page.getByRole('button', { name: 'Replace the tree' }).click()
   const confirm = page.getByRole('dialog', { name: 'Replace the tree?' })
   await confirm.getByRole('button', { name: 'Replace the tree' }).click()
