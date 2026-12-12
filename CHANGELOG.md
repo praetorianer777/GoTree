@@ -33,12 +33,6 @@ and the versioning [Semantic Versioning](https://semver.org/).
   and an "About GoTree" link on a dark panel beside the form, which on a phone shrinks to a band
   above it. "Log in" is now "Sign in" (#65)
 
-- Vector logo: the gopher hugging a family tree whose branches end in gopher portraits, as
-  `assets/logo-mark.svg`, `assets/logo.svg` with the wordmark and `assets/logo-on-dark.svg` for dark
-  surfaces; the favicon, app icons and README logo are now drawn from it. An animated version for the
-  login page grows the tree, lets the gopher peek out from behind the trunk and then only blinks now
-  and then; with reduced motion it shows the finished logo (#68)
-
 - Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
   through GEDCOM. Shared events keep everyone who took part with their role, children keep their
   relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
