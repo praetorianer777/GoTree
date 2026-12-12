@@ -29,11 +29,12 @@ import {
 
 // The phone bar has room for five; the rest appear from md up and are
 // reachable on phones through the pages that use them. A `short` label fits
-// the narrow phone columns at the 14px minimum without wrapping into three lines.
+// the narrow phone columns (64px at 320px) at the 14px minimum without
+// wrapping; German "Stammbaum" needs one as much as "Import & export" does.
 const navItems = [
   { to: '/', key: 'nav.dashboard', Icon: HomeIcon, end: true, phone: true },
   { to: '/people', key: 'nav.people', Icon: PeopleIcon, end: false, phone: true },
-  { to: '/tree', key: 'nav.tree', Icon: TreeIcon, end: false, phone: true },
+  { to: '/tree', key: 'nav.tree', short: 'nav.treeShort', Icon: TreeIcon, end: false, phone: true },
   { to: '/sources', key: 'nav.sources', Icon: SourceIcon, end: false, phone: true },
   { to: '/media', key: 'nav.media', Icon: PhotoIcon, end: false, phone: false },
   { to: '/stories', key: 'nav.stories', Icon: BookIcon, end: false, phone: false },
@@ -154,7 +155,7 @@ export function Layout() {
                   end={end}
                   className={({ isActive }) =>
                     [
-                      'relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1 text-sm font-medium md:min-h-control md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-1.5',
+                      'relative flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1 text-sm font-medium md:min-h-control md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-1.5',
                       isActive
                         ? 'bg-sidebar-active text-sidebar-active-ink before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-sidebar-mark md:before:inset-x-auto md:before:inset-y-2 md:before:left-0 md:before:h-auto md:before:w-0.5'
                         : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-ink',
@@ -164,11 +165,11 @@ export function Layout() {
                   <Icon />
                   {short ? (
                     <>
-                      <span className="text-center md:hidden">{t(short)}</span>
+                      <span className="text-center tracking-tighter break-normal md:hidden">{t(short)}</span>
                       <span className="hidden md:inline">{t(key)}</span>
                     </>
                   ) : (
-                    <span className="text-center">{t(key)}</span>
+                    <span className="text-center tracking-tighter break-normal md:tracking-normal">{t(key)}</span>
                   )}
                 </NavLink>
               </li>

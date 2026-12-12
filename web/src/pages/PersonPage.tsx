@@ -219,7 +219,7 @@ export function PersonPage() {
             <FamilyCard key={f.id} family={f} onEdit={() => setOpen({ kind: 'family', family: f })}>
               <h3 className="font-semibold">
                 <PersonLink person={otherPartner(f, p.id)} />
-                <span className="ml-2 text-sm font-normal text-slate-600 dark:text-slate-400">{t(`unionType.${f.unionType}`)}</span>
+                <span className="ml-2 inline-block text-sm font-normal break-normal text-slate-600 dark:text-slate-400">{t(`unionType.${f.unionType}`)}</span>
               </h3>
               {f.children.length > 0 ? (
                 <ul className="mt-2 space-y-1" aria-label={t('person.children')}>
@@ -324,7 +324,7 @@ function FamilyCard({ children, onEdit, family }: { children: ReactNode; onEdit:
           </ul>
         )}
       </div>
-      <Button variant="ghost" onClick={onEdit}>
+      <Button variant="ghost" className="break-normal" onClick={onEdit}>
         {t('family.editShort')}
       </Button>
     </div>

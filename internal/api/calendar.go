@@ -37,6 +37,26 @@ func (s *Server) revokeCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// feedTexts are the words of a calendar feed. Calendar apps send no
+// Accept-Language worth trusting, so the app puts ?lang= into the address it
+// hands out; anything unknown falls back to English.
+type feedTexts struct{ from, birth, marriage, death string }
+
+var feedLanguages = map[string]feedTexts{
+	"en": {
+		from:     "From the family tree “%s” in GoTree.",
+		birth:    "Birthday: %s (born %d)",
+		marriage: "Wedding anniversary: %s (%d)",
+		death:    "Remembrance: %s (died %d)",
+	},
+	"de": {
+		from:     "Aus dem Stammbaum „%s“ in GoTree.",
+		birth:    "Geburtstag: %s (geboren %d)",
+		marriage: "Hochzeitstag: %s (%d)",
+		death:    "Gedenktag: %s (gestorben %d)",
+	},
+}
+
 // icalFeed serves /ical/{token}.ics. Calendar apps cannot log in, so the
 // token in the URL is the credential.
 func (s *Server) icalFeed(w http.ResponseWriter, r *http.Request) {
@@ -55,18 +75,22 @@ func (s *Server) icalFeed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	texts, ok := feedLanguages[r.URL.Query().Get("lang")]
+	if !ok {
+		texts = feedLanguages["en"]
+	}
 	out := ical.Calendar{Name: cal.TreeName}
-	from := fmt.Sprintf("From the family tree “%s” in GoTree.", cal.TreeName)
+	from := fmt.Sprintf(texts.from, cal.TreeName)
 	for _, e := range cal.Entries {
 		names := strings.Join(e.Names, " & ")
 		var summary string
 		switch e.Kind {
 		case "BIRT":
-			summary = fmt.Sprintf("Birthday: %s (born %d)", names, e.Year)
+			summary = fmt.Sprintf(texts.birth, names, e.Year)
 		case "MARR":
-			summary = fmt.Sprintf("Wedding anniversary: %s (%d)", names, e.Year)
+			summary = fmt.Sprintf(texts.marriage, names, e.Year)
 		default:
-			summary = fmt.Sprintf("Remembrance: %s (died %d)", names, e.Year)
+			summary = fmt.Sprintf(texts.death, names, e.Year)
 		}
 		out.Events = append(out.Events, ical.Event{UID: e.UID, Summary: summary, Description: from, Year: e.Year, Month: e.Month, Day: e.Day})
 	}

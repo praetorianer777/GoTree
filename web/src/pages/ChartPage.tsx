@@ -16,6 +16,7 @@ import { fullName } from '../lib/people'
 import { PersonPicker } from '../people/PersonPicker'
 import { layoutTree, type TreeView } from '../tree/layout'
 import { indexGraph } from '../tree/model'
+import { formatNumber } from '../lib/format'
 
 const views: TreeView[] = ['pedigree', 'descendants', 'hourglass']
 
@@ -223,7 +224,7 @@ export function ChartPage() {
                         paper: paper === 'custom' ? `${size.w} × ${size.h} mm` : paper,
                       }),
                       t(fit.landscape ? 'chart.orientation_landscape' : 'chart.orientation_portrait'),
-                      t('chart.textSize', { pt: fit.namePt.toFixed(1) }),
+                      t('chart.textSize', { pt: formatNumber(fit.namePt, 1) }),
                       tree.data?.truncated ? t('tree.truncated') : '',
                     ]
                       .filter(Boolean)
@@ -232,7 +233,7 @@ export function ChartPage() {
         </p>
         {fit && fit.namePt < MIN_READABLE_PT && (
           <p role="alert" className="font-medium text-amber-900 dark:text-amber-200">
-            {t('chart.tooSmall', { pt: fit.namePt.toFixed(1) })}
+            {t('chart.tooSmall', { pt: formatNumber(fit.namePt, 1) })}
           </p>
         )}
         {fit && (

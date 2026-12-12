@@ -1,11 +1,13 @@
+import { localizeFields, localizeServerMessage } from '../lib/serverMessages'
+
 export class ApiError extends Error {
   readonly status: number
   readonly fields: Record<string, string>
 
   constructor(status: number, message: string, fields: Record<string, string> = {}) {
-    super(message)
+    super(localizeServerMessage(message))
     this.status = status
-    this.fields = fields
+    this.fields = localizeFields(fields)
   }
 }
 

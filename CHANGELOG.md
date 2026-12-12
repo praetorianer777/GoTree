@@ -9,6 +9,17 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- German: the whole interface in German, with genealogy terms (Stammbaum, Vorfahren, Nachkommen,
+  Taufe, Beerdigung, Quelle, Zitat) and "du" throughout. The language follows the browser (German for
+  `de*`, otherwise English) until one is chosen in Settings → Appearance, the account menu or the
+  sign-in pages; the choice is remembered in the browser and sets `<html lang>`. In German, GEDCOM
+  dates are spelled out ("um 12. März 1890", "zwischen 1923 und 1931"), and numbers and days use the
+  German formats. Kinship names are built the German way (Urgroßvater, Großtante, Cousine 2. Grades,
+  Halbbruder). Server validation messages are translated by their text, and a calendar address
+  created in German titles its events in German (`?lang=de`). Long German labels keep their words
+  whole: the phone bar says "Baum", buttons and segmented controls wrap between words only, and a
+  unit test checks that every language has exactly the keys of English (#66)
+
 - Vector logo: the gopher hugging a family tree whose branches end in gopher portraits, as
   `assets/logo-mark.svg`, `assets/logo.svg` with the wordmark and `assets/logo-on-dark.svg` for dark
   surfaces; the favicon, app icons and README logo are now drawn from it. An animated version for the

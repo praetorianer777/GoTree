@@ -5575,6 +5575,19 @@
               "type": "string"
             },
             "description": "`<token>.ics`"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "de"
+              ]
+            },
+            "description": "Language of the event titles; English when absent or unknown."
           }
         ],
         "security": [],

@@ -83,3 +83,39 @@ describe('relationship names', () => {
     expect(relationshipName(t, rep)).toBe(want)
   })
 })
+
+describe('German kinship names', () => {
+  const de = i18n.getFixedT('de')
+
+  it.each<[number, number, Sex, string]>([
+    [1, 0, 'F', 'Mutter'],
+    [2, 0, 'M', 'Großvater'],
+    [3, 0, 'F', 'Urgroßmutter'],
+    [4, 0, 'M', 'Ururgroßvater'],
+    [5, 0, 'U', '3× Urgroßelternteil'],
+    [0, 3, 'F', 'Urenkelin'],
+    [2, 1, 'M', 'Onkel'],
+    [2, 1, 'U', 'Tante oder Onkel'],
+    [3, 1, 'F', 'Großtante'],
+    [4, 1, 'M', 'Urgroßonkel'],
+    [5, 1, 'M', 'Ururgroßonkel'],
+    [6, 1, 'M', '3× Urgroßonkel'],
+    [1, 3, 'M', 'Großneffe'],
+    [1, 4, 'F', 'Urgroßnichte'],
+    [2, 2, 'F', 'Cousine 1. Grades'],
+    [3, 3, 'M', 'Cousin 2. Grades'],
+    [2, 3, 'M', 'Cousin 1. Grades, eine Generation versetzt'],
+  ])('%i up, %i down, sex %s → %s', (up, down, sex, want) => {
+    expect(kinshipName(de, k(up, down), sex)).toBe(want)
+  })
+
+  it('writes half relations as one word', () => {
+    expect(kinshipName(de, k(1, 1, { half: true }), 'F')).toBe('Halbschwester')
+    expect(kinshipName(de, k(1, 3, { half: true }), 'M')).toBe('Halbgroßneffe')
+  })
+
+  it('names in-laws with the article of the owner', () => {
+    expect(relationshipName(de, report('spouse_of_relative', 2, 1, 'F', 'M'))).toBe('Ehefrau vom Onkel')
+    expect(relationshipName(de, report('relative_of_spouse', 2, 2, 'M', 'F'))).toBe('Cousin 1. Grades von der Ehefrau')
+  })
+})

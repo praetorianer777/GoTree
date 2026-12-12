@@ -28,6 +28,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     launchOptions: { executablePath },
+    // The app follows the browser language; the suite is written against English.
+    locale: 'en-US',
     trace: 'retain-on-failure',
   },
   projects: [
