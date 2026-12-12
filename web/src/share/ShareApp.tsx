@@ -93,7 +93,7 @@ export function ShareApp() {
             <span className="min-w-0 truncate text-lg font-semibold text-brand-700 dark:text-brand-100">
               {info.data ? t('share.sharedBy', { tree: info.data.treeName }) : t('app.name')}
             </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               {t('share.readOnly')}
             </span>
             <div className="ml-auto">
@@ -183,7 +183,7 @@ function SharePeople({ token }: { token: string }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="share-status"
-          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-base dark:border-slate-600 dark:bg-slate-900"
+          className="mt-1 block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 text-base dark:border-slate-500 dark:bg-slate-900"
         />
       </search>
       <p id="share-status" role="status" className="text-sm text-slate-600 dark:text-slate-400">

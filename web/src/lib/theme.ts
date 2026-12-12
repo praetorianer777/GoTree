@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 export type Theme = 'system' | 'light' | 'dark'
 
@@ -51,4 +51,22 @@ function subscribeDark(onChange: () => void): () => void {
 /** Whether the app is dark right now, which may differ from the system setting. */
 export function useDark(): boolean {
   return useSyncExternalStore(subscribeDark, () => document.documentElement.classList.contains('dark'))
+}
+
+/**
+ * The stored theme choice and a setter that saves and applies it. While the
+ * choice is "system", the app follows changes to the system setting.
+ */
+export function useThemeChoice(): [Theme, (next: Theme) => void] {
+  const [theme, setTheme] = useState<Theme>(storedTheme)
+  const current = useRef(theme)
+  useEffect(() => {
+    current.current = theme
+  }, [theme])
+  useEffect(() => watchSystemTheme(() => current.current), [])
+  const choose = useCallback((next: Theme) => {
+    setTheme(next)
+    saveTheme(next)
+  }, [])
+  return [theme, choose]
 }

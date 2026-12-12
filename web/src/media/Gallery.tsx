@@ -43,7 +43,7 @@ export function MediaTile({ media }: { media: MediaRef }) {
           </span>
         )}
       </span>
-      <span className="block truncate px-2 py-1 text-xs">
+      <span className="block truncate px-2 py-1 text-sm">
         {label}
         {media.kind !== 'image' && <span className="sr-only"> ({t(`media.kinds.${media.kind}`)})</span>}
       </span>

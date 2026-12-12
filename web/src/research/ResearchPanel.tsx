@@ -187,7 +187,7 @@ function LogList({
           >
             <span
               className={[
-                'mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',
+                'mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold',
                 e.result === 'found'
                   ? 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200'
                   : e.result === 'partial'

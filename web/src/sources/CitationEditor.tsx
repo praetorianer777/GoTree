@@ -63,7 +63,7 @@ export function CitationEditor({ existing, removed, onRemovedChange, added, onAd
             <span>
               {c.sourceTitle}
               {c.page && <span className="text-slate-600 dark:text-slate-400">, {c.page}</span>}
-              <span className="ml-2 text-xs font-semibold text-brand-700 dark:text-brand-100">{t('citation.unsaved')}</span>
+              <span className="ml-2 text-sm font-semibold text-brand-700 dark:text-brand-100">{t('citation.unsaved')}</span>
             </span>
             <Button type="button" variant="ghost" onClick={() => onAddedChange(added.filter((_, j) => j !== i))}>
               {t('common.remove')}
@@ -112,7 +112,7 @@ export function CitationText({ citation }: { citation: CitationRef }) {
         </span>
       )}
       {citation.quality !== null && (
-        <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">({t(qualityKey(citation.quality))})</span>
+        <span className="ml-2 text-sm text-slate-600 dark:text-slate-400">({t(qualityKey(citation.quality))})</span>
       )}
     </span>
   )

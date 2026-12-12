@@ -46,7 +46,7 @@ export function FindingList({ report, currentPersonId }: Props) {
           <li key={`${f.rule}-${f.personId}-${f.eventId ?? f.otherPersonId ?? i}`} className="flex gap-3 px-4 py-3">
             <span
               className={[
-                'mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',
+                'mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold',
                 f.severity === 'error'
                   ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
                   : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',

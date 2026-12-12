@@ -61,7 +61,7 @@ export function SharingPage() {
                 <p className="font-medium">
                   {l.label}
                   {l.revokedAt && (
-                    <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                    <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-sm font-semibold dark:bg-slate-800">
                       {t('sharing.revoked')}
                     </span>
                   )}
@@ -142,7 +142,7 @@ function CreatedLink({ link, onDone }: { link: ShareLink; onDone: () => void }) 
         readOnly
         value={url}
         onFocus={(e) => e.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 font-mono text-sm dark:border-slate-600 dark:bg-slate-900"
+        className="block min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 font-mono text-sm dark:border-slate-500 dark:bg-slate-900"
       />
       <div className="flex flex-wrap gap-2">
         <Button

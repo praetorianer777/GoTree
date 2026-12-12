@@ -82,7 +82,7 @@ function MediaView({ media: m }: { media: Media }) {
         <div className="flex flex-wrap gap-2">
           <a
             href={`${mediaFileUrl(m.id)}?download=1`}
-            className="inline-flex min-h-11 items-center rounded-lg border border-slate-400 px-4 font-medium hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 items-center rounded-lg border border-slate-500 px-4 font-medium hover:bg-slate-100 dark:border-slate-500 dark:hover:bg-slate-800"
           >
             {t('media.download')}
           </a>
@@ -385,7 +385,7 @@ function RegionItem({
             <span className="italic">{r.name || t('media.unnamedFace')}</span>
           )}
           {r.source === 'xmp' && (
-            <span className="block text-xs text-slate-600 dark:text-slate-400">{t('media.imported')}</span>
+            <span className="block text-sm text-slate-600 dark:text-slate-400">{t('media.imported')}</span>
           )}
         </div>
       </div>

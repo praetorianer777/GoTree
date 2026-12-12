@@ -5,16 +5,21 @@
     "mainNavigation": "Main navigation",
     "loading": "Loading…",
     "logOut": "Log out",
-    "signedInAs": "Signed in as {{name}}",
     "updateReady": "A new version of GoTree is ready.",
     "reload": "Reload now",
     "gopherCredit": "Logo based on the Go gopher by <author>Renée French</author>, licensed under <license>CC BY 4.0</license>."
+  },
+  "account": {
+    "menu": "{{name}}, account menu",
+    "signedIn": "Signed in as",
+    "settings": "Settings"
   },
   "nav": {
     "dashboard": "Home",
     "people": "People",
     "tree": "Tree",
     "importExport": "Import & export",
+    "importExportShort": "Transfer",
     "sources": "Sources",
     "media": "Photos & media",
     "quality": "Data quality",
@@ -80,7 +85,7 @@
     "title": "Keyboard shortcuts",
     "intro": "Shortcuts work when no text field has focus.",
     "key": "shortcut {{key}}",
-    "search": "Search people",
+    "search": "Search people; on the tree chart, find a person in it",
     "newPerson": "New person",
     "edit": "Edit the person",
     "addEvent": "Add a life event",
@@ -299,6 +304,14 @@
     },
     "generations": "Generations",
     "centerOn": "Center on",
+    "search": {
+      "label": "Find a person in the chart",
+      "placeholder": "Find a person (/)",
+      "results": "People found",
+      "shown": "In the chart",
+      "others": "Elsewhere in the tree",
+      "found": "{{shown}} in the chart, {{others}} elsewhere in the tree."
+    },
     "bloodOnly": "Blood relatives only",
     "display": "Display as",
     "mode": {

@@ -15,6 +15,11 @@ and the versioning [Semantic Versioning](https://semver.org/).
   login page grows the tree, lets the gopher peek out from behind the trunk and then only blinks now
   and then; with reduced motion it shows the finished logo (#68)
 
+- Family tree: a search box inside the chart, in Classic and Lineage, finds a person without
+  leaving it. People already in the chart come first; choosing one moves to their card, selects it
+  and opens the person panel, while choosing anyone else makes them the center person. `/` focuses
+  the box, arrow keys and Enter pick a result and Escape clears it and returns to the chart (#63)
+
 - Gramps import: a Gramps XML file (.gramps) or a Gramps package (.gpkg) comes in without the detour
   through GEDCOM. Shared events keep everyone who took part with their role, children keep their
   relation to each parent, places keep their hierarchy, types and coordinates, citations keep their
@@ -102,9 +107,20 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Accessibility: the outlines of inputs, buttons and tree cards reach 3:1 contrast in both themes,
+  running text keeps a readable line length on wide screens, and long names no longer push pages
+  sideways at 320px; the end-to-end tests now check contrast, line length, reflow and visible
+  focus on every page they visit (#61)
+
 - A data directory whose path contains `#` or `?` no longer opens the wrong database file (#19)
 
 ### Changed
+
+- The header's theme select, user name and log-out button are now one account menu with the
+  user's initial: who is signed in, the theme (system, light or dark), the settings and logging
+  out, usable by keyboard and screen reader; text is never smaller than 14px except credits, navigation labels
+  and running text get more line height, spacing follows one 4px scale, and the dashboard uses
+  two columns on wide screens (#64)
 
 - Family tree: the leafy look with vines and parchment cards is gone; the chart now comes in two
   styles, Classic with plain connectors and Lineage, and the "Leafy look" checkbox was removed
