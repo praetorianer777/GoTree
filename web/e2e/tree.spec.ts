@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectAccessible, login, unique } from './helpers'
+import { chooseTheme, expectAccessible, login, unique } from './helpers'
 
 /** Builds Paul with parents, a sibling, a partner and a child through the API. */
 async function family(page: Page) {
@@ -107,12 +107,12 @@ test('lineage style in the light and dark themes', async ({ page }) => {
 
   await page.reload()
   await expect(page.getByRole('radio', { name: 'Lineage' })).toBeChecked()
-  await page.getByLabel('Theme').selectOption('dark')
+  await chooseTheme(page, 'Dark')
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(chart.getByRole('button', { name: new RegExp(`^Hans ${surname} Father`) })).toBeVisible()
   await expectAccessible(page)
 
-  await page.getByLabel('Theme').selectOption('light')
+  await chooseTheme(page, 'Light')
   await page.getByText('Classic', { exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Classic' })).toBeChecked()
   await expect(chart.getByText('Generation I · Grandparents')).toBeHidden()

@@ -24,7 +24,19 @@ test('dark theme is remembered and keeps contrast on the main pages', async ({ p
   await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
 
-  for (const path of ['/', '/people', `/people/${anna.id}`, `/tree?root=${anna.id}`, '/sources', '/quality', '/relationship', '/import-export']) {
+  const paths = [
+    '/',
+    '/people',
+    `/people/${anna.id}`,
+    `/tree?root=${anna.id}`,
+    '/stories',
+    '/sources',
+    '/quality',
+    '/relationship',
+    '/import-export',
+    '/settings',
+  ]
+  for (const path of paths) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectAccessible(page)
@@ -66,4 +78,12 @@ test('the account menu works by keyboard and passes the checks while open', asyn
   await expect(page.getByRole('menu')).toBeHidden()
   await expect(button).toBeFocused()
   await expect(button).toHaveAttribute('aria-expanded', 'false')
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('menu')).toBeHidden()
 })

@@ -63,7 +63,7 @@ export function ApiTokens() {
                 <p className="font-medium">
                   {tok.name}
                   {tok.revokedAt && (
-                    <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                    <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-sm font-semibold dark:bg-slate-800">
                       {t('apiTokens.revoked')}
                     </span>
                   )}
