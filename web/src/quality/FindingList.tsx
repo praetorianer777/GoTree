@@ -43,7 +43,7 @@ export function FindingList({ report, currentPersonId }: Props) {
           (id): id is number => id !== undefined && id !== currentPersonId,
         )
         return (
-          <li key={`${f.rule}-${f.personId}-${f.eventId ?? f.otherPersonId ?? i}`} className="flex gap-3 px-4 py-3">
+          <li key={`${f.rule}-${f.personId}-${f.eventId ?? f.otherPersonId ?? i}`} className="flex flex-wrap gap-3 px-4 py-3">
             <span
               className={[
                 'mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold',
@@ -54,7 +54,7 @@ export function FindingList({ report, currentPersonId }: Props) {
             >
               {t(`quality.severity_${f.severity}`)}
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-40">
               <p>{text(f, report.persons)}</p>
               {people.length > 0 && (
                 <p className="flex flex-wrap gap-x-4 text-sm">

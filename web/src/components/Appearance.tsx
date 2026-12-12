@@ -4,7 +4,7 @@ import { palettes, usePaletteChoice, useThemeChoice, type Palette } from '../lib
 import { modes } from './modes'
 
 const segment =
-  'flex min-h-control flex-1 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[var(--gt-focus)] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid dark:text-slate-200 dark:hover:bg-slate-800'
+  'flex min-h-control flex-1 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm whitespace-nowrap break-normal font-medium text-slate-700 hover:bg-slate-100 has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[var(--gt-focus)] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid dark:text-slate-200 dark:hover:bg-slate-800'
 
 /**
  * System, light or dark as a row of radio buttons. The account menu offers
@@ -17,7 +17,7 @@ export function ModeSwitch({ className = '', showLegend = false }: { className?:
   return (
     <fieldset className={className}>
       <legend className={showLegend ? 'mb-2 font-semibold' : 'sr-only'}>{t('theme.mode')}</legend>
-      <div className="flex gap-1 rounded-lg border border-slate-300 bg-surface p-1 dark:border-slate-700">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-slate-300 bg-surface p-1 dark:border-slate-700">
         {modes.map(({ value, Icon }) => (
           <label key={value} className={segment}>
             <input

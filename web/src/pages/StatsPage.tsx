@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getStats } from '../api/endpoints'
 import type { Average, NameCount } from '../api/types'
 import { PageHeading } from '../components/PageHeading'
+import { formatNumber } from '../lib/format'
 
 /** A bar beside the number it shows; the number is what assistive tech reads. */
 function Bar({
@@ -76,8 +77,8 @@ function Figure({ title, caption, children }: { title: string; caption: string; 
   )
 }
 
-const th = 'px-2 py-1 text-left text-sm font-semibold'
-const td = 'px-2 py-1 align-middle'
+const th = 'px-2 py-1 text-left text-sm font-semibold break-normal'
+const td = 'px-2 py-1 align-middle break-normal'
 
 export function StatsPage() {
   const { t } = useTranslation()
@@ -96,7 +97,7 @@ export function StatsPage() {
   // its "or more" label only if it is the real last one.
   const lastFilled = s.childrenHistogram.reduce((last, n, i) => (n > 0 ? i : last), 0)
   const histogram = s.childrenHistogram.slice(0, lastFilled + 1)
-  const age = (a: Average) => (a.count === 0 ? '–' : t('stats.ageCount', { age: a.average, count: a.count }))
+  const age = (a: Average) => (a.count === 0 ? '–' : t('stats.ageCount', { age: formatNumber(a.average), count: a.count }))
 
   return (
     <div className="max-w-4xl space-y-8">
@@ -107,7 +108,7 @@ export function StatsPage() {
           <Tile label={t('stats.tilePeople')} value={s.persons} />
           <Tile label={t('stats.tileFamilies')} value={s.families} />
           <Tile label={t('stats.tileLifespan')} value={s.withLifespan} />
-          <Tile label={t('stats.tileChildren')} value={s.childrenAverage} />
+          <Tile label={t('stats.tileChildren')} value={formatNumber(s.childrenAverage)} />
         </dl>
       </div>
 
@@ -140,7 +141,7 @@ export function StatsPage() {
                   </th>
                   <td className={`${td} w-1/2`}>
                     <Bar value={l.average} max={maxAge} range={[l.min, l.max]}>
-                      {l.average}
+                      {formatNumber(l.average)}
                     </Bar>
                   </td>
                   <td className={td}>{t('stats.rangeValue', { min: l.min, max: l.max })}</td>
@@ -201,7 +202,7 @@ export function StatsPage() {
         )}
       </Figure>
 
-      <Figure title={t('stats.children')} caption={t('stats.childrenCaption', { average: s.childrenAverage })}>
+      <Figure title={t('stats.children')} caption={t('stats.childrenCaption', { average: formatNumber(s.childrenAverage) })}>
         {s.families === 0 ? (
           empty
         ) : (

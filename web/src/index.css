@@ -220,9 +220,12 @@
   }
 
   /* Long names and places break rather than push a phone screen sideways;
-     "anywhere" also lets flex and grid items shrink below the longest word. */
+     "anywhere" also lets flex and grid items shrink below the longest word.
+     Where the browser has a hyphenation dictionary for <html lang>, long
+     German words break at a syllable with a hyphen instead. */
   body {
     overflow-wrap: anywhere;
+    hyphens: auto;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
