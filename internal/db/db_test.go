@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
@@ -243,4 +244,55 @@ func TestAPITokenMigrationGoesDownAndUp(t *testing.T) {
 	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM api_tokens`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("api_tokens after up: %d rows, %v", n, err)
 	}
+}
+
+// Migration 12 rebuilds media_regions; face tags and the portraits cropped
+// to them must survive it, in both directions.
+func TestImmichMigrationKeepsPortraits(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 11); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO persons (id, tree_id, created_at, updated_at) VALUES (1, 1, '', '')`,
+		`INSERT INTO media (id, tree_id, sha256, mime, kind, size, original_name, created_at, updated_at) VALUES (1, 1, printf('%064d', 0), 'image/jpeg', 'image', 1, 'a.jpg', '', '')`,
+		`INSERT INTO media_regions (id, media_id, person_id, x, y, w, h, source) VALUES (7, 1, 1, 0.1, 0.1, 0.2, 0.2, 'xmp')`,
+		`UPDATE persons SET portrait_media_id = 1, portrait_region_id = 7 WHERE id = 1`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	check := func(when string) {
+		t.Helper()
+		var region sql.NullInt64
+		if err := conn.QueryRowContext(ctx, `SELECT portrait_region_id FROM persons WHERE id = 1`).Scan(&region); err != nil || region.Int64 != 7 {
+			t.Errorf("%s: portrait region %v %v", when, region, err)
+		}
+		var person int64
+		if err := conn.QueryRowContext(ctx, `SELECT person_id FROM media_regions WHERE id = 7`).Scan(&person); err != nil || person != 1 {
+			t.Errorf("%s: region person %d %v", when, person, err)
+		}
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	check("up")
+	if _, err := conn.ExecContext(ctx, `INSERT INTO media_regions (media_id, x, y, w, h, source) VALUES (1, 0.5, 0.5, 0.1, 0.1, 'immich')`); err != nil {
+		t.Fatalf("immich face tag: %v", err)
+	}
+	if _, err := provider.DownTo(ctx, 11); err != nil {
+		t.Fatal(err)
+	}
+	check("down")
 }
