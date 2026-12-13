@@ -123,7 +123,7 @@ function CandidateList({
                 type="button"
                 disabled={busy || c.id === currentId}
                 onClick={() => onPick(c)}
-                className="flex w-full items-center gap-3 rounded-lg border border-slate-300 p-2 text-left hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="flex w-full items-center gap-3 rounded-lg border border-slate-500 p-2 text-left hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-500 dark:hover:bg-slate-800"
               >
                 <img
                   src={immichFaceUrl(c.id)}
