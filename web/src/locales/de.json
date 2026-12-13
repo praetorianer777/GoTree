@@ -478,7 +478,8 @@
     "camera": "Von der Kamera",
     "takenAt": "Aufgenommen {{date}}",
     "location": "Standort {{lat}}, {{lng}} (Karte)",
-    "addAsEvent": "Als Ereignis für {{name}} hinzufügen"
+    "addAsEvent": "Als Ereignis für {{name}} hinzufügen",
+    "importedImmich": "Aus Immich"
   },
   "transfer": {
     "importTitle": "Stammbaum importieren",
@@ -1277,6 +1278,88 @@
     "lastUsed": "zuletzt genutzt am {{date}}",
     "neverUsed": "noch nicht genutzt"
   },
+  "immich": {
+    "settings": {
+      "title": "Immich",
+      "intro": "Verknüpfe Personen im Stammbaum mit Personen in deinem Immich, dann findest du ihre Fotos auf der Personenseite und kannst sie übernehmen. GoTree lädt die Fotos selbst, Immich muss also vom Browser aus nicht erreichbar sein, und Freigabelinks sehen es nie.",
+      "url": "Immich-Adresse",
+      "urlHint": "Die Adresse, unter der GoTree Immich erreicht, z. B. http://immich:2283 oder https://fotos.example.org.",
+      "apiKey": "API-Schlüssel",
+      "apiKeyHint": "Erstelle in Immich unter Kontoeinstellungen → API-Schlüssel einen Schlüssel mit nur den Berechtigungen unten. Er wird auf dem Server gespeichert und nie wieder angezeigt.",
+      "apiKeyKeep": "Leer lassen, um den Schlüssel mit der Endung …{{hint}} zu behalten. Für eine neue Adresse brauchst du den Schlüssel erneut.",
+      "permissions": "Berechtigungen, die der Schlüssel braucht",
+      "optionalPermission": "Optional {{permission}}; damit zeigt der Verbindungstest die Immich-Version.",
+      "keySet": "Eingerichtet. Der API-Schlüssel mit der Endung …{{hint}} liegt auf dem Server.",
+      "notConfigured": "Noch nicht eingerichtet.",
+      "test": "Verbindung testen",
+      "testOk": "Verbunden. Der Schlüssel hat alle Berechtigungen, die GoTree braucht.",
+      "testMissing_one": "Verbunden, aber dem Schlüssel fehlt {{count}} Berechtigung:",
+      "testMissing_other": "Verbunden, aber dem Schlüssel fehlen {{count}} Berechtigungen:",
+      "version": "Immich {{version}}.",
+      "remove": "Immich entfernen",
+      "removeTitle": "Immich entfernen",
+      "removeConfirm": "Immich-Adresse und Schlüssel vergessen? Verknüpfungen mit Immich-Personen und schon übernommene Fotos bleiben.",
+      "configuredReadOnly": "Immich ist für diesen Stammbaum eingerichtet. Nur der Eigentümer des Stammbaums oder ein Administrator kann Adresse und Schlüssel ändern.",
+      "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten."
+    },
+    "person": {
+      "title": "Fotos in Immich",
+      "link": "Mit Immich verknüpfen",
+      "changeLink": "Verknüpfung ändern",
+      "unlink": "Verknüpfung lösen",
+      "unlinkTitle": "Verknüpfung mit Immich lösen",
+      "unlinkConfirm": "Verknüpfung von {{name}} mit Immich lösen? Schon übernommene Fotos bleiben in GoTree.",
+      "notLinked": "Noch nicht mit einer Person in Immich verknüpft.",
+      "linkedTo": "Verknüpft mit „{{name}}“ in Immich.",
+      "linkedToUnnamed": "Verknüpft mit einer namenlosen Person in Immich."
+    },
+    "picker": {
+      "title": "Wer ist {{name}} in Immich?",
+      "search": "Nach Namen suchen",
+      "count_one": "{{count}} Person in Immich",
+      "count_other": "{{count}} Personen in Immich",
+      "suggested": "Wahrscheinliche Treffer",
+      "others": "Alle anderen",
+      "everyone": "Personen in Immich",
+      "unnamed": "Ohne Namen",
+      "born": "geboren am {{date}}",
+      "linkedTo": "verknüpft mit {{name}}",
+      "current": "jetzt verknüpft",
+      "more": "Mehr anzeigen"
+    },
+    "photos": {
+      "none": "Immich hat keine Fotos dieser Person.",
+      "count_one": "{{count}} Foto in Immich",
+      "count_other": "{{count}} Fotos in Immich",
+      "import_one": "{{count}} Foto übernehmen",
+      "import_other": "{{count}} Fotos übernehmen",
+      "portrait": "Als Porträt verwenden",
+      "clear": "Auswahl aufheben",
+      "imported_one": "{{count}} Foto übernommen, mit seinen Gesichtsmarkierungen.",
+      "imported_other": "{{count}} Fotos übernommen, mit ihren Gesichtsmarkierungen.",
+      "previewUsed": "Wo sich das Original nicht speichern ließ (etwa HEIC oder RAW), wurde die große Vorschau aus Immich übernommen.",
+      "failed_one": "{{count}} Foto konnte nicht übernommen werden:",
+      "failed_other": "{{count}} Fotos konnten nicht übernommen werden:",
+      "portraitSet": "Das Gesicht aus Immich ist jetzt das Porträt.",
+      "alreadyImported": "Schon übernommen",
+      "pages": "Seiten mit Fotos",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}}"
+    },
+    "error": {
+      "permission": "Dem Immich-API-Schlüssel fehlt die Berechtigung „{{permission}}“. Ergänze sie in Immich beim Schlüssel.",
+      "immich_not_configured": "Immich ist für diesen Stammbaum nicht eingerichtet.",
+      "immich_unreachable": "Immich ist gerade nicht erreichbar. Prüfe die Adresse in den Einstellungen oder versuche es später erneut.",
+      "immich_unauthorized": "Immich hat den API-Schlüssel abgelehnt. Trage in den Einstellungen einen gültigen Schlüssel ein.",
+      "immich_not_found": "Das wurde in Immich nicht gefunden, oder der Benutzer des Schlüssels darf es nicht sehen.",
+      "immich_too_large": "Die Antwort von Immich war zu groß.",
+      "immich_redirect": "Immich hat auf eine andere Adresse umgeleitet; dem folgt GoTree nicht. Trage in den Einstellungen die Adresse von Immich selbst ein.",
+      "immich_not_immich": "Der Server unter dieser Adresse antwortet nicht wie Immich.",
+      "immich_error": "Immich hat einen Fehler gemeldet.",
+      "import_failed": "Das Foto konnte nicht gespeichert werden."
+    }
+  },
   "gedDate": {
     "format": "de-DE",
     "about": "um {{date}}",
@@ -1381,6 +1464,21 @@
     "badCredentials": "Benutzername oder Passwort ist falsch.",
     "applied": "Die Transkription wurde übernommen und kann nicht mehr geändert werden.",
     "readOnlyShare": "Freigabelinks sind nur zum Ansehen.",
-    "tokenCannot": "API-Tokens können das nicht; bitte melde dich an."
+    "tokenCannot": "API-Tokens können das nicht; bitte melde dich an.",
+    "immichUrl": "Gib eine Adresse mit http:// oder https:// ein.",
+    "immichKeyAgain": "Gib für eine neue Adresse den Schlüssel erneut ein.",
+    "immichId": "ist keine Immich-ID",
+    "immichManage": "Nur der Eigentümer des Stammbaums oder ein Administrator kann Immich einrichten.",
+    "immichTaken": "Diese Immich-Person ist schon mit jemand anderem im Stammbaum verknüpft.",
+    "immichNotConfigured": "Immich ist für diesen Stammbaum nicht eingerichtet.",
+    "immichPermission": "Dem Immich-API-Schlüssel fehlt eine Berechtigung.",
+    "immichUnauthorized": "Immich hat den API-Schlüssel abgelehnt.",
+    "immichUnreachable": "Der Immich-Server ist nicht erreichbar.",
+    "immichNotFound": "in Immich nicht gefunden",
+    "immichTooLarge": "Die Antwort von Immich ist zu groß.",
+    "immichRedirect": "Immich hat auf einen anderen Host umgeleitet.",
+    "immichNotImmich": "Der Server antwortet nicht wie Immich.",
+    "immichError": "Immich hat einen Fehler gemeldet.",
+    "immichImportCount": "Wähle zwischen 1 und 50 Fotos."
   }
 }

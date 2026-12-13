@@ -478,7 +478,8 @@
     "camera": "From the camera",
     "takenAt": "Taken {{date}}",
     "location": "Location {{lat}}, {{lng}} (map)",
-    "addAsEvent": "Add as event for {{name}}"
+    "addAsEvent": "Add as event for {{name}}",
+    "importedImmich": "From Immich"
   },
   "transfer": {
     "importTitle": "Import a family tree",
@@ -1277,6 +1278,88 @@
     "lastUsed": "last used {{date}}",
     "neverUsed": "not used yet"
   },
+  "immich": {
+    "settings": {
+      "title": "Immich",
+      "intro": "Link people in the tree to people in your Immich, so their photos can be found and brought in from the person page. GoTree loads the photos itself, so Immich need not be reachable from the browser, and share links never see it.",
+      "url": "Immich address",
+      "urlHint": "The address GoTree reaches Immich at, e.g. http://immich:2283 or https://photos.example.org.",
+      "apiKey": "API key",
+      "apiKeyHint": "Create a key in Immich under Account settings → API keys, with only the permissions below. It is stored on the server and never shown again.",
+      "apiKeyKeep": "Leave empty to keep the key ending in …{{hint}}. A new address needs the key again.",
+      "permissions": "Permissions the key needs",
+      "optionalPermission": "Optionally {{permission}}, which only adds the Immich version to the connection test.",
+      "keySet": "Set up. The API key ending in …{{hint}} is stored on the server.",
+      "notConfigured": "Not set up yet.",
+      "test": "Test connection",
+      "testOk": "Connected. The key has every permission GoTree needs.",
+      "testMissing_one": "Connected, but the key lacks {{count}} permission:",
+      "testMissing_other": "Connected, but the key lacks {{count}} permissions:",
+      "version": "Immich {{version}}.",
+      "remove": "Remove Immich",
+      "removeTitle": "Remove Immich",
+      "removeConfirm": "Forget the Immich address and key? Links to Immich people and photos already imported stay.",
+      "configuredReadOnly": "Immich is set up for this tree. Only the tree's owner or an admin can change the address or key.",
+      "notConfiguredReadOnly": "Immich is not set up for this tree. The tree's owner or an admin can set it up here."
+    },
+    "person": {
+      "title": "Photos in Immich",
+      "link": "Link to Immich",
+      "changeLink": "Change link",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink from Immich",
+      "unlinkConfirm": "Unlink {{name}} from Immich? Photos already imported stay in GoTree.",
+      "notLinked": "Not linked to a person in Immich yet.",
+      "linkedTo": "Linked to “{{name}}” in Immich.",
+      "linkedToUnnamed": "Linked to an unnamed person in Immich."
+    },
+    "picker": {
+      "title": "Who is {{name}} in Immich?",
+      "search": "Search by name",
+      "count_one": "{{count}} person in Immich",
+      "count_other": "{{count}} people in Immich",
+      "suggested": "Likely matches",
+      "others": "Everyone else",
+      "everyone": "People in Immich",
+      "unnamed": "Unnamed",
+      "born": "born {{date}}",
+      "linkedTo": "linked to {{name}}",
+      "current": "linked now",
+      "more": "Show more"
+    },
+    "photos": {
+      "none": "Immich has no photos of this person.",
+      "count_one": "{{count}} photo in Immich",
+      "count_other": "{{count}} photos in Immich",
+      "import_one": "Import {{count}} photo",
+      "import_other": "Import {{count}} photos",
+      "portrait": "Use as portrait",
+      "clear": "Clear selection",
+      "imported_one": "{{count}} photo imported, with its face tags.",
+      "imported_other": "{{count}} photos imported, with their face tags.",
+      "previewUsed": "Where the original could not be kept (HEIC or RAW, say), Immich's large preview was imported.",
+      "failed_one": "{{count}} photo could not be imported:",
+      "failed_other": "{{count}} photos could not be imported:",
+      "portraitSet": "The face from Immich is now the portrait.",
+      "alreadyImported": "Already imported",
+      "pages": "Pages of photos",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}}"
+    },
+    "error": {
+      "permission": "The Immich API key lacks the permission “{{permission}}”. Add it to the key in Immich.",
+      "immich_not_configured": "Immich is not set up for this tree.",
+      "immich_unreachable": "Immich cannot be reached right now. Check the address in Settings, or try again later.",
+      "immich_unauthorized": "Immich rejected the API key. Enter a valid key in Settings.",
+      "immich_not_found": "This was not found in Immich, or the key's user cannot see it.",
+      "immich_too_large": "The answer from Immich was too large.",
+      "immich_redirect": "Immich redirected to another address, which GoTree does not follow. Enter Immich's own address in Settings.",
+      "immich_not_immich": "The server at this address does not answer like Immich.",
+      "immich_error": "Immich reported an error.",
+      "import_failed": "The photo could not be stored."
+    }
+  },
   "gedDate": {
     "format": "gedcom",
     "about": "about {{date}}",
@@ -1381,6 +1464,21 @@
     "badCredentials": "wrong username or password",
     "applied": "the transcription was applied and can no longer change",
     "readOnlyShare": "share links are read-only",
-    "tokenCannot": "API tokens cannot do this; sign in"
+    "tokenCannot": "API tokens cannot do this; sign in",
+    "immichUrl": "enter an http:// or https:// address",
+    "immichKeyAgain": "enter the key again for a new address",
+    "immichId": "is not an Immich id",
+    "immichManage": "only the owner of the tree or an admin can set up Immich",
+    "immichTaken": "this Immich person is already linked to someone else in the tree",
+    "immichNotConfigured": "Immich is not set up for this tree",
+    "immichPermission": "the Immich API key lacks a permission",
+    "immichUnauthorized": "Immich rejected the API key",
+    "immichUnreachable": "the Immich server cannot be reached",
+    "immichNotFound": "not found in Immich",
+    "immichTooLarge": "the Immich response is too large",
+    "immichRedirect": "Immich redirected to another host",
+    "immichNotImmich": "the server does not answer like Immich",
+    "immichError": "Immich reported an error",
+    "immichImportCount": "choose between 1 and 50 photos"
   }
 }

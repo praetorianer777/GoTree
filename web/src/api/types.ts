@@ -334,7 +334,7 @@ export interface MediaRegion {
   y: number
   w: number
   h: number
-  source: 'manual' | 'xmp'
+  source: 'manual' | 'xmp' | 'immich'
 }
 
 export interface MediaLink {
@@ -860,4 +860,71 @@ export interface StoryInput {
   links: { entityType: StoryLinkType; entityId: number }[]
   addCitations?: NewCitation[]
   removeCitations?: number[]
+}
+
+export interface ImmichSettings {
+  configured: boolean
+  canManage: boolean
+  /** The address and the last four characters of the key; only for those who may change them. */
+  url?: string
+  keyHint?: string
+  updatedAt?: string
+  permissions: string[]
+  optionalPermission: string
+}
+
+export interface ImmichTestResult {
+  ok: boolean
+  version: string
+  missing: string[]
+}
+
+export interface ImmichLink {
+  personId: number
+  immichPersonId: string
+  immichName: string
+  createdAt: string
+}
+
+export interface PersonImmich {
+  configured: boolean
+  link: ImmichLink | null
+}
+
+export interface ImmichCandidate {
+  id: string
+  name: string
+  birthDate: string
+  score: number
+  linkedTo: PersonRef | null
+}
+
+export interface ImmichCandidates {
+  candidates: ImmichCandidate[]
+  total: number
+}
+
+export interface ImmichPhoto {
+  id: string
+  fileName: string
+  takenAt: string
+  width: number
+  height: number
+  mediaId: number | null
+}
+
+export interface ImmichPhotoPage {
+  photos: ImmichPhoto[]
+  page: number
+  hasNext: boolean
+  total: number
+}
+
+export interface ImmichImportResult {
+  assetId: string
+  mediaId?: number
+  created: boolean
+  code?: string
+  permission?: string
+  preview?: boolean
 }

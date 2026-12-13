@@ -53,6 +53,13 @@ import type {
   StoryInput,
   StoryRef,
   Stats,
+  ImmichSettings,
+  ImmichTestResult,
+  ImmichLink,
+  PersonImmich,
+  ImmichCandidates,
+  ImmichPhotoPage,
+  ImmichImportResult,
 } from './types'
 
 const qs = (params: Record<string, string | number>) =>
@@ -221,3 +228,24 @@ export const deleteStory = (id: number) => del(`/stories/${id}`)
 export const getStats = (signal?: AbortSignal) => getJSON<Stats>('/stats', signal)
 export const getMapData = (scope: 'all' | 'ancestors' | 'descendants', root: number | null, signal?: AbortSignal) =>
   getJSON<MapData>(`/map?${qs({ scope, root: root ?? 0 })}`, signal)
+
+export const getImmichSettings = (signal?: AbortSignal) => getJSON<ImmichSettings>('/immich/settings', signal)
+export const saveImmichSettings = (input: { url: string; apiKey: string }) =>
+  putJSON<ImmichSettings>('/immich/settings', input)
+export const deleteImmichSettings = () => del('/immich/settings')
+export const testImmich = () => postJSON<ImmichTestResult>('/immich/test')
+export const getPersonImmich = (personId: number, signal?: AbortSignal) =>
+  getJSON<PersonImmich>(`/persons/${personId}/immich`, signal)
+export const listImmichCandidates = (personId: number, q: string, limit: number, signal?: AbortSignal) =>
+  getJSON<ImmichCandidates>(`/persons/${personId}/immich/candidates?${qs({ q, limit })}`, signal)
+export const linkImmich = (personId: number, immichPersonId: string) =>
+  putJSON<ImmichLink>(`/persons/${personId}/immich`, { immichPersonId })
+export const unlinkImmich = (personId: number) => del(`/persons/${personId}/immich`)
+export const listImmichPhotos = (personId: number, page: number, size: number, signal?: AbortSignal) =>
+  getJSON<ImmichPhotoPage>(`/persons/${personId}/immich/assets?${qs({ page, size })}`, signal)
+export const importImmichPhotos = (personId: number, assetIds: string[]) =>
+  postJSON<{ results: ImmichImportResult[] }>(`/persons/${personId}/immich/import`, { assetIds })
+export const immichPortrait = (personId: number, assetId: string) =>
+  postJSON<Person>(`/persons/${personId}/immich/portrait`, { assetId })
+export const immichFaceUrl = (immichPersonId: string) => `/api/immich/people/${immichPersonId}/thumbnail`
+export const immichPreviewUrl = (assetId: string) => `/api/immich/assets/${assetId}/preview`
