@@ -16,14 +16,19 @@ export function Gallery({ owner }: { owner: MediaOwner | null }) {
   if (media.isPending) return <p role="status">{t('app.loading')}</p>
   if (media.isError) return <p role="alert">{t('common.loadFailed')}</p>
   if (media.data.length === 0) return <p className="text-slate-600 dark:text-slate-400">{t('media.none')}</p>
+  // Columns follow the gallery's own width, not the window's: the same
+  // gallery fills a whole page on the media list and a side column on the
+  // person page.
   return (
-    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-      {media.data.map((m) => (
-        <li key={m.id}>
-          <MediaTile media={m} />
-        </li>
-      ))}
-    </ul>
+    <div className="@container">
+      <ul className="grid grid-cols-3 gap-2 @sm:grid-cols-4 @2xl:grid-cols-6 @5xl:grid-cols-8 @7xl:grid-cols-10">
+        {media.data.map((m) => (
+          <li key={m.id}>
+            <MediaTile media={m} />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

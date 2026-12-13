@@ -273,6 +273,42 @@
   --gt-focus: var(--gt-panel-focus);
 }
 
+/* A divided list card flows into columns once its @container is wide enough,
+   as on the list pages of a wide screen. divide-y would rule only the gaps
+   below items, so each item draws its own top rule, the card clips the first
+   row's, and a rule between the columns joins them. */
+@container (width >= 64rem) {
+  .gt-list-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .gt-list-columns > * {
+    margin-top: -1px;
+    border-width: 1px 0 0;
+    border-color: inherit;
+  }
+
+  .gt-list-columns > :nth-child(odd) {
+    border-right-width: 1px;
+  }
+}
+
+@container (width >= 96rem) {
+  .gt-list-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gt-list-columns > :nth-child(n) {
+    border-right-width: 1px;
+  }
+
+  .gt-list-columns > :nth-child(3n) {
+    border-right-width: 0;
+  }
+}
+
 /* Map markers are Leaflet HTML, outside React. */
 .gt-marker {
   display: flex;

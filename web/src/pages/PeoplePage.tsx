@@ -52,7 +52,7 @@ export function PeoplePage() {
   if (!people.isPending) status = q ? t('people.found', { count: total }) : t('people.count', { count: total })
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.people')}>{t('nav.people')}</PageHeading>
         <Button onClick={() => setCreating(true)}>
@@ -61,7 +61,7 @@ export function PeoplePage() {
         </Button>
       </div>
 
-      <search>
+      <search className="block max-w-3xl">
         <label htmlFor="people-search" className="block text-sm font-medium">
           {t('people.search')}
         </label>
@@ -80,7 +80,7 @@ export function PeoplePage() {
       </p>
 
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="gt-list-columns divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {items.map((p) => (
             <li key={p.id}>
               <Link

@@ -29,6 +29,16 @@ and the versioning [Semantic Versioning](https://semver.org/).
   and remove it. `POST /api/stories` with an id already in use answers 409 with the existing
   story's id. Editing a story in the web app keeps its external id (#77)
 
+### Changed
+
+- Wide screens: from 1280 px the person page shows its header across the top and two columns
+  below, life events and family on the left, photos, stories, heirlooms, research, sources and notes
+  on the right; narrower screens keep the single column in the same order. The people, sources,
+  stories and heirlooms lists flow into two columns from about 1330 px and three from about 1840 px,
+  with the search fields kept at their old width. Photo galleries pick their number of columns from
+  the space they have (up to ten on the media page), the statistics figures sit two by two, and the
+  migration map uses the full width. Running text keeps its 60rem measure (#79)
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
