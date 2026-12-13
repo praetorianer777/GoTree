@@ -78,7 +78,9 @@ export function PersonPage() {
   const close = () => setOpen(null)
 
   return (
-    <article className="max-w-4xl space-y-8">
+    // Two columns from xl up, facts on the left and media and notes on the
+    // right; below that the columns stack in the same order as before.
+    <article className="max-w-4xl space-y-8 xl:max-w-[88rem]">
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-4">
@@ -120,157 +122,163 @@ export function PersonPage() {
         )}
       </header>
 
-      {checks.data && checks.data.findings.length > 0 && (
-        <Section title={t('quality.forPerson')}>
-          <FindingList report={checks.data} currentPersonId={p.id} />
-        </Section>
-      )}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+        <div className="min-w-0 space-y-8">
+          {checks.data && checks.data.findings.length > 0 && (
+            <Section title={t('quality.forPerson')}>
+              <FindingList report={checks.data} currentPersonId={p.id} />
+            </Section>
+          )}
 
-      <Section
-        title={t('person.events')}
-        actions={
-          <Button variant="secondary" onClick={() => setOpen({ kind: 'event', owner: { personId: p.id } })}>
-            + {t('event.add')}
-            <span className="sr-only"> ({t('shortcuts.key', { key: 'a' })})</span>
-          </Button>
-        }
-      >
-        <Timeline
-          items={timelineItems(p.events, p.partnerFamilies)}
-          personId={p.id}
-          onEdit={(item) =>
-            setOpen({
-              kind: 'event',
-              item,
-              owner: item.event.familyId !== null ? { familyId: item.event.familyId } : { personId: item.event.personId! },
-            })
-          }
-        />
-      </Section>
+          <Section
+            title={t('person.events')}
+            actions={
+              <Button variant="secondary" onClick={() => setOpen({ kind: 'event', owner: { personId: p.id } })}>
+                + {t('event.add')}
+                <span className="sr-only"> ({t('shortcuts.key', { key: 'a' })})</span>
+              </Button>
+            }
+          >
+            <Timeline
+              items={timelineItems(p.events, p.partnerFamilies)}
+              personId={p.id}
+              onEdit={(item) =>
+                setOpen({
+                  kind: 'event',
+                  item,
+                  owner: item.event.familyId !== null ? { familyId: item.event.familyId } : { personId: item.event.personId! },
+                })
+              }
+            />
+          </Section>
 
-      <Section
-        title={t('person.parentsAndSiblings')}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'parent' })}>
-              + {t('relative.parent')}
-              <span className="sr-only"> ({t('shortcuts.key', { key: 'p' })})</span>
-            </Button>
-            <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'sibling' })}>
-              + {t('relative.sibling')}
-              <span className="sr-only"> ({t('shortcuts.key', { key: 'b' })})</span>
-            </Button>
-          </>
-        }
-      >
-        {p.parentFamilies.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('person.noParents')}</p>}
-        {p.parentFamilies.map((f) => {
-          const self = f.children.find((c) => c.person.id === p.id)
-          const siblings = f.children.filter((c) => c.person.id !== p.id)
-          return (
-            <FamilyCard key={f.id} family={f} onEdit={() => setOpen({ kind: 'family', family: f })}>
-              <h3 className="font-semibold">{t('person.parents')}</h3>
-              <ul className="mt-1 space-y-1">
-                <li>
-                  <PersonLink person={f.partner1} />
-                  {self && <RelationNote relation={self.relationPartner1} />}
-                </li>
-                <li>
-                  <PersonLink person={f.partner2} />
-                  {self && <RelationNote relation={self.relationPartner2} />}
-                </li>
-              </ul>
-              {siblings.length > 0 && (
-                <>
-                  <h3 className="mt-3 font-semibold">{t('person.siblings')}</h3>
+          <Section
+            title={t('person.parentsAndSiblings')}
+            actions={
+              <>
+                <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'parent' })}>
+                  + {t('relative.parent')}
+                  <span className="sr-only"> ({t('shortcuts.key', { key: 'p' })})</span>
+                </Button>
+                <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'sibling' })}>
+                  + {t('relative.sibling')}
+                  <span className="sr-only"> ({t('shortcuts.key', { key: 'b' })})</span>
+                </Button>
+              </>
+            }
+          >
+            {p.parentFamilies.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('person.noParents')}</p>}
+            {p.parentFamilies.map((f) => {
+              const self = f.children.find((c) => c.person.id === p.id)
+              const siblings = f.children.filter((c) => c.person.id !== p.id)
+              return (
+                <FamilyCard key={f.id} family={f} onEdit={() => setOpen({ kind: 'family', family: f })}>
+                  <h3 className="font-semibold">{t('person.parents')}</h3>
                   <ul className="mt-1 space-y-1">
-                    {siblings.map((c) => (
-                      <li key={c.person.id}>
-                        <PersonLink person={c.person} />
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </FamilyCard>
-          )
-        })}
-      </Section>
-
-      <Section
-        title={t('person.partnersAndChildren')}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'partner' })}>
-              + {t('relative.partner')}
-              <span className="sr-only"> ({t('shortcuts.key', { key: 's' })})</span>
-            </Button>
-            <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'child' })}>
-              + {t('relative.child')}
-              <span className="sr-only"> ({t('shortcuts.key', { key: 'c' })})</span>
-            </Button>
-          </>
-        }
-      >
-        {p.partnerFamilies.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('person.noPartners')}</p>}
-        {p.partnerFamilies.map((f) => {
-          const side = f.partner1?.id === p.id ? 'relationPartner1' : 'relationPartner2'
-          return (
-            <FamilyCard key={f.id} family={f} onEdit={() => setOpen({ kind: 'family', family: f })}>
-              <h3 className="font-semibold">
-                <PersonLink person={otherPartner(f, p.id)} />
-                <span className="ml-2 inline-block text-sm font-normal break-normal text-slate-600 dark:text-slate-400">{t(`unionType.${f.unionType}`)}</span>
-              </h3>
-              {f.children.length > 0 ? (
-                <ul className="mt-2 space-y-1" aria-label={t('person.children')}>
-                  {f.children.map((c) => (
-                    <li key={c.person.id}>
-                      <PersonLink person={c.person} />
-                      <RelationNote relation={c[side]} />
+                    <li>
+                      <PersonLink person={f.partner1} />
+                      {self && <RelationNote relation={self.relationPartner1} />}
                     </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('person.noChildren')}</p>
-              )}
-            </FamilyCard>
-          )
-        })}
-      </Section>
+                    <li>
+                      <PersonLink person={f.partner2} />
+                      {self && <RelationNote relation={self.relationPartner2} />}
+                    </li>
+                  </ul>
+                  {siblings.length > 0 && (
+                    <>
+                      <h3 className="mt-3 font-semibold">{t('person.siblings')}</h3>
+                      <ul className="mt-1 space-y-1">
+                        {siblings.map((c) => (
+                          <li key={c.person.id}>
+                            <PersonLink person={c.person} />
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </FamilyCard>
+              )
+            })}
+          </Section>
 
-      <Section title={t('media.section')} actions={<UploadButton owner={{ entityType: 'person', entityId: p.id }} />}>
-        <Gallery owner={{ entityType: 'person', entityId: p.id }} />
-      </Section>
+          <Section
+            title={t('person.partnersAndChildren')}
+            actions={
+              <>
+                <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'partner' })}>
+                  + {t('relative.partner')}
+                  <span className="sr-only"> ({t('shortcuts.key', { key: 's' })})</span>
+                </Button>
+                <Button variant="secondary" onClick={() => setOpen({ kind: 'relative', relation: 'child' })}>
+                  + {t('relative.child')}
+                  <span className="sr-only"> ({t('shortcuts.key', { key: 'c' })})</span>
+                </Button>
+              </>
+            }
+          >
+            {p.partnerFamilies.length === 0 && <p className="text-slate-600 dark:text-slate-400">{t('person.noPartners')}</p>}
+            {p.partnerFamilies.map((f) => {
+              const side = f.partner1?.id === p.id ? 'relationPartner1' : 'relationPartner2'
+              return (
+                <FamilyCard key={f.id} family={f} onEdit={() => setOpen({ kind: 'family', family: f })}>
+                  <h3 className="font-semibold">
+                    <PersonLink person={otherPartner(f, p.id)} />
+                    <span className="ml-2 inline-block text-sm font-normal break-normal text-slate-600 dark:text-slate-400">{t(`unionType.${f.unionType}`)}</span>
+                  </h3>
+                  {f.children.length > 0 ? (
+                    <ul className="mt-2 space-y-1" aria-label={t('person.children')}>
+                      {f.children.map((c) => (
+                        <li key={c.person.id}>
+                          <PersonLink person={c.person} />
+                          <RelationNote relation={c[side]} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('person.noChildren')}</p>
+                  )}
+                </FamilyCard>
+              )
+            })}
+          </Section>
+        </div>
 
-      <Section title={t('story.forPerson')}>
-        <PersonStories person={{ ...p, birthDate: '', deathDate: '' }} />
-      </Section>
+        <div className="min-w-0 space-y-8">
+          <Section title={t('media.section')} actions={<UploadButton owner={{ entityType: 'person', entityId: p.id }} />}>
+            <Gallery owner={{ entityType: 'person', entityId: p.id }} />
+          </Section>
 
-      <Section title={t('heirloom.forPerson')}>
-        <PersonHeirlooms person={{ ...p, birthDate: '', deathDate: '' }} />
-      </Section>
+          <Section title={t('story.forPerson')}>
+            <PersonStories person={{ ...p, birthDate: '', deathDate: '' }} />
+          </Section>
 
-      <Section title={t('research.forPerson')}>
-        <ResearchPanel person={{ id: p.id, label: name }} headingLevel={3} />
-      </Section>
+          <Section title={t('heirloom.forPerson')}>
+            <PersonHeirlooms person={{ ...p, birthDate: '', deathDate: '' }} />
+          </Section>
 
-      {p.citations.length > 0 && (
-        <Section title={t('citation.sourcesForPerson')}>
-          <ul className="space-y-1">
-            {p.citations.map((c) => (
-              <li key={c.citationId}>
-                <CitationText citation={c} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+          <Section title={t('research.forPerson')}>
+            <ResearchPanel person={{ id: p.id, label: name }} headingLevel={3} />
+          </Section>
 
-      {p.notes && (
-        <Section title={t('person.notes')}>
-          <p className="whitespace-pre-line">{p.notes}</p>
-        </Section>
-      )}
+          {p.citations.length > 0 && (
+            <Section title={t('citation.sourcesForPerson')}>
+              <ul className="space-y-1">
+                {p.citations.map((c) => (
+                  <li key={c.citationId}>
+                    <CitationText citation={c} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {p.notes && (
+            <Section title={t('person.notes')}>
+              <p className="whitespace-pre-line">{p.notes}</p>
+            </Section>
+          )}
+        </div>
+      </div>
 
       <PersonDialog open={open?.kind === 'edit'} onClose={close} person={p} onSaved={close} />
       <DeletePerson open={open?.kind === 'delete'} onClose={close} person={p} name={name} />

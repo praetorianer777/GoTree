@@ -55,12 +55,22 @@ function Tile({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-function Figure({ title, caption, children }: { title: string; caption: string; children: ReactNode }) {
+function Figure({
+  title,
+  caption,
+  className = '',
+  children,
+}: {
+  title: string
+  caption: string
+  className?: string
+  children: ReactNode
+}) {
   const id = useId()
   return (
     <section
       aria-labelledby={id}
-      className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+      className={`space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900 ${className}`}
     >
       <h2 id={id} className="text-xl font-semibold">
         {title}
@@ -100,8 +110,10 @@ export function StatsPage() {
   const age = (a: Average) => (a.count === 0 ? '–' : t('stats.ageCount', { age: formatNumber(a.average), count: a.count }))
 
   return (
-    <div className="max-w-4xl space-y-8">
-      <div className="space-y-3">
+    // From xl up the figures sit two by two; the given names, with their
+    // three-column trend table, keep the full width.
+    <div className="max-w-4xl space-y-8 xl:grid xl:max-w-[100rem] xl:grid-cols-2 xl:gap-8 xl:space-y-0">
+      <div className="space-y-3 xl:col-span-2">
         <PageHeading title={t('nav.stats')}>{t('nav.stats')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('stats.intro')}</p>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -240,7 +252,7 @@ export function StatsPage() {
         {s.surnames.length === 0 ? empty : <WordCloud names={s.surnames} />}
       </Figure>
 
-      <Figure title={t('stats.givenNames')} caption={t('stats.givenNamesCaption')}>
+      <Figure title={t('stats.givenNames')} caption={t('stats.givenNamesCaption')} className="xl:col-span-2">
         {s.givenNames.length === 0 ? (
           empty
         ) : (
