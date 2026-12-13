@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -244,5 +245,23 @@ func TestNotImmich(t *testing.T) {
 	defer ts.Close()
 	if err := client(t, ts.URL, "k").Ping(context.Background()); !errors.Is(err, immich.ErrNotImmich) {
 		t.Errorf("html page: %v", err)
+	}
+}
+
+func TestFaceRelative(t *testing.T) {
+	x, y, w, h, ok := immich.Face{X1: 40, Y1: 30, X2: 120, Y2: 130, ImageWidth: 400, ImageHeight: 300}.Relative()
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	if !ok || !near(x, 0.1) || !near(y, 0.1) || !near(w, 0.2) || !near(h, 1.0/3) {
+		t.Errorf("got %v %v %v %v %v", x, y, w, h, ok)
+	}
+	x, _, w, _, ok = immich.Face{X1: -10, Y1: 0, X2: 500, Y2: 10, ImageWidth: 400, ImageHeight: 300}.Relative()
+	if !ok || x != 0 || w != 1 {
+		t.Errorf("clamped: %v %v %v", x, w, ok)
+	}
+	if _, _, _, _, ok := (immich.Face{X1: 5, X2: 5, Y2: 5, ImageWidth: 10, ImageHeight: 10}).Relative(); ok {
+		t.Error("a box without width was accepted")
+	}
+	if _, _, _, _, ok := (immich.Face{X2: 5, Y2: 5}).Relative(); ok {
+		t.Error("a face without image size was accepted")
 	}
 }

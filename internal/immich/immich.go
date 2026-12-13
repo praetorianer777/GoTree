@@ -648,3 +648,19 @@ func ValidID(id string) bool {
 	}
 	return true
 }
+
+// Relative converts a face box to coordinates relative to the image
+// (0-1), clamped to it. ok is false for a box without area or an image
+// without size.
+func (f Face) Relative() (x, y, w, h float64, ok bool) {
+	if f.ImageWidth <= 0 || f.ImageHeight <= 0 {
+		return 0, 0, 0, 0, false
+	}
+	clamp := func(v, size int) float64 { return min(max(float64(v)/float64(size), 0), 1) }
+	x1, x2 := clamp(min(f.X1, f.X2), f.ImageWidth), clamp(max(f.X1, f.X2), f.ImageWidth)
+	y1, y2 := clamp(min(f.Y1, f.Y2), f.ImageHeight), clamp(max(f.Y1, f.Y2), f.ImageHeight)
+	if x2-x1 <= 0 || y2-y1 <= 0 {
+		return 0, 0, 0, 0, false
+	}
+	return x1, y1, x2 - x1, y2 - y1, true
+}
