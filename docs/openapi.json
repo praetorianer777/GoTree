@@ -1867,6 +1867,78 @@
         }
       }
     },
+    "/api/immich/media/{id}/copy": {
+      "post": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Keep a copy of a linked photo",
+        "description": "Editors. Downloads a photo linked from Immich (or Immich's JPEG preview for HEIC or RAW) and keeps it in GoTree from now on; the medium keeps its id, face tags and links. 409 when the tree already has the same file as another medium.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "media": {
+                      "$ref": "#/components/schemas/Media"
+                    },
+                    "preview": {
+                      "type": "boolean",
+                      "description": "Immich's preview was stored instead of the original."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The tree already has this file as another photo, or Immich is not set up (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "502": {
+            "description": "Immich could not be reached or refused (`code` says why).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/import/gedcom": {
       "post": {
         "tags": [
@@ -2599,7 +2671,8 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           }
-        }
+        },
+        "description": "A photo linked from Immich (`storage`: `immich`) comes from Immich through GoTree: thumbnails up to 512 px are cached on the server, larger ones and the original are fetched each time (the original as Immich's JPEG preview when browsers cannot show it). When Immich cannot give it the answer is an `ImmichError` (502, or 404 with `immich_not_found`)."
       }
     },
     "/api/media/{id}/links": {
@@ -2851,7 +2924,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "description": "A photo linked from Immich (`storage`: `immich`) comes from Immich through GoTree: thumbnails up to 512 px are cached on the server, larger ones and the original are fetched each time (the original as Immich's JPEG preview when browsers cannot show it). When Immich cannot give it the answer is an `ImmichError` (502, or 404 with `immich_not_found`)."
       }
     },
     "/api/onthisday": {
@@ -3457,13 +3531,13 @@
         }
       }
     },
-    "/api/persons/{id}/immich/import": {
+    "/api/persons/{id}/immich/add": {
       "post": {
         "tags": [
           "Immich"
         ],
-        "summary": "Import Immich photos",
-        "description": "Editors. Downloads each original (or, for files GoTree cannot show such as HEIC or RAW, Immich's JPEG preview) into the media store, deduplicated by content, and links it to the person. Immich's face boxes of every person linked in the tree become face tags, once per medium. Each result reports its own success or failure.",
+        "summary": "Add Immich photos to a person",
+        "description": "Editors. Without `copy` the photos are linked: GoTree records the asset id, file name, type, size, dimensions, date and face tags but stores no file, and shows the photo through `/api/media/{id}/thumb` and `/api/media/{id}/file` from Immich. With `copy` each original (or, for files GoTree cannot show such as HEIC or RAW, Immich's JPEG preview) is stored in the media store, deduplicated by content, and a linked medium of the same asset becomes that copy. A photo already in the tree is reused. Immich's face boxes of every person linked in the tree become face tags, once per person on the medium. Each result reports its own success or failure.",
         "parameters": [
           {
             "name": "id",
@@ -3492,6 +3566,11 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "copy": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Keep a copy in GoTree instead of linking."
                   }
                 }
               }
@@ -3509,7 +3588,7 @@
                     "results": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/ImmichImportResult"
+                        "$ref": "#/components/schemas/ImmichAddResult"
                       }
                     }
                   }
@@ -3551,7 +3630,7 @@
           "Immich"
         ],
         "summary": "Use the Immich face crop as portrait",
-        "description": "Editors. Imports the photo if needed and makes the person's face tag on it their portrait.",
+        "description": "Editors. Adds the photo to the person if the tree does not have it yet (linked), and makes the person's face on it their portrait. For a linked photo the face is also stored as a small JPEG, so the portrait shows while Immich is offline.",
         "parameters": [
           {
             "name": "id",
@@ -5003,6 +5082,61 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/share/{token}/persons/{id}/portrait": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "Portrait of a shared person",
+        "description": "The portrait (JPEG) of someone the link shows in full; others are 404. Photos linked from Immich are fetched by GoTree; the visitor never learns of Immich, and when Immich cannot give the photo the answer is 404.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                128,
+                256
+              ],
+              "default": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The portrait",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -7922,6 +8056,38 @@
           }
         }
       },
+      "ImmichAddResult": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mediaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "False when the tree already had the file."
+          },
+          "code": {
+            "type": "string",
+            "description": "Why it failed, as in ImmichError, or `import_failed`."
+          },
+          "permission": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "A copy could not keep the original and stored Immich's JPEG preview instead."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "The photo is linked, not copied."
+          }
+        }
+      },
       "ImmichCandidate": {
         "type": "object",
         "properties": {
@@ -7995,34 +8161,6 @@
           }
         }
       },
-      "ImmichImportResult": {
-        "type": "object",
-        "properties": {
-          "assetId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "mediaId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "created": {
-            "type": "boolean",
-            "description": "False when the tree already had the file."
-          },
-          "code": {
-            "type": "string",
-            "description": "Why it failed, as in ImmichError, or `import_failed`."
-          },
-          "permission": {
-            "type": "string"
-          },
-          "preview": {
-            "type": "boolean",
-            "description": "The original could not be kept; Immich's preview was imported."
-          }
-        }
-      },
       "ImmichLink": {
         "type": "object",
         "properties": {
@@ -8068,6 +8206,10 @@
               "null"
             ],
             "description": "The medium it was imported as."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "With mediaId: linked rather than copied."
           }
         }
       },
@@ -8544,6 +8686,21 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "file",
+              "immich"
+            ],
+            "description": "`immich`: only linked from Immich; GoTree keeps no file."
+          },
+          "immichAssetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Immich asset the photo came from, linked or copied."
           }
         }
       },
@@ -8620,6 +8777,14 @@
               "integer",
               "null"
             ]
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "file",
+              "immich"
+            ],
+            "description": "`immich`: only linked from Immich; GoTree keeps no file."
           }
         }
       },

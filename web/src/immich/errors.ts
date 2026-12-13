@@ -9,6 +9,7 @@ const known = [
   'immich_too_large',
   'immich_redirect',
   'immich_not_immich',
+  'immich_not_a_photo',
   'immich_error',
   'import_failed',
 ] as const
