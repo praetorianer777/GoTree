@@ -4692,6 +4692,15 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "externalId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The story with exactly this external id."
           }
         ],
         "responses": {
@@ -4756,6 +4765,16 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "409": {
+            "description": "Another story of the tree already has this externalId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIDConflict"
+                }
+              }
+            }
           }
         }
       }
@@ -4851,6 +4870,16 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "409": {
+            "description": "Another story of the tree already has this externalId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIDConflict"
+                }
+              }
+            }
           }
         }
       },
@@ -4875,6 +4904,151 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/stories/by-external/{externalId}": {
+      "get": {
+        "tags": [
+          "Stories"
+        ],
+        "summary": "Get a story by its external id",
+        "parameters": [
+          {
+            "name": "externalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Percent-encoded as a single path segment, so a slash is sent as %2F."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Story"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Stories"
+        ],
+        "summary": "Create or replace a story by its external id",
+        "description": "Creates the story if no story of the tree has this external id, otherwise replaces it like `PUT /api/stories/{id}`, so a companion app can send a story again after a lost response without making a duplicate. The body is the same as for creating a story; `externalId` in it may be left out and must otherwise equal the one in the path.",
+        "parameters": [
+          {
+            "name": "externalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Percent-encoded as a single path segment, so a slash is sent as %2F."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Story"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Story"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Stories"
+        ],
+        "summary": "Delete a story by its external id",
+        "parameters": [
+          {
+            "name": "externalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Percent-encoded as a single path segment, so a slash is sent as %2F."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -6650,6 +6824,23 @@
           "status"
         ],
         "additionalProperties": false
+      },
+      "ExternalIDConflict": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The story that already has the external id."
+          }
+        },
+        "required": [
+          "error",
+          "id"
+        ]
       },
       "Family": {
         "type": "object",
@@ -8762,6 +8953,14 @@
               "family"
             ]
           },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The id a companion app gave the story: 1 to 200 characters, without control characters or leading or trailing spaces, compared exactly. Unique within the tree. null for stories without one."
+          },
           "links": {
             "type": "array",
             "items": {
@@ -8835,6 +9034,14 @@
               "private",
               "family"
             ]
+          },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Sets the external id; \"\" removes it. Left out or null, an update keeps the story's external id. Another story of the tree with the same id gives 409."
           },
           "links": {
             "type": "array",
@@ -8935,6 +9142,13 @@
           },
           "privacy": {
             "type": "string"
+          },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
           },
           "author": {
             "oneOf": [

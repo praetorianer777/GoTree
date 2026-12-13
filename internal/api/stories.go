@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/praetorianer777/gotree/internal/store"
@@ -14,17 +16,55 @@ func (s *Server) storyRoutes(r chi.Router) {
 		r.Get("/{id}", s.getStory)
 		r.Put("/{id}", s.updateStory)
 		r.Delete("/{id}", s.deleteStory)
+		r.Get("/by-external/{externalId}", s.getStoryByExternalID)
+		r.Put("/by-external/{externalId}", s.putStoryByExternalID)
+		r.Delete("/by-external/{externalId}", s.deleteStoryByExternalID)
 	})
+}
+
+// externalIDParam returns the external id from the path, percent-decoded.
+// chi matches on the escaped path whenever it differs from the decoded one
+// (r.URL.RawPath is set, e.g. for "%2F"), and then hands out the escaped
+// parameter; otherwise the parameter is already decoded and must not be
+// decoded twice, or an id such as "100%" would break.
+func externalIDParam(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := chi.URLParam(r, "externalId")
+	if r.URL.RawPath != "" {
+		var err error
+		if id, err = url.PathUnescape(id); err != nil {
+			writeError(w, http.StatusNotFound, "not found")
+			return "", false
+		}
+	}
+	return id, true
+}
+
+// externalIDTaken is the 409 answer for an external id another story has.
+type externalIDTaken struct {
+	Error string `json:"error"`
+	// ID is the story that has the external id.
+	ID int64 `json:"id"`
+}
+
+// respondStory is s.respond, but answers a taken external id with the id
+// of the story that has it.
+func (s *Server) respondStory(w http.ResponseWriter, status int, st store.Story, err error) {
+	if taken, ok := errors.AsType[*store.ExternalIDTakenError](err); ok {
+		writeJSON(w, http.StatusConflict, externalIDTaken{Error: "externalId is already used", ID: taken.StoryID})
+		return
+	}
+	s.respond(w, status, st, err)
 }
 
 func (s *Server) listStories(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	list, err := s.Store.ListStories(r.Context(), actorFrom(r), store.StoryFilter{
-		Query:    q.Get("q"),
-		PersonID: int64(queryInt(r, "person", 0)),
-		Kind:     q.Get("kind"),
-		Mood:     q.Get("mood"),
-		Year:     queryInt(r, "year", 0),
+		Query:      q.Get("q"),
+		PersonID:   int64(queryInt(r, "person", 0)),
+		Kind:       q.Get("kind"),
+		Mood:       q.Get("mood"),
+		Year:       queryInt(r, "year", 0),
+		ExternalID: q.Get("externalId"),
 	})
 	s.respond(w, http.StatusOK, list, err)
 }
@@ -35,7 +75,7 @@ func (s *Server) createStory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := s.Store.CreateStory(r.Context(), actorFrom(r), in)
-	s.respond(w, http.StatusCreated, st, err)
+	s.respondStory(w, http.StatusCreated, st, err)
 }
 
 func (s *Server) getStory(w http.ResponseWriter, r *http.Request) {
@@ -55,12 +95,42 @@ func (s *Server) updateStory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := s.Store.UpdateStory(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusOK, st, err)
+	s.respondStory(w, http.StatusOK, st, err)
 }
 
 func (s *Server) deleteStory(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		s.noContent(w, s.Store.DeleteStory(r.Context(), actorFrom(r), id))
+	}
+}
+
+func (s *Server) getStoryByExternalID(w http.ResponseWriter, r *http.Request) {
+	if id, ok := externalIDParam(w, r); ok {
+		st, err := s.Store.GetStoryByExternalID(r.Context(), actorFrom(r), id)
+		s.respond(w, http.StatusOK, st, err)
+	}
+}
+
+func (s *Server) putStoryByExternalID(w http.ResponseWriter, r *http.Request) {
+	id, ok := externalIDParam(w, r)
+	if !ok {
+		return
+	}
+	var in store.StoryInput
+	if !decode(w, r, &in) {
+		return
+	}
+	st, created, err := s.Store.PutStoryByExternalID(r.Context(), actorFrom(r), id, in)
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	s.respondStory(w, status, st, err)
+}
+
+func (s *Server) deleteStoryByExternalID(w http.ResponseWriter, r *http.Request) {
+	if id, ok := externalIDParam(w, r); ok {
+		s.noContent(w, s.Store.DeleteStoryByExternalID(r.Context(), actorFrom(r), id))
 	}
 }
 

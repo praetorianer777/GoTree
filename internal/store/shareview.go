@@ -367,7 +367,7 @@ func (s *Store) ShareStories(ctx context.Context, sh Share, personID int64) ([]S
 		if err != nil {
 			return nil, err
 		}
-		r.Author, r.HasRecording = st.Author, false
+		r.Author, r.HasRecording, r.ExternalID = st.Author, false, nil
 		out = append(out, r)
 	}
 	return out, nil
@@ -401,7 +401,7 @@ func (s *Store) shareStory(ctx context.Context, sh Share, sc *shareScope, id int
 			st.Links[i].Persons[j] = sc.ref(st.Links[i].Persons[j])
 		}
 	}
-	st.CreatedAt, st.UpdatedAt = "", ""
+	st.CreatedAt, st.UpdatedAt, st.ExternalID = "", "", nil
 	return st, nil
 }
 

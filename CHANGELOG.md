@@ -7,6 +7,15 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Stories: an optional `externalId` (up to 200 characters, unique within the tree) that companion
+  apps can give a story, returned with every story. `PUT /api/stories/by-external/{externalId}`
+  creates the story or replaces it, so an app can send it again after a lost response without
+  making a duplicate; `GET` and `DELETE` on the same path and `GET /api/stories?externalId=…` find
+  and remove it. `POST /api/stories` with an id already in use answers 409 with the existing
+  story's id. Editing a story in the web app keeps its external id (#77)
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
