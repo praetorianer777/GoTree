@@ -830,6 +830,8 @@ export interface Story {
   mood: StoryMood
   author: PersonRef | null
   privacy: StoryPrivacy
+  /** The id a companion app gave the story; null for stories made here. */
+  externalId?: string | null
   links: StoryLink[]
   citations: CitationRef[]
   createdAt: string
@@ -843,6 +845,7 @@ export interface StoryRef {
   kind: StoryKind
   mood: StoryMood
   privacy: StoryPrivacy
+  externalId?: string | null
   author: PersonRef | null
   excerpt: string
   hasRecording: boolean
@@ -857,6 +860,8 @@ export interface StoryInput {
   mood: StoryMood
   authorId: number | null
   privacy: StoryPrivacy
+  /** Left out, the story keeps its external id; "" removes it. */
+  externalId?: string
   links: { entityType: StoryLinkType; entityId: number }[]
   addCitations?: NewCitation[]
   removeCitations?: number[]

@@ -315,3 +315,98 @@ func TestStoryExportPrivacy(t *testing.T) {
 		t.Errorf("a viewer exports a private story:\n%s", text)
 	}
 }
+
+func TestStoryExternalIDs(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	other := otherTree(t, s)
+
+	for _, bad := range []string{strings.Repeat("x", MaxExternalIDLength+1), " lead", "trail ", "tab\there", "\xff"} {
+		_, err := s.CreateStory(ctx, a, StoryInput{Title: "x", ExternalID: ptr(bad)})
+		validationField(t, err, "externalId")
+		_, _, err = s.PutStoryByExternalID(ctx, a, bad, StoryInput{Title: "x"})
+		validationField(t, err, "externalId")
+	}
+	if _, err := s.CreateStory(ctx, a, StoryInput{Title: "max", ExternalID: ptr(strings.Repeat("ü", MaxExternalIDLength))}); err != nil {
+		t.Errorf("an id of %d characters: %v", MaxExternalIDLength, err)
+	}
+	none, err := s.CreateStory(ctx, a, StoryInput{Title: "No id", ExternalID: ptr("")})
+	if err != nil || none.ExternalID != nil {
+		t.Fatalf("empty external id: %+v %v", none.ExternalID, err)
+	}
+
+	first, created, err := s.PutStoryByExternalID(ctx, a, "diary/2026-12-13 #1", StoryInput{Title: "First", Text: "One"})
+	if err != nil || !created || first.ExternalID == nil || *first.ExternalID != "diary/2026-12-13 #1" {
+		t.Fatalf("put creates: %+v %v %v", first, created, err)
+	}
+	again, created, err := s.PutStoryByExternalID(ctx, a, "diary/2026-12-13 #1", StoryInput{Title: "First", Text: "One"})
+	if err != nil || created || again.ID != first.ID {
+		t.Fatalf("put again: %+v %v %v", again, created, err)
+	}
+	replaced, created, err := s.PutStoryByExternalID(ctx, a, "diary/2026-12-13 #1", StoryInput{Title: "Replaced", Kind: "diary"})
+	if err != nil || created || replaced.ID != first.ID || replaced.Title != "Replaced" || replaced.Text != "" || replaced.Kind != "diary" {
+		t.Fatalf("put replaces: %+v %v %v", replaced, created, err)
+	}
+	_, _, err = s.PutStoryByExternalID(ctx, a, "diary/2026-12-13 #1", StoryInput{Title: "x", ExternalID: ptr("other")})
+	validationField(t, err, "externalId")
+
+	_, err = s.CreateStory(ctx, a, StoryInput{Title: "Duplicate", ExternalID: ptr("diary/2026-12-13 #1")})
+	var taken *ExternalIDTakenError
+	if !errors.As(err, &taken) || taken.StoryID != first.ID {
+		t.Fatalf("duplicate create: %v", err)
+	}
+	_, err = s.UpdateStory(ctx, a, none.ID, StoryInput{Title: "No id", ExternalID: ptr("diary/2026-12-13 #1")})
+	if !errors.As(err, &taken) || taken.StoryID != first.ID {
+		t.Fatalf("update to a taken id: %v", err)
+	}
+
+	kept, err := s.UpdateStory(ctx, a, first.ID, StoryInput{Title: "Edited in the browser"})
+	if err != nil || kept.ExternalID == nil || *kept.ExternalID != "diary/2026-12-13 #1" {
+		t.Fatalf("an update without externalId keeps it: %+v %v", kept.ExternalID, err)
+	}
+
+	elsewhere, created, err := s.PutStoryByExternalID(ctx, other, "diary/2026-12-13 #1", StoryInput{Title: "Other tree"})
+	if err != nil || !created || elsewhere.ID == first.ID {
+		t.Fatalf("the same id in another tree: %+v %v %v", elsewhere, created, err)
+	}
+	if got, err := s.GetStoryByExternalID(ctx, a, "diary/2026-12-13 #1"); err != nil || got.ID != first.ID {
+		t.Errorf("lookup: %+v %v", got, err)
+	}
+	if got, err := s.GetStoryByExternalID(ctx, other, "diary/2026-12-13 #1"); err != nil || got.ID != elsewhere.ID {
+		t.Errorf("lookup in the other tree: %+v %v", got, err)
+	}
+	list, err := s.ListStories(ctx, a, StoryFilter{ExternalID: "diary/2026-12-13 #1"})
+	if err != nil || len(list) != 1 || list[0].ID != first.ID || list[0].ExternalID == nil {
+		t.Errorf("list by external id: %+v %v", list, err)
+	}
+
+	cleared, err := s.UpdateStory(ctx, a, first.ID, StoryInput{Title: "Cleared", ExternalID: ptr("")})
+	if err != nil || cleared.ExternalID != nil {
+		t.Fatalf("clearing: %+v %v", cleared.ExternalID, err)
+	}
+	if _, err := s.GetStoryByExternalID(ctx, a, "diary/2026-12-13 #1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("lookup after clearing: %v", err)
+	}
+
+	private, _, err := s.PutStoryByExternalID(ctx, a, "secret", StoryInput{Title: "Private", Privacy: StoryPrivate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewer := a
+	viewer.Role = RoleViewer
+	if _, err := s.GetStoryByExternalID(ctx, viewer, "secret"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a viewer finds a private story by its external id: %v", err)
+	}
+	if err := s.DeleteStoryByExternalID(ctx, other, "secret"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("delete from another tree: %v", err)
+	}
+	if err := s.DeleteStoryByExternalID(ctx, a, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetStory(ctx, a, private.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after delete: %v", err)
+	}
+	if _, created, err := s.PutStoryByExternalID(ctx, a, "secret", StoryInput{Title: "Sent again"}); err != nil || !created {
+		t.Errorf("an id is free again after delete: %v %v", created, err)
+	}
+}

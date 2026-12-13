@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/praetorianer777/gotree/internal/gendate"
@@ -43,30 +45,34 @@ type StoryLinkInput struct {
 
 // Story is a diary entry, memory or anecdote.
 type Story struct {
-	ID        int64         `json:"id"`
-	Title     string        `json:"title"`
-	Text      string        `json:"text"`
-	Date      string        `json:"date"`
-	Place     *PlaceRef     `json:"place"`
-	Kind      string        `json:"kind"`
-	Mood      string        `json:"mood"`
-	Author    *PersonRef    `json:"author"`
-	Privacy   string        `json:"privacy"`
-	Links     []StoryLink   `json:"links"`
-	Citations []CitationRef `json:"citations"`
-	CreatedAt string        `json:"createdAt"`
-	UpdatedAt string        `json:"updatedAt"`
+	ID      int64      `json:"id"`
+	Title   string     `json:"title"`
+	Text    string     `json:"text"`
+	Date    string     `json:"date"`
+	Place   *PlaceRef  `json:"place"`
+	Kind    string     `json:"kind"`
+	Mood    string     `json:"mood"`
+	Author  *PersonRef `json:"author"`
+	Privacy string     `json:"privacy"`
+	// ExternalID is the id a companion app gave the story; see
+	// PutStoryByExternalID.
+	ExternalID *string       `json:"externalId"`
+	Links      []StoryLink   `json:"links"`
+	Citations  []CitationRef `json:"citations"`
+	CreatedAt  string        `json:"createdAt"`
+	UpdatedAt  string        `json:"updatedAt"`
 }
 
 // StoryRef is a story in a list.
 type StoryRef struct {
-	ID      int64      `json:"id"`
-	Title   string     `json:"title"`
-	Date    string     `json:"date"`
-	Kind    string     `json:"kind"`
-	Mood    string     `json:"mood"`
-	Privacy string     `json:"privacy"`
-	Author  *PersonRef `json:"author"`
+	ID         int64      `json:"id"`
+	Title      string     `json:"title"`
+	Date       string     `json:"date"`
+	Kind       string     `json:"kind"`
+	Mood       string     `json:"mood"`
+	Privacy    string     `json:"privacy"`
+	ExternalID *string    `json:"externalId"`
+	Author     *PersonRef `json:"author"`
 	// Excerpt is the start of the text.
 	Excerpt      string `json:"excerpt"`
 	HasRecording bool   `json:"hasRecording"`
@@ -75,14 +81,18 @@ type StoryRef struct {
 // StoryInput is the editable part of a Story. Links replaces the list, in
 // order.
 type StoryInput struct {
-	Title           string           `json:"title"`
-	Text            string           `json:"text"`
-	Date            string           `json:"date"`
-	PlaceID         *int64           `json:"placeId"`
-	Kind            string           `json:"kind"`
-	Mood            string           `json:"mood"`
-	AuthorID        *int64           `json:"authorId"`
-	Privacy         string           `json:"privacy"`
+	Title    string `json:"title"`
+	Text     string `json:"text"`
+	Date     string `json:"date"`
+	PlaceID  *int64 `json:"placeId"`
+	Kind     string `json:"kind"`
+	Mood     string `json:"mood"`
+	AuthorID *int64 `json:"authorId"`
+	Privacy  string `json:"privacy"`
+	// ExternalID sets the story's external id; "" removes it. Omitted (or
+	// null) it keeps the one the story has, so an editor that does not know
+	// the field does not wipe it.
+	ExternalID      *string          `json:"externalId,omitempty"`
 	Links           []StoryLinkInput `json:"links"`
 	AddCitations    []NewCitation    `json:"addCitations,omitempty"`
 	RemoveCitations []int64          `json:"removeCitations,omitempty"`
@@ -95,6 +105,34 @@ type StoryFilter struct {
 	Kind     string
 	Mood     string
 	Year     int
+	// ExternalID matches one external id exactly.
+	ExternalID string
+}
+
+// MaxExternalIDLength is the longest external id a story may have, in
+// characters.
+const MaxExternalIDLength = 200
+
+// ExternalIDTakenError is returned when a story would get an external id
+// another story of the tree already has.
+type ExternalIDTakenError struct {
+	// StoryID is the story that has the external id.
+	StoryID int64
+}
+
+func (e *ExternalIDTakenError) Error() string {
+	return fmt.Sprintf("externalId is already used by story %d", e.StoryID)
+}
+
+// ValidExternalID reports whether id may be an external id: 1 to
+// MaxExternalIDLength characters of valid UTF-8, without control
+// characters or leading or trailing white space. It is compared exactly,
+// so it is never trimmed or folded.
+func ValidExternalID(id string) bool {
+	if id == "" || !utf8.ValidString(id) || utf8.RuneCountInString(id) > MaxExternalIDLength || strings.TrimSpace(id) != id {
+		return false
+	}
+	return !strings.ContainsFunc(id, unicode.IsControl)
 }
 
 func (in *StoryInput) normalize() {
@@ -117,6 +155,10 @@ func (s *Store) validateStory(ctx context.Context, q queryer, a Actor, in StoryI
 	v.check(oneOf(in.Mood, storyMoods...), "mood", "unknown mood")
 	v.check(oneOf(in.Privacy, StoryPrivate, StoryFamily), "privacy", "unknown privacy")
 	v.check(len(in.Links) <= 200, "links", "too many links")
+	if in.ExternalID != nil && *in.ExternalID != "" {
+		v.check(ValidExternalID(*in.ExternalID), "externalId",
+			"use at most 200 characters, without control characters or leading or trailing spaces")
+	}
 	for _, ref := range []struct {
 		id           *int64
 		table, field string
@@ -183,10 +225,10 @@ func insertStory(ctx context.Context, tx *sql.Tx, a Actor, in StoryInput, xref, 
 	sortKey, exact := storyDate(in.Date)
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO stories (tree_id, title, body, date_raw, date_sort, date_exact, place_id, kind, mood, author_person_id, privacy,
-			gedcom_xref, created_at, updated_at, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			external_id, gedcom_xref, created_at, updated_at, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.TreeID, in.Title, in.Text, in.Date, sortKey, exact, nullIDPtr(in.PlaceID), in.Kind, in.Mood, nullIDPtr(in.AuthorID),
-		in.Privacy, xref, now, now, nullID(a.UserID), nullID(a.UserID))
+		in.Privacy, externalIDValue(in.ExternalID), xref, now, now, nullID(a.UserID), nullID(a.UserID))
 	if err != nil {
 		return 0, err
 	}
@@ -194,80 +236,192 @@ func insertStory(ctx context.Context, tx *sql.Tx, a Actor, in StoryInput, xref, 
 	return id, writeStoryLinks(ctx, tx, id, in.Links)
 }
 
+func externalIDValue(id *string) sql.NullString {
+	if id == nil || *id == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *id, Valid: true}
+}
+
+// storyIDByExternalID finds the story of the tree with the external id
+// that the actor may see.
+func storyIDByExternalID(ctx context.Context, q queryer, a Actor, externalID string) (int64, error) {
+	var id int64
+	err := q.QueryRowContext(ctx, `SELECT id FROM stories st WHERE tree_id = ? AND external_id = ?`+storyVisible(a),
+		a.TreeID, externalID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
+// checkExternalIDFree fails with ExternalIDTakenError when a story other
+// than self has the external id in.ExternalID.
+func checkExternalIDFree(ctx context.Context, q queryer, a Actor, self int64, in StoryInput) error {
+	if in.ExternalID == nil || *in.ExternalID == "" {
+		return nil
+	}
+	var other int64
+	err := q.QueryRowContext(ctx, `SELECT id FROM stories WHERE tree_id = ? AND external_id = ? AND id <> ?`,
+		a.TreeID, *in.ExternalID, self).Scan(&other)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return &ExternalIDTakenError{StoryID: other}
+}
+
 // CreateStory adds a story.
 func (s *Store) CreateStory(ctx context.Context, a Actor, in StoryInput) (Story, error) {
 	in.normalize()
 	var st Story
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		if err := s.validateStory(ctx, tx, a, in); err != nil {
-			return err
-		}
-		id, err := insertStory(ctx, tx, a, in, "", s.now())
-		if err != nil {
-			return err
-		}
-		if err := s.addCitations(ctx, tx, a, "story", id, in.AddCitations); err != nil {
-			return err
-		}
-		if st, err = s.getStory(ctx, tx, a, id); err != nil {
-			return err
-		}
-		return s.logChange(ctx, tx, a, "story", id, "create", nil, st)
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		st, err = s.createStory(ctx, tx, a, in)
+		return err
 	})
 	return st, err
 }
 
-// UpdateStory replaces a story and its links.
+func (s *Store) createStory(ctx context.Context, tx *sql.Tx, a Actor, in StoryInput) (Story, error) {
+	if err := s.validateStory(ctx, tx, a, in); err != nil {
+		return Story{}, err
+	}
+	if err := checkExternalIDFree(ctx, tx, a, 0, in); err != nil {
+		return Story{}, err
+	}
+	id, err := insertStory(ctx, tx, a, in, "", s.now())
+	if err != nil {
+		return Story{}, err
+	}
+	if err := s.addCitations(ctx, tx, a, "story", id, in.AddCitations); err != nil {
+		return Story{}, err
+	}
+	st, err := s.getStory(ctx, tx, a, id)
+	if err != nil {
+		return Story{}, err
+	}
+	return st, s.logChange(ctx, tx, a, "story", id, "create", nil, st)
+}
+
+// UpdateStory replaces a story and its links. Its external id stays unless
+// in.ExternalID is given.
 func (s *Store) UpdateStory(ctx context.Context, a Actor, id int64, in StoryInput) (Story, error) {
 	in.normalize()
 	var st Story
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		before, err := s.getStory(ctx, tx, a, id)
-		if err != nil {
-			return err
-		}
-		if err := s.validateStory(ctx, tx, a, in); err != nil {
-			return err
-		}
-		sortKey, exact := storyDate(in.Date)
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE stories SET title = ?, body = ?, date_raw = ?, date_sort = ?, date_exact = ?, place_id = ?, kind = ?, mood = ?,
-				author_person_id = ?, privacy = ?, updated_at = ?, updated_by = ?
-			WHERE id = ? AND tree_id = ?`,
-			in.Title, in.Text, in.Date, sortKey, exact, nullIDPtr(in.PlaceID), in.Kind, in.Mood, nullIDPtr(in.AuthorID), in.Privacy,
-			s.now(), nullID(a.UserID), id, a.TreeID); err != nil {
-			return err
-		}
-		if err := writeStoryLinks(ctx, tx, id, in.Links); err != nil {
-			return err
-		}
-		if err := s.addCitations(ctx, tx, a, "story", id, in.AddCitations); err != nil {
-			return err
-		}
-		if err := s.removeCitations(ctx, tx, a, "story", id, in.RemoveCitations); err != nil {
-			return err
-		}
-		if st, err = s.getStory(ctx, tx, a, id); err != nil {
-			return err
-		}
-		return s.logChange(ctx, tx, a, "story", id, "update", before, st)
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		st, err = s.updateStory(ctx, tx, a, id, in)
+		return err
 	})
 	return st, err
+}
+
+func (s *Store) updateStory(ctx context.Context, tx *sql.Tx, a Actor, id int64, in StoryInput) (Story, error) {
+	before, err := s.getStory(ctx, tx, a, id)
+	if err != nil {
+		return Story{}, err
+	}
+	if in.ExternalID == nil {
+		in.ExternalID = before.ExternalID
+	}
+	if err := s.validateStory(ctx, tx, a, in); err != nil {
+		return Story{}, err
+	}
+	if err := checkExternalIDFree(ctx, tx, a, id, in); err != nil {
+		return Story{}, err
+	}
+	sortKey, exact := storyDate(in.Date)
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE stories SET title = ?, body = ?, date_raw = ?, date_sort = ?, date_exact = ?, place_id = ?, kind = ?, mood = ?,
+			author_person_id = ?, privacy = ?, external_id = ?, updated_at = ?, updated_by = ?
+		WHERE id = ? AND tree_id = ?`,
+		in.Title, in.Text, in.Date, sortKey, exact, nullIDPtr(in.PlaceID), in.Kind, in.Mood, nullIDPtr(in.AuthorID), in.Privacy,
+		externalIDValue(in.ExternalID), s.now(), nullID(a.UserID), id, a.TreeID); err != nil {
+		return Story{}, err
+	}
+	if err := writeStoryLinks(ctx, tx, id, in.Links); err != nil {
+		return Story{}, err
+	}
+	if err := s.addCitations(ctx, tx, a, "story", id, in.AddCitations); err != nil {
+		return Story{}, err
+	}
+	if err := s.removeCitations(ctx, tx, a, "story", id, in.RemoveCitations); err != nil {
+		return Story{}, err
+	}
+	st, err := s.getStory(ctx, tx, a, id)
+	if err != nil {
+		return Story{}, err
+	}
+	return st, s.logChange(ctx, tx, a, "story", id, "update", before, st)
+}
+
+// PutStoryByExternalID creates the story with the external id, or replaces
+// the one that has it, so a companion app can send a story again without
+// making a duplicate. created reports which of the two happened.
+// in.ExternalID may be left out; if given, it must be externalID.
+func (s *Store) PutStoryByExternalID(ctx context.Context, a Actor, externalID string, in StoryInput) (st Story, created bool, err error) {
+	if !ValidExternalID(externalID) {
+		return Story{}, false, &ValidationError{Fields: map[string]string{
+			"externalId": "use 1 to 200 characters, without control characters or leading or trailing spaces"}}
+	}
+	if in.ExternalID != nil && *in.ExternalID != externalID {
+		return Story{}, false, &ValidationError{Fields: map[string]string{"externalId": "does not match the address"}}
+	}
+	in.ExternalID = &externalID
+	in.normalize()
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		id, err := storyIDByExternalID(ctx, tx, a, externalID)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			created = true
+			st, err = s.createStory(ctx, tx, a, in)
+		case err == nil:
+			st, err = s.updateStory(ctx, tx, a, id, in)
+		}
+		return err
+	})
+	return st, created, err
 }
 
 // DeleteStory removes a story; its recordings and photos stay in the media
 // list.
 func (s *Store) DeleteStory(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		before, err := s.getStory(ctx, tx, a, id)
+		return s.deleteStory(ctx, tx, a, id)
+	})
+}
+
+// DeleteStoryByExternalID removes the story with the external id.
+func (s *Store) DeleteStoryByExternalID(ctx context.Context, a Actor, externalID string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		id, err := storyIDByExternalID(ctx, tx, a, externalID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM stories WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
-			return err
-		}
-		return s.logChange(ctx, tx, a, "story", id, "delete", before, nil)
+		return s.deleteStory(ctx, tx, a, id)
 	})
+}
+
+func (s *Store) deleteStory(ctx context.Context, tx *sql.Tx, a Actor, id int64) error {
+	before, err := s.getStory(ctx, tx, a, id)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM stories WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
+		return err
+	}
+	return s.logChange(ctx, tx, a, "story", id, "delete", before, nil)
+}
+
+// GetStoryByExternalID returns the story with the external id, under the
+// same rules as GetStory.
+func (s *Store) GetStoryByExternalID(ctx context.Context, a Actor, externalID string) (Story, error) {
+	id, err := storyIDByExternalID(ctx, s.DB, a, externalID)
+	if err != nil {
+		return Story{}, err
+	}
+	return s.getStory(ctx, s.DB, a, id)
 }
 
 // GetStory returns one story with its links and citations. A private story
@@ -287,15 +441,19 @@ func storyVisible(a Actor) string {
 func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Story, error) {
 	var st Story
 	var place, author sql.NullInt64
+	var externalID sql.NullString
 	err := q.QueryRowContext(ctx, `
-		SELECT id, title, body, date_raw, place_id, kind, mood, author_person_id, privacy, created_at, updated_at
+		SELECT id, title, body, date_raw, place_id, kind, mood, author_person_id, privacy, external_id, created_at, updated_at
 		FROM stories st WHERE id = ? AND tree_id = ?`+storyVisible(a), id, a.TreeID).Scan(
-		&st.ID, &st.Title, &st.Text, &st.Date, &place, &st.Kind, &st.Mood, &author, &st.Privacy, &st.CreatedAt, &st.UpdatedAt)
+		&st.ID, &st.Title, &st.Text, &st.Date, &place, &st.Kind, &st.Mood, &author, &st.Privacy, &externalID, &st.CreatedAt, &st.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Story{}, ErrNotFound
 	}
 	if err != nil {
 		return Story{}, err
+	}
+	if externalID.Valid {
+		st.ExternalID = &externalID.String
 	}
 	if place.Valid {
 		refs, err := placeRefs(ctx, q, a, []int64{place.Int64})
@@ -424,11 +582,14 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 	if f.Mood != "" {
 		where, args = append(where, "st.mood = ?"), append(args, f.Mood)
 	}
+	if f.ExternalID != "" {
+		where, args = append(where, "st.external_id = ?"), append(args, f.ExternalID)
+	}
 	if f.Year != 0 {
 		where, args = append(where, "st.date_sort >= ? AND st.date_sort < ?"), append(args, f.Year*10000, (f.Year+1)*10000)
 	}
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT st.id, st.title, st.date_raw, st.kind, st.mood, st.privacy, st.author_person_id, substr(st.body, 1, 400),
+		SELECT st.id, st.title, st.date_raw, st.kind, st.mood, st.privacy, st.external_id, st.author_person_id, substr(st.body, 1, 400),
 			EXISTS (SELECT 1 FROM media_links l JOIN media m ON m.id = l.media_id
 				WHERE l.entity_type = 'story' AND l.entity_id = st.id AND m.kind = 'audio')
 		FROM stories st WHERE `+strings.Join(where, " AND ")+storyVisible(a)+`
@@ -442,9 +603,13 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 	for rows.Next() {
 		var r StoryRef
 		var author sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Title, &r.Date, &r.Kind, &r.Mood, &r.Privacy, &author, &r.Excerpt, &r.HasRecording); err != nil {
+		var externalID sql.NullString
+		if err := rows.Scan(&r.ID, &r.Title, &r.Date, &r.Kind, &r.Mood, &r.Privacy, &externalID, &author, &r.Excerpt, &r.HasRecording); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if externalID.Valid {
+			r.ExternalID = &externalID.String
 		}
 		r.Excerpt = excerpt(r.Excerpt, 200)
 		list = append(list, r)

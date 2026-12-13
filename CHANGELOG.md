@@ -22,6 +22,12 @@ and the versioning [Semantic Versioning](https://semver.org/).
   linked person become face tags; imported photos are marked. "Use as portrait" takes the Immich
   face crop. Changes are logged with the API token name when one was used. If Immich is down or
   the key is wrong, the section says so in plain words and the rest of the page works (#59)
+- Stories: an optional `externalId` (up to 200 characters, unique within the tree) that companion
+  apps can give a story, returned with every story. `PUT /api/stories/by-external/{externalId}`
+  creates the story or replaces it, so an app can send it again after a lost response without
+  making a duplicate; `GET` and `DELETE` on the same path and `GET /api/stories?externalId=…` find
+  and remove it. `POST /api/stories` with an id already in use answers 409 with the existing
+  story's id. Editing a story in the web app keeps its external id (#77)
 
 ## [0.1.0] - 2026-12-13
 
