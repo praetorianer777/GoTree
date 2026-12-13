@@ -479,7 +479,10 @@
     "takenAt": "Aufgenommen {{date}}",
     "location": "Standort {{lat}}, {{lng}} (Karte)",
     "addAsEvent": "Als Ereignis für {{name}} hinzufügen",
-    "importedImmich": "Aus Immich"
+    "importedImmich": "Aus Immich",
+    "linkedImmich": "Aus Immich verknüpft",
+    "immichUnavailable": "Gerade nicht in Immich verfügbar",
+    "thumbUnavailable": "Vorschau nicht verfügbar"
   },
   "transfer": {
     "importTitle": "Stammbaum importieren",
@@ -549,7 +552,7 @@
     "formatGed": "GEDCOM-Datei (.ged)",
     "formatGedHint": "Die Familiendaten, ohne Fotos.",
     "formatZip": "Mit Fotos und Dokumenten (.gdz / .zip)",
-    "formatZipHint": "Ein Zip mit der GEDCOM-Datei und allen Mediendateien.",
+    "formatZipHint": "Ein Zip mit der GEDCOM-Datei und allen Mediendateien. Aus Immich verknüpfte Fotos sind nicht darin, nur ihre Angaben.",
     "download": "Herunterladen",
     "check": "Export prüfen",
     "checking": "Exportiere und lese die Datei zurück …",
@@ -743,7 +746,7 @@
   },
   "backup": {
     "title": "Sicherung",
-    "intro": "Lade alles – alle Stammbäume, Konten, Fotos und Dokumente – als eine Zip-Datei herunter. Bewahre sie an einem sicheren Ort auf; die darin enthaltene RESTORE.txt erklärt, wie du sie zurückspielst. Ein GEDCOM-Export ist für andere Programme, diese Sicherung ist für GoTree.",
+    "intro": "Lade alles – alle Stammbäume, Konten, Fotos und Dokumente – als eine Zip-Datei herunter. Bewahre sie an einem sicheren Ort auf; die darin enthaltene RESTORE.txt erklärt, wie du sie zurückspielst. Aus Immich verknüpfte Fotos sind nicht enthalten; GoTree merkt sich nur ihre Angaben. Ein GEDCOM-Export ist für andere Programme, diese Sicherung ist für GoTree.",
     "download": "Sicherung herunterladen"
   },
   "onThisDay": {
@@ -1281,7 +1284,7 @@
   "immich": {
     "settings": {
       "title": "Immich",
-      "intro": "Verknüpfe Personen im Stammbaum mit Personen in deinem Immich, dann findest du ihre Fotos auf der Personenseite und kannst sie übernehmen. GoTree lädt die Fotos selbst, Immich muss also vom Browser aus nicht erreichbar sein, und Freigabelinks sehen es nie.",
+      "intro": "Verknüpfe Personen im Stammbaum mit Personen in deinem Immich, dann findest du ihre Fotos auf der Personenseite und kannst sie hinzufügen. GoTree lädt die Fotos selbst, Immich muss also vom Browser aus nicht erreichbar sein, und Freigabelinks sehen es nie.",
       "url": "Immich-Adresse",
       "urlHint": "Die Adresse, unter der GoTree Immich erreicht, z. B. http://immich:2283 oder https://fotos.example.org.",
       "apiKey": "API-Schlüssel",
@@ -1298,7 +1301,7 @@
       "version": "Immich {{version}}.",
       "remove": "Immich entfernen",
       "removeTitle": "Immich entfernen",
-      "removeConfirm": "Immich-Adresse und Schlüssel vergessen? Verknüpfungen mit Immich-Personen und schon übernommene Fotos bleiben.",
+      "removeConfirm": "Immich-Adresse und Schlüssel vergessen? Verknüpfungen mit Immich-Personen und die aus Immich hinzugefügten Fotos bleiben, verknüpfte Fotos lassen sich aber erst wieder zeigen, wenn Immich wieder eingerichtet ist; Kopien in GoTree bleiben sichtbar.",
       "configuredReadOnly": "Immich ist für diesen Stammbaum eingerichtet. Nur der Eigentümer des Stammbaums oder ein Administrator kann Adresse und Schlüssel ändern.",
       "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten."
     },
@@ -1308,7 +1311,7 @@
       "changeLink": "Verknüpfung ändern",
       "unlink": "Verknüpfung lösen",
       "unlinkTitle": "Verknüpfung mit Immich lösen",
-      "unlinkConfirm": "Verknüpfung von {{name}} mit Immich lösen? Schon übernommene Fotos bleiben in GoTree.",
+      "unlinkConfirm": "Verknüpfung von {{name}} mit Immich lösen? Schon hinzugefügte Fotos bleiben in GoTree.",
       "notLinked": "Noch nicht mit einer Person in Immich verknüpft.",
       "linkedTo": "Verknüpft mit „{{name}}“ in Immich.",
       "linkedToUnnamed": "Verknüpft mit einer namenlosen Person in Immich."
@@ -1331,21 +1334,34 @@
       "none": "Immich hat keine Fotos dieser Person.",
       "count_one": "{{count}} Foto in Immich",
       "count_other": "{{count}} Fotos in Immich",
-      "import_one": "{{count}} Foto übernehmen",
-      "import_other": "{{count}} Fotos übernehmen",
+      "add_one": "{{count}} Foto zu dieser Person hinzufügen",
+      "add_other": "{{count}} Fotos zu dieser Person hinzufügen",
+      "keepCopy": "Kopie in GoTree behalten",
+      "linked_one": "{{count}} Foto verknüpft, mit seinen Gesichtsmarkierungen. Es bleibt in Immich; GoTree merkt sich nur einen Verweis.",
+      "linked_other": "{{count}} Fotos verknüpft, mit ihren Gesichtsmarkierungen. Sie bleiben in Immich; GoTree merkt sich nur einen Verweis.",
+      "copied_one": "{{count}} Foto nach GoTree kopiert, mit seinen Gesichtsmarkierungen.",
+      "copied_other": "{{count}} Fotos nach GoTree kopiert, mit ihren Gesichtsmarkierungen.",
       "portrait": "Als Porträt verwenden",
       "clear": "Auswahl aufheben",
-      "imported_one": "{{count}} Foto übernommen, mit seinen Gesichtsmarkierungen.",
-      "imported_other": "{{count}} Fotos übernommen, mit ihren Gesichtsmarkierungen.",
       "previewUsed": "Wo sich das Original nicht speichern ließ (etwa HEIC oder RAW), wurde die große Vorschau aus Immich übernommen.",
-      "failed_one": "{{count}} Foto konnte nicht übernommen werden:",
-      "failed_other": "{{count}} Fotos konnten nicht übernommen werden:",
+      "failed_one": "{{count}} Foto konnte nicht hinzugefügt werden:",
+      "failed_other": "{{count}} Fotos konnten nicht hinzugefügt werden:",
       "portraitSet": "Das Gesicht aus Immich ist jetzt das Porträt.",
-      "alreadyImported": "Schon übernommen",
+      "inTreeLinked": "In GoTree verknüpft",
+      "inTreeCopied": "Kopie in GoTree",
       "pages": "Seiten mit Fotos",
       "previous": "Zurück",
       "next": "Weiter",
       "page": "Seite {{page}}"
+    },
+    "media": {
+      "linked": "Aus Immich verknüpft: GoTree merkt sich nur einen Verweis und zeigt das Foto aus Immich. Sicherungen und GEDCOM-Archive enthalten es nicht.",
+      "keepCopy": "Kopie in GoTree behalten",
+      "copied": "GoTree behält jetzt eine Kopie; dieses Foto braucht Immich nicht mehr.",
+      "unavailableHint": "Vielleicht ist Immich offline, der API-Schlüssel wurde zurückgezogen oder das Foto in Immich gelöscht. Alles andere in GoTree funktioniert wie gewohnt.",
+      "retry": "Erneut versuchen",
+      "unlink": "Verknüpfung lösen",
+      "unlinkConfirm": "„{{title}}“ aus GoTree entfernen? Gesichtsmarkierungen und Verknüpfungen gehen mit. In Immich wird nichts gelöscht."
     },
     "error": {
       "permission": "Dem Immich-API-Schlüssel fehlt die Berechtigung „{{permission}}“. Ergänze sie in Immich beim Schlüssel.",
@@ -1356,6 +1372,7 @@
       "immich_too_large": "Die Antwort von Immich war zu groß.",
       "immich_redirect": "Immich hat auf eine andere Adresse umgeleitet; dem folgt GoTree nicht. Trage in den Einstellungen die Adresse von Immich selbst ein.",
       "immich_not_immich": "Der Server unter dieser Adresse antwortet nicht wie Immich.",
+      "immich_not_a_photo": "Aus Immich lassen sich nur Fotos hinzufügen.",
       "immich_error": "Immich hat einen Fehler gemeldet.",
       "import_failed": "Das Foto konnte nicht gespeichert werden."
     }

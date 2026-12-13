@@ -2,21 +2,26 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { immichPortrait, immichPreviewUrl, importImmichPhotos, listImmichPhotos } from '../api/endpoints'
-import type { ImmichImportResult, ImmichPhoto } from '../api/types'
+import { addImmichPhotos, immichPortrait, immichPreviewUrl, listImmichPhotos } from '../api/endpoints'
+import type { ImmichAddResult, ImmichPhoto } from '../api/types'
 import { Button } from '../components/Button'
 import { formatDay } from '../lib/format'
 import { immichError, immichErrorText } from './errors'
 
 const pageSize = 24
 
-/** The person's photos in Immich, a page at a time; editors pick some and import them. */
+/**
+ * The person's photos in Immich, a page at a time. Editors pick some and add
+ * them to the person: linked by default, so the photo stays in Immich and
+ * GoTree keeps only a reference, or kept as a copy in GoTree.
+ */
 export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string[]>([])
-  const [report, setReport] = useState<ImmichImportResult[] | null>(null)
+  const [keepCopy, setKeepCopy] = useState(false)
+  const [report, setReport] = useState<ImmichAddResult[] | null>(null)
   const photos = useQuery({
     queryKey: ['immich-photos', personId, page],
     queryFn: ({ signal }) => listImmichPhotos(personId, page, pageSize, signal),
@@ -27,8 +32,8 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
     void queryClient.invalidateQueries({ queryKey: ['media'] })
     void queryClient.invalidateQueries({ queryKey: ['person', personId] })
   }
-  const doImport = useMutation({
-    mutationFn: () => importImmichPhotos(personId, selected),
+  const add = useMutation({
+    mutationFn: () => addImmichPhotos(personId, selected, keepCopy),
     onMutate: () => setReport(null),
     onSuccess: (res) => {
       setReport(res.results)
@@ -59,15 +64,26 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const failed = report?.filter((r) => r.code) ?? []
   const done = report?.filter((r) => !r.code) ?? []
+  const linked = done.filter((r) => r.linked)
+  const copied = done.filter((r) => !r.linked)
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600 dark:text-slate-400">{t('immich.photos.count', { count: data.total })}</p>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={selected.length === 0} busy={doImport.isPending} onClick={() => doImport.mutate()}>
-            {t('immich.photos.import', { count: selected.length })}
+          <Button disabled={selected.length === 0} busy={add.isPending} onClick={() => add.mutate()}>
+            {t('immich.photos.add', { count: selected.length })}
           </Button>
+          <label className="inline-flex min-h-control items-center gap-2 px-1">
+            <input
+              type="checkbox"
+              checked={keepCopy}
+              onChange={(e) => setKeepCopy(e.target.checked)}
+              className="size-5 shrink-0 accent-brand-700"
+            />
+            {t('immich.photos.keepCopy')}
+          </label>
           <Button
             variant="secondary"
             disabled={selected.length !== 1}
@@ -84,10 +100,15 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
         </div>
       )}
       <div aria-live="polite" className="space-y-1">
-        {done.length > 0 && (
+        {linked.length > 0 && (
           <p className="font-medium text-green-800 dark:text-green-300">
-            {t('immich.photos.imported', { count: done.length })}
-            {done.some((r) => r.preview) && ` ${t('immich.photos.previewUsed')}`}
+            {t('immich.photos.linked', { count: linked.length })}
+          </p>
+        )}
+        {copied.length > 0 && (
+          <p className="font-medium text-green-800 dark:text-green-300">
+            {t('immich.photos.copied', { count: copied.length })}
+            {copied.some((r) => r.preview) && ` ${t('immich.photos.previewUsed')}`}
           </p>
         )}
         {failed.length > 0 && (
@@ -103,9 +124,9 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
         {portrait.isSuccess && (
           <p className="font-medium text-green-800 dark:text-green-300">{t('immich.photos.portraitSet')}</p>
         )}
-        {(doImport.isError || portrait.isError) && (
+        {(add.isError || portrait.isError) && (
           <p role="alert" className="font-medium text-red-700 dark:text-red-400">
-            {immichError(t, doImport.error ?? portrait.error)}
+            {immichError(t, add.error ?? portrait.error)}
           </p>
         )}
       </div>
@@ -175,7 +196,7 @@ function PhotoTile({
           to={`/media/${photo.mediaId}`}
           className="block px-2 pb-1 text-sm font-medium text-brand-700 underline underline-offset-4 dark:text-brand-100"
         >
-          {t('immich.photos.alreadyImported')}
+          {photo.linked ? t('immich.photos.inTreeLinked') : t('immich.photos.inTreeCopied')}
           <span className="sr-only">: {photo.fileName}</span>
         </Link>
       )}

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { fakeImmichKey, fakeImmichLimitedKey, fakeImmichPeople } from './fake-immich'
+import { fakeImmichAssets, fakeImmichKey, fakeImmichLimitedKey, fakeImmichPeople } from './fake-immich'
 import { expectAccessible, login, unique } from './helpers'
 
 const immichURL = () => {
@@ -26,6 +26,23 @@ async function freeInImmich(api: APIRequestContext, anyPersonId: number, immichI
   if (holder) await api.delete(`/api/persons/${holder.id}/immich`)
 }
 
+/**
+ * Photos from Immich are found again by their asset id, so the desktop and
+ * phone runs, which share one tree, each start without them.
+ */
+async function forgetImmichPhotos(api: APIRequestContext) {
+  const titles = new Set(fakeImmichAssets.map((a) => a.fileName.replace(/\.[^.]+$/, '')))
+  const list = (await (await api.get('/api/media?limit=500')).json()) as { id: number; title: string }[]
+  for (const m of list.filter((m) => titles.has(m.title))) {
+    const full = (await (await api.get(`/api/media/${m.id}`)).json()) as { immichAssetId: string | null }
+    if (full.immichAssetId) await api.delete(`/api/media/${m.id}`)
+  }
+}
+
+async function immichOutage(api: APIRequestContext, on: boolean) {
+  expect((await api.post(`${immichURL()}/__fake/outage?on=${on ? 1 : 0}`)).status()).toBe(204)
+}
+
 async function family(page: Page, base: string) {
   const surname = unique(base, page)
   const api = page.request
@@ -41,6 +58,7 @@ async function family(page: Page, base: string) {
     id: number
   }
   await setUpImmich(api)
+  await forgetImmichPhotos(api)
   await freeInImmich(api, anna.id, annaInImmich.id)
   await freeInImmich(api, anna.id, karlInImmich.id)
   expect(
@@ -74,7 +92,7 @@ test('set up Immich in Settings and test which permissions the key has', async (
   await expectAccessible(page)
 })
 
-test('link a person to Immich, import photos with their faces and take a portrait', async ({ page }) => {
+test('link a person to Immich, add photos linked or copied, and take a portrait', async ({ page }) => {
   test.setTimeout(120_000)
   await login(page)
   const { anna, karl } = await family(page, 'Immich')
@@ -96,31 +114,89 @@ test('link a person to Immich, import photos with their faces and take a portrai
   await expect(section.locator('img[src*="/api/immich/assets/"]').first()).toBeVisible()
   await expectAccessible(page)
 
+  // Linked by default: the photo stays in Immich.
   await section.getByLabel(/^Ostsee 1975\.jpg/).check()
-  await section.getByLabel(/^Garten\.heic/).check()
-  await section.getByRole('button', { name: 'Import 2 photos' }).click()
-  await expect(section.getByText(/^2 photos imported, with their face tags\./)).toBeVisible()
-  await expect(section.getByText(/Immich's large preview was imported/)).toBeVisible()
-  await expect(section.getByRole('link', { name: /^Already imported\s?: Ostsee 1975\.jpg$/ })).toBeVisible()
+  await expect(section.getByRole('checkbox', { name: 'Keep a copy in GoTree' })).not.toBeChecked()
+  await section.getByRole('button', { name: 'Add 1 photo to this person' }).click()
+  await expect(section.getByText(/^1 photo linked, with its face tags\./)).toBeVisible()
+  await expect(section.getByRole('link', { name: /^Linked in GoTree\s?: Ostsee 1975\.jpg$/ })).toBeVisible()
   await expectAccessible(page)
 
-  // The photo got a face tag for each linked person in it, and both have it.
-  await section.getByRole('link', { name: /^Already imported\s?: Ostsee 1975\.jpg$/ }).click()
+  // A copy on request; a HEIC file becomes Immich's preview.
+  await section.getByLabel(/^Garten\.heic/).check()
+  await section.getByRole('checkbox', { name: 'Keep a copy in GoTree' }).check()
+  await section.getByRole('button', { name: 'Add 1 photo to this person' }).click()
+  await expect(section.getByText(/^1 photo copied into GoTree, with its face tags\./)).toBeVisible()
+  await expect(section.getByText(/Immich's large preview was imported/)).toBeVisible()
+  await expect(section.getByRole('link', { name: /^Copy in GoTree\s?: Garten\.heic$/ })).toBeVisible()
+
+  // The linked photo is shown through GoTree with a face tag for each linked
+  // person in it, and both have it.
+  await section.getByRole('link', { name: /^Linked in GoTree\s?: Ostsee 1975\.jpg$/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Ostsee 1975' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Face: Anna Müller' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Face: Karl Müller/ })).toBeVisible()
   await expect(page.getByText('From Immich').first()).toBeVisible()
+  await expect(page.getByText(/^Linked from Immich: GoTree keeps only a reference/)).toBeVisible()
+  const big = page.locator('img[src*="thumb?size=1024"]')
+  await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expectAccessible(page)
   await page.goto(`/people/${karl.id}`)
-  await expect(
-    page.getByRole('region', { name: 'Photos and documents' }).getByRole('link', { name: 'Ostsee 1975' }),
-  ).toBeVisible()
+  const karlsPhotos = page.getByRole('region', { name: 'Photos and documents' })
+  await expect(karlsPhotos.getByRole('link', { name: /Ostsee 1975/ })).toBeVisible()
+  await expect(karlsPhotos.getByText('Linked from Immich')).toBeVisible()
+
+  // Turned into a copy later.
+  await karlsPhotos.getByRole('link', { name: /Ostsee 1975/ }).click()
+  await page.getByRole('button', { name: 'Keep a copy in GoTree' }).click()
+  await expect(page.getByText(/^A copy is now kept in GoTree/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Delete file' })).toBeVisible()
 
   await page.goto(`/people/${anna.id}`)
   await section.getByLabel(/^Geburtstag\.jpg/).check()
   await section.getByRole('button', { name: 'Use as portrait' }).click()
   await expect(section.getByText('The face from Immich is now the portrait.')).toBeVisible()
   await expect(page.locator('header img[src*="region="]')).toBeVisible()
+})
+
+test('linked photos while Immich is down: placeholder, unlink, and the portrait stays', async ({ page }) => {
+  test.setTimeout(120_000)
+  await login(page)
+  const api = page.request
+  const { anna } = await family(page, 'ImmichDown')
+  expect((await api.put(`/api/persons/${anna.id}/immich`, { data: { immichPersonId: annaInImmich.id } })).status()).toBe(
+    200,
+  )
+  const [ostsee, , geburtstag] = fakeImmichAssets
+  const added = (await (
+    await api.post(`/api/persons/${anna.id}/immich/add`, { data: { assetIds: [ostsee.id] } })
+  ).json()) as { results: { mediaId: number; linked: boolean }[] }
+  expect(added.results[0].linked).toBe(true)
+  expect(
+    (await api.post(`/api/persons/${anna.id}/immich/portrait`, { data: { assetId: geburtstag.id } })).status(),
+  ).toBe(200)
+
+  await immichOutage(api, true)
+  try {
+    await page.goto(`/people/${anna.id}`)
+    const portrait = page.locator('header img[src*="region="]')
+    await expect(portrait).toBeVisible()
+    await expect.poll(() => portrait.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await expect(page.getByRole('region', { name: 'Photos in Immich' }).getByText(/Immich reported an error/)).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /Anna Müller/ })).toBeVisible()
+
+    await page.goto(`/media/${added.results[0].mediaId}`)
+    await expect(page.getByText('Not available in Immich right now')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Unlink photo' }).last().click()
+    const dialog = page.getByRole('dialog', { name: 'Unlink photo' })
+    await expect(dialog.getByText(/Nothing is deleted in Immich\./)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Unlink photo' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await api.get(`/api/media/${added.results[0].mediaId}`)).status()).toBe(404)
+  } finally {
+    await immichOutage(api, false)
+  }
 })
 
 test('the share view never shows Immich', async ({ page }) => {
@@ -140,6 +216,44 @@ test('the share view never shows Immich', async ({ page }) => {
   }
   const shared = await (await page.request.get(`/api/share/${link.token}/persons/${anna.id}`)).text()
   expect(shared.toLowerCase()).not.toContain('immich')
+})
+
+test('a share link shows a portrait linked from Immich through GoTree', async ({ page, browser }) => {
+  test.setTimeout(120_000)
+  await login(page)
+  const api = page.request
+  const { anna } = await family(page, 'ImmichSharePortrait')
+  // Shown in full, with a portrait, only once she has died.
+  await api.post('/api/events', { data: { personId: anna.id, type: 'DEAT', date: '2 JAN 2020' } })
+  await api.put(`/api/persons/${anna.id}/immich`, { data: { immichPersonId: annaInImmich.id } })
+  const [ostsee] = fakeImmichAssets
+  const added = (await (
+    await api.post(`/api/persons/${anna.id}/immich/add`, { data: { assetIds: [ostsee.id] } })
+  ).json()) as { results: { mediaId: number }[] }
+  expect(
+    (await api.put(`/api/persons/${anna.id}/portrait`, { data: { mediaId: added.results[0].mediaId } })).status(),
+  ).toBe(200)
+  const link = (await (
+    await api.post('/api/share-links', {
+      data: { label: 'Cousins', scope: 'descendants', rootPersonId: anna.id, privacy: 'living_names', expiresOn: '' },
+    })
+  ).json()) as { token: string }
+
+  const origin = new URL(page.url()).origin
+  const visitor = await browser.newContext({ baseURL: origin, locale: 'en-US' })
+  const share = await visitor.newPage()
+  const immichRequests: string[] = []
+  share.on('request', (r) => {
+    if (r.url().startsWith(immichURL())) immichRequests.push(r.url())
+  })
+  await share.goto(`/share/${link.token}/tree?root=${anna.id}&mode=chart`)
+  const avatar = share.locator(`img[src="/api/share/${link.token}/persons/${anna.id}/portrait?size=128"]`)
+  await expect(avatar).toBeVisible()
+  await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  expect(await share.content()).not.toContain(immichURL())
+  expect(immichRequests).toEqual([])
+  expect((await share.request.get(`/api/media/${added.results[0].mediaId}/thumb`)).status()).toBe(401)
+  await visitor.close()
 })
 
 for (const { palette, mode } of [
@@ -203,7 +317,8 @@ test.describe('in German', () => {
     const section = page.getByRole('region', { name: 'Fotos in Immich' })
     await expect(section.getByText('3 Fotos in Immich')).toBeVisible()
     await section.getByLabel(/^Ostsee 1975\.jpg/).check()
-    await expect(section.getByRole('button', { name: '1 Foto übernehmen' })).toBeEnabled()
+    await expect(section.getByRole('button', { name: '1 Foto zu dieser Person hinzufügen' })).toBeEnabled()
+    await expect(section.getByRole('checkbox', { name: 'Kopie in GoTree behalten' })).toBeVisible()
     await page.waitForLoadState('networkidle')
     await expectAccessible(page)
 

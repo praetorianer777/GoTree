@@ -479,7 +479,10 @@
     "takenAt": "Taken {{date}}",
     "location": "Location {{lat}}, {{lng}} (map)",
     "addAsEvent": "Add as event for {{name}}",
-    "importedImmich": "From Immich"
+    "importedImmich": "From Immich",
+    "linkedImmich": "Linked from Immich",
+    "immichUnavailable": "Not available in Immich right now",
+    "thumbUnavailable": "Preview not available"
   },
   "transfer": {
     "importTitle": "Import a family tree",
@@ -549,7 +552,7 @@
     "formatGed": "GEDCOM file (.ged)",
     "formatGedHint": "The family data, without photos.",
     "formatZip": "With photos and documents (.gdz / .zip)",
-    "formatZipHint": "A zip with the GEDCOM file and all media files.",
+    "formatZipHint": "A zip with the GEDCOM file and all media files. Photos linked from Immich are not in it, only their details.",
     "download": "Download",
     "check": "Check the export",
     "checking": "Exporting and reading the file back…",
@@ -743,7 +746,7 @@
   },
   "backup": {
     "title": "Backup",
-    "intro": "Download everything — all trees, accounts, photos and documents — as one zip file. Keep it somewhere safe; RESTORE.txt inside explains how to bring it back. A GEDCOM export is for other programs, this backup is for GoTree.",
+    "intro": "Download everything — all trees, accounts, photos and documents — as one zip file. Keep it somewhere safe; RESTORE.txt inside explains how to bring it back. Photos linked from Immich are not included; GoTree keeps only their details. A GEDCOM export is for other programs, this backup is for GoTree.",
     "download": "Download backup"
   },
   "onThisDay": {
@@ -1281,7 +1284,7 @@
   "immich": {
     "settings": {
       "title": "Immich",
-      "intro": "Link people in the tree to people in your Immich, so their photos can be found and brought in from the person page. GoTree loads the photos itself, so Immich need not be reachable from the browser, and share links never see it.",
+      "intro": "Link people in the tree to people in your Immich, so their photos can be found and added from the person page. GoTree loads the photos itself, so Immich need not be reachable from the browser, and share links never see it.",
       "url": "Immich address",
       "urlHint": "The address GoTree reaches Immich at, e.g. http://immich:2283 or https://photos.example.org.",
       "apiKey": "API key",
@@ -1298,7 +1301,7 @@
       "version": "Immich {{version}}.",
       "remove": "Remove Immich",
       "removeTitle": "Remove Immich",
-      "removeConfirm": "Forget the Immich address and key? Links to Immich people and photos already imported stay.",
+      "removeConfirm": "Forget the Immich address and key? Links to Immich people stay, and so do the photos added from Immich, but linked photos cannot be shown until Immich is set up again; copies kept in GoTree still show.",
       "configuredReadOnly": "Immich is set up for this tree. Only the tree's owner or an admin can change the address or key.",
       "notConfiguredReadOnly": "Immich is not set up for this tree. The tree's owner or an admin can set it up here."
     },
@@ -1308,7 +1311,7 @@
       "changeLink": "Change link",
       "unlink": "Unlink",
       "unlinkTitle": "Unlink from Immich",
-      "unlinkConfirm": "Unlink {{name}} from Immich? Photos already imported stay in GoTree.",
+      "unlinkConfirm": "Unlink {{name}} from Immich? Photos already added stay in GoTree.",
       "notLinked": "Not linked to a person in Immich yet.",
       "linkedTo": "Linked to “{{name}}” in Immich.",
       "linkedToUnnamed": "Linked to an unnamed person in Immich."
@@ -1331,21 +1334,34 @@
       "none": "Immich has no photos of this person.",
       "count_one": "{{count}} photo in Immich",
       "count_other": "{{count}} photos in Immich",
-      "import_one": "Import {{count}} photo",
-      "import_other": "Import {{count}} photos",
+      "add_one": "Add {{count}} photo to this person",
+      "add_other": "Add {{count}} photos to this person",
+      "keepCopy": "Keep a copy in GoTree",
+      "linked_one": "{{count}} photo linked, with its face tags. It stays in Immich; GoTree keeps only a reference.",
+      "linked_other": "{{count}} photos linked, with their face tags. They stay in Immich; GoTree keeps only a reference.",
+      "copied_one": "{{count}} photo copied into GoTree, with its face tags.",
+      "copied_other": "{{count}} photos copied into GoTree, with their face tags.",
       "portrait": "Use as portrait",
       "clear": "Clear selection",
-      "imported_one": "{{count}} photo imported, with its face tags.",
-      "imported_other": "{{count}} photos imported, with their face tags.",
       "previewUsed": "Where the original could not be kept (HEIC or RAW, say), Immich's large preview was imported.",
-      "failed_one": "{{count}} photo could not be imported:",
-      "failed_other": "{{count}} photos could not be imported:",
+      "failed_one": "{{count}} photo could not be added:",
+      "failed_other": "{{count}} photos could not be added:",
       "portraitSet": "The face from Immich is now the portrait.",
-      "alreadyImported": "Already imported",
+      "inTreeLinked": "Linked in GoTree",
+      "inTreeCopied": "Copy in GoTree",
       "pages": "Pages of photos",
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}}"
+    },
+    "media": {
+      "linked": "Linked from Immich: GoTree keeps only a reference and shows the photo from Immich. Backups and GEDCOM archives do not contain it.",
+      "keepCopy": "Keep a copy in GoTree",
+      "copied": "A copy is now kept in GoTree; this photo no longer needs Immich.",
+      "unavailableHint": "Immich may be offline, the API key may have been withdrawn, or the photo was deleted in Immich. Everything else in GoTree works as usual.",
+      "retry": "Try again",
+      "unlink": "Unlink photo",
+      "unlinkConfirm": "Unlink “{{title}}” from GoTree? Its face tags and links go with it. Nothing is deleted in Immich."
     },
     "error": {
       "permission": "The Immich API key lacks the permission “{{permission}}”. Add it to the key in Immich.",
@@ -1356,6 +1372,7 @@
       "immich_too_large": "The answer from Immich was too large.",
       "immich_redirect": "Immich redirected to another address, which GoTree does not follow. Enter Immich's own address in Settings.",
       "immich_not_immich": "The server at this address does not answer like Immich.",
+      "immich_not_a_photo": "Only photos can be added from Immich.",
       "immich_error": "Immich reported an error.",
       "import_failed": "The photo could not be stored."
     }

@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { listMedia, thumbUrl, type MediaOwner } from '../api/endpoints'
+import { listMedia, type MediaOwner } from '../api/endpoints'
 import type { MediaRef } from '../api/types'
+import { MediaThumb } from './MediaThumb'
 
 const kindIcon: Record<string, string> = { document: '📄', audio: '🎙', video: '🎞' }
 
@@ -36,7 +37,7 @@ export function MediaTile({ media }: { media: MediaRef }) {
     >
       <span className="block aspect-square">
         {media.kind === 'image' ? (
-          <img src={thumbUrl(media.id, 256)} alt="" loading="lazy" className="size-full object-cover group-hover:opacity-90" />
+          <MediaThumb media={media} size={256} className="size-full object-cover group-hover:opacity-90" />
         ) : (
           <span aria-hidden="true" className="flex size-full items-center justify-center text-4xl">
             {kindIcon[media.kind]}
@@ -46,6 +47,9 @@ export function MediaTile({ media }: { media: MediaRef }) {
       <span className="block truncate px-2 py-1 text-sm">
         {label}
         {media.kind !== 'image' && <span className="sr-only"> ({t(`media.kinds.${media.kind}`)})</span>}
+        {media.storage === 'immich' && (
+          <span className="block text-sm text-slate-600 dark:text-slate-400">{t('media.linkedImmich')}</span>
+        )}
       </span>
     </Link>
   )

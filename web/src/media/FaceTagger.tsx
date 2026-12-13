@@ -20,12 +20,23 @@ interface Props {
   selectedRegion: number | null
   onSelectRegion: (id: number) => void
   pending: Box | null
+  onImageError?: () => void
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 
 /** A photo with its face tags as boxes; in drawing mode a drag adds one. */
-export function FaceTagger({ media, src, alt, drawing, onDrawn, selectedRegion, onSelectRegion, pending }: Props) {
+export function FaceTagger({
+  media,
+  src,
+  alt,
+  drawing,
+  onDrawn,
+  selectedRegion,
+  onSelectRegion,
+  pending,
+  onImageError,
+}: Props) {
   const { t } = useTranslation()
   const surface = useRef<HTMLDivElement>(null)
   const [start, setStart] = useState<{ x: number; y: number } | null>(null)
@@ -47,7 +58,13 @@ export function FaceTagger({ media, src, alt, drawing, onDrawn, selectedRegion, 
 
   return (
     <div className="relative inline-block max-w-full">
-      <img src={src} alt={alt} className="block max-h-[70dvh] max-w-full select-none" draggable={false} />
+      <img
+        src={src}
+        alt={alt}
+        onError={onImageError}
+        className="block max-h-[70dvh] max-w-full select-none"
+        draggable={false}
+      />
       <div ref={surface} className="absolute inset-0">
         {media.regions.map((r) => (
           <button

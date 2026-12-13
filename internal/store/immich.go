@@ -277,8 +277,8 @@ func immichLinkKey(treeID int64, assetID string) string {
 // personID. With in.SHA256 empty the photo is only linked: GoTree keeps
 // its details but no file. Otherwise in is a stored copy; a file the tree
 // already has is reused (by hash), and a linked medium of the same asset
-// becomes that copy. Immich's faces become face tags once per medium, and
-// each tagged person gets the photo in their gallery.
+// becomes that copy. Immich's faces become face tags, once per person on
+// the medium, and each tagged person gets the photo in their gallery.
 func (s *Store) AddImmichMedia(ctx context.Context, a Actor, in NewMedia, assetID string, personID int64, faces []ImmichFace) (m Media, created bool, err error) {
 	if len(faces) > 0 {
 		// The file's own XMP tags would repeat the faces Immich found.
@@ -336,11 +336,25 @@ func (s *Store) AddImmichMedia(ctx context.Context, a Actor, in NewMedia, assetI
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM media_regions WHERE media_id = ? AND source = 'immich')`, id).Scan(&tagged); err != nil {
 			return err
 		}
-		if !tagged && in.Kind == "image" {
+		if in.Kind == "image" {
 			for _, f := range faces {
 				r := RegionInput{X: f.X, Y: f.Y, W: f.W, H: f.H}
 				if !validRegion(r) {
 					continue
+				}
+				// Adding a photo again tags only people linked since: those
+				// without a face on it yet.
+				if f.PersonID == 0 && tagged {
+					continue
+				}
+				if f.PersonID != 0 {
+					var has bool
+					if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM media_regions WHERE media_id = ? AND person_id = ?)`, id, f.PersonID).Scan(&has); err != nil {
+						return err
+					}
+					if has {
+						continue
+					}
 				}
 				if _, err := tx.ExecContext(ctx, `
 					INSERT INTO media_regions (media_id, person_id, name, x, y, w, h, source) VALUES (?, ?, ?, ?, ?, ?, ?, 'immich')`,

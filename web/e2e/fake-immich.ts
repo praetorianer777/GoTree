@@ -8,7 +8,8 @@ import { crc32, deflateSync } from 'node:zlib'
  * A tiny Immich for the end-to-end tests: the people and photos of
  * fixtures/immich.json behind an API key, with the endpoints GoTree uses.
  * The photos are drawn here, a coloured ground with a lighter square per
- * face, so no binary fixtures are needed.
+ * face, so no binary fixtures are needed. POST /__fake/outage?on=1 makes it
+ * answer 503 to everything, as if Immich were down, until ?on=0.
  */
 
 type RGB = [number, number, number]
@@ -127,6 +128,7 @@ function assetJSON(a: FakeAsset) {
     width: a.width,
     height: a.height,
     isTrashed: false,
+    exifInfo: { fileSizeInByte: a.width * a.height * 3 },
     people,
   }
 }
@@ -151,9 +153,17 @@ async function readBody(req: IncomingMessage) {
   }
 }
 
+let outage = false
+
 function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://fake')
   const path = url.pathname
+  if (path === '/__fake/outage' && req.method === 'POST') {
+    outage = url.searchParams.get('on') === '1'
+    res.writeHead(204)
+    return res.end()
+  }
+  if (outage) return send(res, 503, { message: 'Service Unavailable', statusCode: 503 })
   if (path === '/api/server/ping') return send(res, 200, { res: 'pong' })
   const key = String(req.headers['x-api-key'] ?? '')
   if (!(key in fixture.keys)) return send(res, 401, { message: 'Invalid API key', statusCode: 401 })

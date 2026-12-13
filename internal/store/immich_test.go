@@ -187,9 +187,11 @@ func TestLinkImmichMediaWithoutAFile(t *testing.T) {
 	if len(list) != 1 || list[0].Storage != StorageImmich {
 		t.Errorf("list: %+v", list)
 	}
-	// Linking again from Karl's page finds the same medium.
-	again, created, err := s.AddImmichMedia(ctx, a, link, "asset-1", karl.ID, nil)
-	if err != nil || created || again.ID != m.ID || len(again.Links) != 2 {
+	// Linking again from Karl's page, once he is linked too, finds the same
+	// medium and tags only his face.
+	withKarl := append([]ImmichFace{{PersonID: karl.ID, X: 0.5, Y: 0.2, W: 0.2, H: 0.3}}, faces...)
+	again, created, err := s.AddImmichMedia(ctx, a, link, "asset-1", karl.ID, withKarl)
+	if err != nil || created || again.ID != m.ID || len(again.Links) != 2 || len(again.Regions) != 2 {
 		t.Errorf("again: %+v %v %v", again, created, err)
 	}
 
@@ -204,7 +206,7 @@ func TestLinkImmichMediaWithoutAFile(t *testing.T) {
 
 	// Copying turns the link into a stored file, keeping id, tags and links.
 	copied, created, err := s.AddImmichMedia(ctx, a, newMedia(5), "asset-1", anna.ID, faces)
-	if err != nil || created || copied.ID != m.ID || copied.Linked() || copied.SHA256 != newMedia(5).SHA256 || len(copied.Regions) != 1 || len(copied.Links) != 2 {
+	if err != nil || created || copied.ID != m.ID || copied.Linked() || copied.SHA256 != newMedia(5).SHA256 || len(copied.Regions) != 2 || len(copied.Links) != 2 {
 		t.Fatalf("copy: %+v %v %v", copied, created, err)
 	}
 	if _, _, err := s.CopyLinkedMedia(ctx, a, m.ID, newMedia(6)); err == nil {

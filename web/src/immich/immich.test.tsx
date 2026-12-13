@@ -1,6 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import type { ImmichCandidate, ImmichPhoto, ImmichSettings, PersonDetail } from '../api/types'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { shareApi } from '../api/endpoints'
+import type { ImmichCandidate, ImmichPhoto, ImmichSettings, Media, PersonDetail } from '../api/types'
+import { Avatar } from '../media/Avatar'
+import { PortraitSrcContext } from '../media/portraitSrc'
 import { axeViolations } from '../test/axe'
 import { loggedInState, mockApi, renderApp } from '../test/render'
 
@@ -51,6 +54,7 @@ const photo = (id: string, extra: Partial<ImmichPhoto> = {}): ImmichPhoto => ({
   width: 400,
   height: 300,
   mediaId: null,
+  linked: false,
   ...extra,
 })
 
@@ -192,22 +196,23 @@ describe('Immich on the person page', () => {
     expect(await screen.findByText('Immich has no photos of this person.')).toBeInTheDocument()
   })
 
-  it('imports chosen photos and marks those already imported', async () => {
-    let imported: unknown
-    let page1 = [photo('a1'), photo('a2', { mediaId: 31 }), photo('a3')]
+  it('links chosen photos by default and keeps copies on request', async () => {
+    const sent: unknown[] = []
+    let page1 = [photo('a1'), photo('a2', { mediaId: 31, linked: true }), photo('a3'), photo('a4', { mediaId: 32 })]
     mockApi({
       'GET /api/persons/7': [200, anna],
       'GET /api/persons/7/immich': [200, { configured: true, link }],
       'GET /api/persons/7/immich/assets': () => [200, { photos: page1, page: 1, hasNext: true, total: 30 }],
-      'POST /api/persons/7/immich/import': (body) => {
-        imported = body
-        page1 = page1.map((p) => (p.id === 'a1' ? { ...p, mediaId: 40 } : p))
+      'POST /api/persons/7/immich/add': (body) => {
+        sent.push(body)
+        const copy = (body as { copy: boolean }).copy
+        page1 = page1.map((p) => (p.id === 'a1' ? { ...p, mediaId: 40, linked: !copy } : p))
         return [
           200,
           {
             results: [
-              { assetId: 'a1', mediaId: 40, created: true },
-              { assetId: 'a3', created: false, code: 'immich_permission', permission: 'asset.download' },
+              { assetId: 'a1', mediaId: 40, created: true, linked: !copy, preview: copy },
+              { assetId: 'a3', created: false, linked: false, code: 'immich_permission', permission: 'asset.download' },
             ],
           },
         ]
@@ -215,22 +220,29 @@ describe('Immich on the person page', () => {
     })
     const { container } = renderApp('/people/7')
     expect(await screen.findByText('30 photos in Immich')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Already imported: a2.jpg' })).toHaveAttribute('href', '/media/31')
-    expect(screen.getByRole('button', { name: 'Import 0 photos' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Linked in GoTree: a2.jpg' })).toHaveAttribute('href', '/media/31')
+    expect(screen.getByRole('link', { name: 'Copy in GoTree: a4.jpg' })).toHaveAttribute('href', '/media/32')
+    expect(screen.getByRole('button', { name: 'Add 0 photos to this person' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Keep a copy in GoTree' })).not.toBeChecked()
     expect(await axeViolations(container)).toEqual([])
 
     fireEvent.click(screen.getByLabelText(/^a1\.jpg/))
     fireEvent.click(screen.getByLabelText(/^a3\.jpg/))
     expect(screen.getByRole('button', { name: 'Use as portrait' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Import 2 photos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add 2 photos to this person' }))
 
-    expect(await screen.findByText('1 photo imported, with its face tags.')).toBeInTheDocument()
-    expect(screen.getByText('1 photo could not be imported:')).toBeInTheDocument()
+    expect(await screen.findByText(/^1 photo linked, with its face tags/)).toBeInTheDocument()
+    expect(screen.getByText('1 photo could not be added:')).toBeInTheDocument()
     expect(screen.getByText(/lacks the permission “asset.download”/)).toBeInTheDocument()
-    expect(imported).toEqual({ assetIds: ['a1', 'a3'] })
-    expect(await screen.findByRole('link', { name: 'Already imported: a1.jpg' })).toHaveAttribute('href', '/media/40')
+    expect(sent[0]).toEqual({ assetIds: ['a1', 'a3'], copy: false })
+    expect(await screen.findByRole('link', { name: 'Linked in GoTree: a1.jpg' })).toHaveAttribute('href', '/media/40')
     expect(screen.getByLabelText(/^a3\.jpg/)).toBeChecked()
     expect(screen.getByRole('navigation', { name: 'Pages of photos' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Keep a copy in GoTree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 photo to this person' }))
+    expect(await screen.findByText(/^1 photo copied into GoTree, with its face tags\. Where the original/)).toBeInTheDocument()
+    expect(sent[1]).toEqual({ assetIds: ['a3'], copy: true })
   })
 
   it('keeps the page working when Immich is down', async () => {
@@ -256,8 +268,103 @@ describe('Immich on the person page', () => {
     })
     renderApp('/people/7')
     expect(await screen.findByText('1 photo in Immich')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Import/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change link' })).not.toBeInTheDocument()
+  })
+})
+
+const linkedPhoto: Media = {
+  id: 40,
+  kind: 'image',
+  mime: 'image/jpeg',
+  title: 'beach',
+  width: 400,
+  height: 300,
+  storage: 'immich',
+  immichAssetId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  size: 0,
+  originalName: 'beach.heic',
+  date: '',
+  description: '',
+  transcript: '',
+  takenAt: '2001-07-14 12:00:00',
+  lat: null,
+  lng: null,
+  links: [{ entityType: 'person', entityId: 7, label: 'Anna Müller', personId: 7 }],
+  regions: [],
+}
+
+describe('Photos linked from Immich', () => {
+  it('says the photo stays in Immich and keeps a copy on request', async () => {
+    let copied = false
+    mockApi({
+      'GET /api/media/40': () => [200, copied ? { ...linkedPhoto, storage: 'file' } : linkedPhoto],
+      'POST /api/immich/media/40/copy': () => {
+        copied = true
+        return [200, { media: { ...linkedPhoto, storage: 'file' }, preview: false }]
+      },
+    })
+    const { container } = renderApp('/media/40')
+    expect(await screen.findByText(/^Linked from Immich: GoTree keeps only a reference/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unlink photo' })).toBeInTheDocument()
+    expect(await axeViolations(container)).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Keep a copy in GoTree' }))
+    expect(await screen.findByText(/^A copy is now kept in GoTree/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Linked from Immich: GoTree keeps/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete file' })).toBeInTheDocument()
+  })
+
+  it('shows a placeholder when Immich cannot give the photo, and offers to unlink', async () => {
+    let deleted = false
+    mockApi({
+      'GET /api/media/40': [200, linkedPhoto],
+      'DELETE /api/media/40': () => {
+        deleted = true
+        return [204, null]
+      },
+    })
+    const { container } = renderApp('/media/40')
+    await screen.findByText(/^Linked from Immich: GoTree keeps/)
+    fireEvent.error(container.querySelector('img[src^="/api/media/40/thumb?size=1024"]')!)
+    expect(await screen.findByText('Not available in Immich right now')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const again = container.querySelector('img[src="/api/media/40/thumb?size=1024&retry=1"]')
+    expect(again).not.toBeNull()
+    fireEvent.error(again!)
+    const note = await screen.findByText('Not available in Immich right now')
+    fireEvent.click(within(note.parentElement!).getByRole('button', { name: 'Unlink photo' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Nothing is deleted in Immich/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unlink photo' }))
+    await vi.waitFor(() => expect(deleted).toBe(true))
+  })
+
+  it('marks linked photos in galleries and replaces a missing thumbnail with a note', async () => {
+    mockApi({
+      'GET /api/persons/7': [200, anna],
+      'GET /api/media': [200, [{ id: 40, kind: 'image', mime: 'image/jpeg', title: 'beach', width: 400, height: 300, storage: 'immich' }]],
+    })
+    const { container } = renderApp('/people/7')
+    const tile = await screen.findByRole('link', { name: /beach/ })
+    expect(within(tile).getByText('Linked from Immich')).toBeInTheDocument()
+    fireEvent.error(container.querySelector('img[src="/api/media/40/thumb?size=256"]')!)
+    expect(await within(tile).findByText('Not available in Immich right now')).toBeInTheDocument()
+  })
+
+  it('falls back to initials when a portrait cannot be loaded, and loads it from the share link there', async () => {
+    const person = { id: 7, givenNames: 'Anna', surname: 'Müller', sex: 'F' as const, portrait: { mediaId: 40, regionId: 3 } }
+    const { container, rerender } = render(<Avatar person={person} size={40} />)
+    const img = container.querySelector('img')!
+    expect(img).toHaveAttribute('src', '/api/media/40/thumb?size=128&region=3')
+    fireEvent.error(img)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container).toHaveTextContent('AM')
+    rerender(
+      <PortraitSrcContext.Provider value={(id, _p, size) => shareApi('tok').portraitUrl(id ?? 0, size)}>
+        <Avatar person={person} size={96} />
+      </PortraitSrcContext.Provider>,
+    )
+    expect(container.querySelector('img')).toHaveAttribute('src', '/api/share/tok/persons/7/portrait?size=256')
   })
 })

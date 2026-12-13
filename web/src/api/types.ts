@@ -324,6 +324,8 @@ export interface MediaRef {
   title: string
   width: number | null
   height: number | null
+  /** "immich": a photo only linked from Immich; GoTree shows it through Immich and keeps no file. */
+  storage: 'file' | 'immich'
 }
 
 export interface MediaRegion {
@@ -345,6 +347,8 @@ export interface MediaLink {
 }
 
 export interface Media extends MediaRef {
+  /** The Immich asset the photo came from, linked or copied. */
+  immichAssetId: string | null
   size: number
   originalName: string
   date: string
@@ -915,7 +919,9 @@ export interface ImmichPhoto {
   takenAt: string
   width: number
   height: number
+  /** Set once the photo is in the tree; linked tells a link from a copy. */
   mediaId: number | null
+  linked: boolean
 }
 
 export interface ImmichPhotoPage {
@@ -925,10 +931,11 @@ export interface ImmichPhotoPage {
   total: number
 }
 
-export interface ImmichImportResult {
+export interface ImmichAddResult {
   assetId: string
   mediaId?: number
   created: boolean
+  linked: boolean
   code?: string
   permission?: string
   preview?: boolean
