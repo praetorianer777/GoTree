@@ -6,7 +6,7 @@ import { UploadButton } from '../media/UploadButton'
 export function MediaListPage() {
   const { t } = useTranslation()
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="max-w-5xl space-y-5 xl:max-w-[100rem]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeading title={t('nav.media')}>{t('nav.media')}</PageHeading>
         <UploadButton owner={null} />

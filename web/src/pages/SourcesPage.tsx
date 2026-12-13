@@ -18,13 +18,13 @@ export function SourcesPage() {
   const items = sources.data ?? []
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.sources')}>{t('nav.sources')}</PageHeading>
         <Button onClick={() => setCreating(true)}>+ {t('source.new')}</Button>
       </div>
       <p className="text-slate-700 dark:text-slate-300">{t('source.intro')}</p>
-      <search>
+      <search className="block max-w-3xl">
         <label htmlFor="sources-search" className="block text-sm font-medium">
           {t('source.search')}
         </label>
@@ -41,7 +41,7 @@ export function SourcesPage() {
         {sources.isPending ? t('common.searching') : sources.isError ? t('common.loadFailed') : t('source.count', { count: items.length })}
       </p>
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="gt-list-columns divide-y divide-slate-200 rounded-xl bg-surface shadow-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {items.map((s) => (
             <li key={s.id}>
               <Link to={`/sources/${s.id}`} className="block min-h-14 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">

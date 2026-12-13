@@ -31,13 +31,13 @@ export function StoriesPage() {
   const filtered = q !== '' || filter.person !== 0 || kind !== '' || mood !== '' || y !== 0
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.stories')}>{t('nav.stories')}</PageHeading>
         <Button onClick={() => setCreating(true)}>+ {t('story.new')}</Button>
       </div>
       <p className="text-slate-700 dark:text-slate-300">{t('story.intro')}</p>
-      <search className="space-y-3" aria-label={t('story.filters')}>
+      <search className="block max-w-3xl space-y-3" aria-label={t('story.filters')}>
         <TextField
           label={t('story.search')}
           type="search"
