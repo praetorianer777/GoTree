@@ -130,13 +130,21 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
           </p>
         )}
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6" aria-busy={photos.isFetching || undefined}>
-        {data.photos.map((p) => (
-          <li key={p.id}>
-            <PhotoTile photo={p} canEdit={canEdit} checked={selected.includes(p.id)} onToggle={() => toggle(p.id)} />
-          </li>
-        ))}
-      </ul>
+      {/* Like the gallery, columns follow the section's width: it sits in the
+          person page's side column on wide screens. Tiles carry a checkbox
+          and a file name, so they stay wider than gallery tiles. */}
+      <div className="@container">
+        <ul
+          className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @2xl:grid-cols-4 @5xl:grid-cols-6"
+          aria-busy={photos.isFetching || undefined}
+        >
+          {data.photos.map((p) => (
+            <li key={p.id}>
+              <PhotoTile photo={p} canEdit={canEdit} checked={selected.includes(p.id)} onToggle={() => toggle(p.id)} />
+            </li>
+          ))}
+        </ul>
+      </div>
       {(page > 1 || data.hasNext) && (
         <nav aria-label={t('immich.photos.pages')} className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
