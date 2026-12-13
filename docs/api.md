@@ -118,3 +118,32 @@ curl -fsS -X POST "$GOTREE/api/stories" \
 `text` is Markdown, `date` is read like any other GoTree date (`12 MAY 1952`, `ABT 1950`, …), and
 `privacy: "private"` keeps the story from viewers, read tokens and share links. Attach a recording or
 photo with the media upload above and `entityType=story`.
+
+### Send a story without making duplicates
+
+A companion app that keeps its own id for each entry can send it as the story's `externalId`. With
+`PUT /api/stories/by-external/{externalId}` the same request can be repeated safely, e.g. after a
+timeout: the first one creates the story (201), every further one replaces it (200), and there is
+never more than one story with that id.
+
+```sh
+curl -fsS -X PUT "$GOTREE/api/stories/by-external/diary-2026-05-12-001" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Moving day", "text": "We loaded the cart ...", "kind": "diary"}'
+```
+
+The body is the same as for `POST /api/stories` and replaces the whole story, links included.
+
+- An external id has 1 to 200 characters, without control characters or leading or trailing
+  spaces, and is compared exactly. It is unique within the tree, whichever token or user sent it.
+- In the path it is one percent-encoded segment: send `diary/2026` as `diary%2F2026` and a space as
+  `%20`. An unencoded slash makes a different path and gives 404.
+- `GET` and `DELETE` on the same path read and delete the story; `GET /api/stories?externalId=…`
+  lists it.
+- `POST /api/stories` with an `externalId` that another story already has gives 409 with that
+  story's id: `{"error": "externalId is already used", "id": 17}`. So does changing a story to such
+  an id.
+- `PUT /api/stories/{id}` without `externalId` (as the web app sends it) keeps the story's external
+  id; `"externalId": ""` removes it.
+- Share links never show external ids.

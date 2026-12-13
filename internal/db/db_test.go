@@ -244,3 +244,43 @@ func TestAPITokenMigrationGoesDownAndUp(t *testing.T) {
 		t.Errorf("api_tokens after up: %d rows, %v", n, err)
 	}
 }
+
+// Migration 13 adds stories.external_id with a unique index per tree;
+// going down must keep the stories.
+func TestStoryExternalIDMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', ''), (2, 'u', '', '')`,
+		`INSERT INTO stories (tree_id, title, external_id, created_at, updated_at) VALUES (1, 'a', 'x', '', ''), (2, 'b', 'x', '', '')`,
+		`INSERT INTO stories (tree_id, title, created_at, updated_at) VALUES (1, 'c', '', ''), (1, 'd', '', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO stories (tree_id, title, external_id, created_at, updated_at) VALUES (1, 'e', 'x', '', '')`); err == nil {
+		t.Error("two stories of one tree share an external id")
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO stories (tree_id, title, external_id, created_at, updated_at) VALUES (1, 'f', '', '', '')`); err == nil {
+		t.Error("an empty external id is stored")
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 11); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM stories`).Scan(&n); err != nil || n != 4 {
+		t.Fatalf("stories after down: %d, %v", n, err)
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+}
