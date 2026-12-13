@@ -7,6 +7,8 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 ### Added
 
 - German: the whole interface in German, with genealogy terms (Stammbaum, Vorfahren, Nachkommen,
