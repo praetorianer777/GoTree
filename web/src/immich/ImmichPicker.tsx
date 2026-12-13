@@ -114,7 +114,7 @@ function CandidateList({
           const label = c.name || t('immich.picker.unnamed')
           const details = [
             c.birthDate ? t('immich.picker.born', { date: formatDay(c.birthDate) }) : '',
-            c.linkedTo ? t('immich.picker.linkedTo', { name: fullName(c.linkedTo) ?? t('person.unknown') }) : '',
+            c.linkedTo && c.id !== currentId ? t('immich.picker.linkedTo', { name: fullName(c.linkedTo) ?? t('person.unknown') }) : '',
             c.id === currentId ? t('immich.picker.current') : '',
           ].filter(Boolean)
           return (
