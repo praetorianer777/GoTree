@@ -7,6 +7,22 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Immich: link people in the tree to people in a self-hosted Immich and bring in their photos. The
+  tree's owner or an admin sets the address and an API key under Settings → Immich (or with curl
+  from a file); the key stays on the server, only its last four characters are shown, and a new
+  address needs the key again. The key needs only `person.read`, `asset.read`, `face.read`,
+  `asset.view` and `asset.download` (`server.about` optionally), and "Test connection" lists any
+  that are missing. On the person page, "Link to Immich" picks the person by face, with likely
+  matches by name and birth date first; "Photos in Immich" shows their photos a page at a time,
+  loaded through GoTree, so Immich need not be reachable from the browser and share links never
+  see it. Editors import chosen photos: the original (or Immich's preview for HEIC and RAW files)
+  is stored like an upload, deduplicated, linked to the person, and Immich's face boxes of every
+  linked person become face tags; imported photos are marked. "Use as portrait" takes the Immich
+  face crop. Changes are logged with the API token name when one was used. If Immich is down or
+  the key is wrong, the section says so in plain words and the rest of the page works (#59)
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
