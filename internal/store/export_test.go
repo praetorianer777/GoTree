@@ -228,6 +228,31 @@ func TestExportMedia(t *testing.T) {
 	}
 }
 
+// A photo linked from Immich has no file to pack: the export keeps its
+// record and the asset id, and the archive leaves it out.
+func TestExportLinkedMedia(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	p := mustPerson(t, s, a, "Anna", "")
+	link := NewMedia{Mime: "image/jpeg", Kind: "image", OriginalName: "beach.heic", Orientation: 1}
+	if _, _, err := s.AddImmichMedia(ctx, a, link, "aaaaaaaa-0000-4000-8000-000000000001", p.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	ex, err := s.ExportGEDCOM(ctx, a, ExportOptions{Version7: true, WithMedia: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ex.Media) != 0 || ex.Counts["media"] != 1 {
+		t.Fatalf("media files %+v, counts %v", ex.Media, ex.Counts)
+	}
+	var buf bytes.Buffer
+	_ = gedcom.Write(&buf, ex.Records, gedcom.WriteOptions{Version7: true})
+	out := buf.String()
+	if !strings.Contains(out, "1 FILE immich/aaaaaaaa-0000-4000-8000-000000000001.jpg") || !strings.Contains(out, "1 _IMMICH aaaaaaaa-0000-4000-8000-000000000001") {
+		t.Errorf("linked media record:\n%s", out)
+	}
+}
+
 func TestVerifyExport(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)

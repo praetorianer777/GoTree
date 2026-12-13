@@ -95,7 +95,9 @@ type Asset struct {
 	OriginalMimeType string
 	TakenAt          string
 	Width, Height    int
-	Faces            []Face
+	// FileSize is the size of the original in bytes, 0 when unknown.
+	FileSize int64
+	Faces    []Face
 }
 
 // AssetPage is one page of a search.
@@ -463,8 +465,9 @@ type assetDTO struct {
 	Height           *int        `json:"height"`
 	People           []personDTO `json:"people"`
 	ExifInfo         *struct {
-		ImageWidth  *int `json:"exifImageWidth"`
-		ImageHeight *int `json:"exifImageHeight"`
+		ImageWidth  *int   `json:"exifImageWidth"`
+		ImageHeight *int   `json:"exifImageHeight"`
+		FileSize    *int64 `json:"fileSizeInByte"`
 	} `json:"exifInfo"`
 }
 
@@ -477,6 +480,9 @@ func (a assetDTO) asset() Asset {
 		out.Width, out.Height = *a.Width, *a.Height
 	} else if a.ExifInfo != nil && a.ExifInfo.ImageWidth != nil && a.ExifInfo.ImageHeight != nil {
 		out.Width, out.Height = *a.ExifInfo.ImageWidth, *a.ExifInfo.ImageHeight
+	}
+	if a.ExifInfo != nil && a.ExifInfo.FileSize != nil {
+		out.FileSize = *a.ExifInfo.FileSize
 	}
 	for _, p := range a.People {
 		for _, f := range p.Faces {

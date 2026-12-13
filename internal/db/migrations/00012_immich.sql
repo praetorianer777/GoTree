@@ -23,9 +23,13 @@ CREATE TABLE person_immich (
     UNIQUE (tree_id, immich_person_id)
 ) STRICT;
 
--- The Immich asset a medium was imported from, so the photo grid can tell
--- what is already in the tree.
+-- The Immich asset a medium came from, so the photo grid can tell what is
+-- already in the tree. A medium with storage 'immich' is only linked: GoTree
+-- keeps no file of it and shows it through Immich. Its sha256 is then a hash
+-- of the tree and the asset id rather than of a file, which keeps the column
+-- NOT NULL and unique without rebuilding the media table.
 ALTER TABLE media ADD COLUMN immich_asset_id TEXT;
+ALTER TABLE media ADD COLUMN storage TEXT NOT NULL DEFAULT 'file' CHECK (storage IN ('file', 'immich'));
 CREATE INDEX media_immich_asset ON media (tree_id, immich_asset_id) WHERE immich_asset_id IS NOT NULL;
 
 -- Face tags from Immich get their own source. SQLite cannot change a CHECK
@@ -44,9 +48,13 @@ CREATE TABLE media_regions_new (
     y         REAL NOT NULL CHECK (y >= 0 AND y <= 1),
     w         REAL NOT NULL CHECK (w > 0 AND x + w <= 1.0001),
     h         REAL NOT NULL CHECK (h > 0 AND y + h <= 1.0001),
-    source    TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'xmp', 'immich'))
+    source    TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'xmp', 'immich')),
+    -- A stored JPEG of this face on a linked photo, so a portrait cropped
+    -- to it shows while Immich is offline.
+    crop_sha256 TEXT CHECK (crop_sha256 IS NULL OR length(crop_sha256) = 64)
 ) STRICT;
-INSERT INTO media_regions_new SELECT id, media_id, person_id, name, x, y, w, h, source FROM media_regions;
+INSERT INTO media_regions_new (id, media_id, person_id, name, x, y, w, h, source)
+    SELECT id, media_id, person_id, name, x, y, w, h, source FROM media_regions;
 DROP TABLE media_regions;
 ALTER TABLE media_regions_new RENAME TO media_regions;
 CREATE INDEX media_regions_media ON media_regions (media_id);
@@ -57,6 +65,8 @@ UPDATE persons SET portrait_region_id = (SELECT portrait_region_id FROM portrait
 DROP TABLE portrait_regions;
 
 -- +goose Down
+-- Linked photos have no file to fall back on.
+DELETE FROM media WHERE storage = 'immich';
 CREATE TEMP TABLE portrait_regions AS
     SELECT id, portrait_region_id FROM persons WHERE portrait_region_id IS NOT NULL;
 CREATE TABLE media_regions_old (
@@ -81,6 +91,7 @@ UPDATE persons SET portrait_region_id = (SELECT portrait_region_id FROM portrait
 DROP TABLE portrait_regions;
 
 DROP INDEX media_immich_asset;
+ALTER TABLE media DROP COLUMN storage;
 ALTER TABLE media DROP COLUMN immich_asset_id;
 DROP TABLE person_immich;
 DROP TABLE immich_settings;

@@ -167,29 +167,31 @@ func (s *Server) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sha, orphaned, err := s.Store.DeleteMedia(r.Context(), actorFrom(r), id)
+	unused, err := s.Store.DeleteMedia(r.Context(), actorFrom(r), id)
 	if err != nil {
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	if orphaned {
-		if err := s.Files.Remove(sha); err != nil {
-			s.Log.Warn("remove media file", "sha", sha, "err", err)
-		}
-	}
+	s.removeFiles(unused...)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // mediaFile serves the original. Content-addressed files never change, so
-// they may be cached for good; range requests let players seek.
+// they may be cached for good; range requests let players seek. A linked
+// photo comes from Immich.
 func (s *Server) mediaFile(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	m, err := s.Store.GetMedia(r.Context(), actorFrom(r), id)
+	a := actorFrom(r)
+	m, err := s.Store.GetMedia(r.Context(), a, id)
 	if err != nil {
 		writeStoreError(w, s.Log, err)
+		return
+	}
+	if m.Linked() {
+		s.serveLinkedFile(w, r, a, m)
 		return
 	}
 	path, err := s.Files.Path(m.SHA256)
@@ -254,35 +256,7 @@ func (s *Server) mediaThumb(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	if m.Kind != string(media.KindImage) {
-		writeError(w, http.StatusNotFound, "only photos have thumbnails")
-		return
-	}
-	size := queryInt(r, "size", 256)
-	var crop *media.Crop
-	if rid := queryInt(r, "region", 0); rid > 0 {
-		reg, err := s.Store.Region(r.Context(), a, id, int64(rid))
-		if err != nil {
-			writeStoreError(w, s.Log, err)
-			return
-		}
-		crop = &media.Crop{ID: reg.ID, X: reg.X, Y: reg.Y, W: reg.W, H: reg.H}
-	}
-	path, err := s.Files.Thumb(m.SHA256, size, m.Orientation, crop)
-	if err != nil {
-		s.Log.Warn("thumbnail", "id", id, "err", err)
-		writeError(w, http.StatusUnprocessableEntity, "could not render a thumbnail")
-		return
-	}
-	// The URL includes the region id but not its box, which can move, so
-	// cropped thumbnails are revalidated.
-	if crop == nil {
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	} else {
-		w.Header().Set("Cache-Control", "private, no-cache")
-	}
-	w.Header().Set("Content-Type", "image/jpeg")
-	http.ServeFile(w, r, path)
+	s.serveThumb(w, r, a, m, int64(max(queryInt(r, "region", 0), 0)), queryInt(r, "size", 256), false)
 }
 
 func (s *Server) linkMedia(w http.ResponseWriter, r *http.Request) {
@@ -319,14 +293,23 @@ func (s *Server) updateRegion(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "regionID")
 	var in store.RegionInput
 	if ok && decode(w, r, &in) {
-		m, err := s.Store.UpdateRegion(r.Context(), actorFrom(r), id, in)
+		a := actorFrom(r)
+		m, err := s.Store.UpdateRegion(r.Context(), a, id, in)
+		if err == nil && m.Linked() {
+			if portrait, perr := s.Store.IsPortraitRegion(r.Context(), a, id); perr == nil && portrait {
+				s.keepFaceCrop(r.Context(), a, m.ID, id)
+			}
+		}
 		s.respond(w, http.StatusOK, m, err)
 	}
 }
 
 func (s *Server) deleteRegion(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "regionID"); ok {
-		m, err := s.Store.DeleteRegion(r.Context(), actorFrom(r), id)
+		m, unused, err := s.Store.DeleteRegion(r.Context(), actorFrom(r), id)
+		if err == nil {
+			s.removeFiles(unused...)
+		}
 		s.respond(w, http.StatusOK, m, err)
 	}
 }
@@ -335,7 +318,11 @@ func (s *Server) setPortrait(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	var in store.PortraitInput
 	if ok && decode(w, r, &in) {
-		p, err := s.Store.SetPortrait(r.Context(), actorFrom(r), id, in)
+		a := actorFrom(r)
+		p, err := s.Store.SetPortrait(r.Context(), a, id, in)
+		if err == nil && in.MediaID != nil && in.RegionID != nil {
+			s.keepFaceCrop(r.Context(), a, *in.MediaID, *in.RegionID)
+		}
 		s.respond(w, http.StatusOK, p, err)
 	}
 }

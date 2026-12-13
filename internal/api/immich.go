@@ -34,6 +34,14 @@ type immichState struct {
 	mu     sync.Mutex
 	people map[int64]peopleEntry
 	seen   map[seenKey]time.Time
+	// clients are kept per tree so the thumbnails of a page of linked
+	// photos share connections to Immich.
+	clients map[int64]clientEntry
+}
+
+type clientEntry struct {
+	key    string
+	client immich.Client
 }
 
 type peopleEntry struct {
@@ -61,6 +69,7 @@ func (s *Server) immichRoutes(r chi.Router) {
 		r.With(requireBrowserSession).Put("/settings", s.putImmichSettings)
 		r.With(requireBrowserSession).Delete("/settings", s.deleteImmichSettings)
 		r.With(requireBrowserSession).Post("/test", s.testImmich)
+		r.Post("/media/{id}/copy", s.copyLinkedMedia)
 		r.Get("/people/{immichID}/thumbnail", s.immichPersonThumbnail)
 		r.Get("/assets/{assetID}/preview", s.immichAssetPreview)
 	})
@@ -70,7 +79,7 @@ func (s *Server) immichRoutes(r chi.Router) {
 		r.Delete("/", s.unlinkPersonImmich)
 		r.Get("/candidates", s.immichCandidates)
 		r.Get("/assets", s.personImmichAssets)
-		r.Post("/import", s.importImmich)
+		r.Post("/add", s.addImmich)
 		r.Post("/portrait", s.immichPortrait)
 	})
 }
@@ -83,7 +92,10 @@ type immichErrorBody struct {
 	Permission string `json:"permission,omitempty"`
 }
 
-var errImmichNotConfigured = errors.New("Immich is not set up for this tree")
+var (
+	errImmichNotConfigured = errors.New("Immich is not set up for this tree")
+	errNotAPhoto           = errors.New("only photos can be added from Immich")
+)
 
 func immichErrorInfo(err error) (status int, body immichErrorBody) {
 	var pe *immich.PermissionError
@@ -103,6 +115,8 @@ func immichErrorInfo(err error) (status int, body immichErrorBody) {
 		return http.StatusBadGateway, immichErrorBody{Error: "the Immich response is too large", Code: "immich_too_large"}
 	case errors.Is(err, immich.ErrRedirect):
 		return http.StatusBadGateway, immichErrorBody{Error: "Immich redirected to another host", Code: "immich_redirect"}
+	case errors.Is(err, errNotAPhoto):
+		return http.StatusUnprocessableEntity, immichErrorBody{Error: err.Error(), Code: "immich_not_a_photo"}
 	case errors.Is(err, immich.ErrNotImmich):
 		return http.StatusBadGateway, immichErrorBody{Error: "the server does not answer like Immich", Code: "immich_not_immich"}
 	case errors.As(err, &se):
@@ -137,16 +151,31 @@ func (s *Server) immichClient(ctx context.Context, a store.Actor) (immich.Client
 	if err != nil {
 		return nil, err
 	}
+	key := cfg.URL + "\x00" + cfg.APIKey
+	st := s.state()
+	st.mu.Lock()
+	e, ok := st.clients[a.TreeID]
+	st.mu.Unlock()
+	if ok && e.key == key {
+		return e.client, nil
+	}
 	factory := s.Immich
 	if factory == nil {
 		factory = defaultImmich
 	}
-	return factory(cfg.URL, cfg.APIKey)
+	c, err := factory(cfg.URL, cfg.APIKey)
+	if err != nil {
+		return nil, err
+	}
+	st.mu.Lock()
+	st.clients[a.TreeID] = clientEntry{key: key, client: c}
+	st.mu.Unlock()
+	return c, nil
 }
 
 func (s *Server) state() *immichState {
 	s.immichOnce.Do(func() {
-		s.immichCache = &immichState{people: map[int64]peopleEntry{}, seen: map[seenKey]time.Time{}}
+		s.immichCache = &immichState{people: map[int64]peopleEntry{}, seen: map[seenKey]time.Time{}, clients: map[int64]clientEntry{}}
 	})
 	return s.immichCache
 }
@@ -174,6 +203,7 @@ func (st *immichState) forget(tree int64) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	delete(st.people, tree)
+	delete(st.clients, tree)
 	for k := range st.seen {
 		if k.tree == tree {
 			delete(st.seen, k)
@@ -443,8 +473,10 @@ type immichPhoto struct {
 	TakenAt  string `json:"takenAt"`
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
-	// MediaID is set once the photo was imported into the tree.
+	// MediaID is set once the photo is in the tree; Linked tells whether
+	// it is only linked or kept as a copy.
 	MediaID *int64 `json:"mediaId"`
+	Linked  bool   `json:"linked"`
 }
 
 type immichPhotoPage struct {
@@ -490,7 +522,7 @@ func (s *Server) personImmichAssets(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, as.ID)
 	}
 	s.state().markSeen(a.TreeID, ids...)
-	imported, err := s.Store.ImportedImmichAssets(r.Context(), a, ids)
+	inTree, err := s.Store.ImmichAssetsInTree(r.Context(), a, ids)
 	if err != nil {
 		writeStoreError(w, s.Log, err)
 		return
@@ -498,8 +530,8 @@ func (s *Server) personImmichAssets(w http.ResponseWriter, r *http.Request) {
 	out := immichPhotoPage{Photos: []immichPhoto{}, Page: page, HasNext: res.HasNext, Total: res.Total}
 	for _, as := range res.Assets {
 		p := immichPhoto{ID: as.ID, FileName: as.OriginalFileName, TakenAt: as.TakenAt, Width: as.Width, Height: as.Height}
-		if mid, ok := imported[as.ID]; ok {
-			p.MediaID = &mid
+		if in, ok := inTree[as.ID]; ok {
+			p.MediaID, p.Linked = &in.MediaID, in.Linked
 		}
 		out.Photos = append(out.Photos, p)
 	}
@@ -597,29 +629,33 @@ func (s *Server) immichPersonThumbnail(w http.ResponseWriter, r *http.Request) {
 	writeImage(w, img)
 }
 
-type importImmichInput struct {
+// addImmichInput adds photos to a person: linked by default, kept as a
+// copy in GoTree with Copy.
+type addImmichInput struct {
 	AssetIDs []string `json:"assetIds"`
+	Copy     bool     `json:"copy"`
 }
 
-// immichImportResult is the outcome for one asset; Code is an
+// immichAddResult is the outcome for one asset; Code is an
 // immichErrorBody code when it failed.
-type immichImportResult struct {
+type immichAddResult struct {
 	AssetID    string `json:"assetId"`
 	MediaID    int64  `json:"mediaId,omitempty"`
 	Created    bool   `json:"created"`
+	Linked     bool   `json:"linked"`
 	Code       string `json:"code,omitempty"`
 	Permission string `json:"permission,omitempty"`
-	// Preview is true when the original could not be kept (a HEIC or RAW
-	// file, say) and Immich's JPEG preview was imported instead.
+	// Preview is true when a copy could not keep the original (a HEIC or
+	// RAW file, say) and Immich's JPEG preview was stored instead.
 	Preview bool `json:"preview,omitempty"`
 }
 
-func (s *Server) importImmich(w http.ResponseWriter, r *http.Request) {
+func (s *Server) addImmich(w http.ResponseWriter, r *http.Request) {
 	personID, l, c, ok := s.personLinkAndClient(w, r)
 	if !ok {
 		return
 	}
-	var in importImmichInput
+	var in addImmichInput
 	if !decode(w, r, &in) {
 		return
 	}
@@ -627,36 +663,38 @@ func (s *Server) importImmich(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: map[string]string{"assetIds": fmt.Sprintf("choose between 1 and %d photos", maxImport)}})
 		return
 	}
-	results := make([]immichImportResult, 0, len(in.AssetIDs))
+	results := make([]immichAddResult, 0, len(in.AssetIDs))
 	for _, id := range in.AssetIDs {
-		res, err := s.importImmichAsset(r.Context(), actorFrom(r), c, l, personID, id)
+		res, err := s.addImmichAsset(r.Context(), actorFrom(r), c, l, personID, id, in.Copy)
 		if err != nil {
 			status, body := immichErrorInfo(err)
 			if status == 0 {
 				var ve *store.ValidationError
-				if !errors.As(err, &ve) && !errors.Is(err, store.ErrNotFound) {
-					s.Log.Error("immich import", "asset", id, "err", err)
+				if !errors.As(err, &ve) && !errors.Is(err, store.ErrNotFound) && !errors.Is(err, store.ErrSameFileInTree) {
+					s.Log.Error("immich add", "asset", id, "err", err)
 				}
 				body.Code = "import_failed"
 			}
-			res = immichImportResult{AssetID: id, Code: body.Code, Permission: body.Permission}
+			res = immichAddResult{AssetID: id, Code: body.Code, Permission: body.Permission}
 		}
 		results = append(results, res)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
-func (s *Server) importImmichAsset(ctx context.Context, a store.Actor, c immich.Client, l store.ImmichLink, personID int64, id string) (immichImportResult, error) {
+// immichAssetFaces fetches an asset the person l is in, with the faces of
+// everyone linked in the tree.
+func (s *Server) immichAssetFaces(ctx context.Context, a store.Actor, c immich.Client, l store.ImmichLink, id string) (immich.Asset, []store.ImmichFace, error) {
 	if !immich.ValidID(id) {
-		return immichImportResult{}, immich.ErrNotFound
+		return immich.Asset{}, nil, immich.ErrNotFound
 	}
 	as, err := c.Asset(ctx, id)
 	if err != nil {
-		return immichImportResult{}, err
+		return immich.Asset{}, nil, err
 	}
 	links, err := s.Store.ImmichLinks(ctx, a)
 	if err != nil {
-		return immichImportResult{}, err
+		return immich.Asset{}, nil, err
 	}
 	inPhoto := false
 	var faces []store.ImmichFace
@@ -671,18 +709,72 @@ func (s *Server) importImmichAsset(ctx context.Context, a store.Actor, c immich.
 		}
 	}
 	if !inPhoto {
-		return immichImportResult{}, immich.ErrNotFound
+		return immich.Asset{}, nil, immich.ErrNotFound
 	}
+	if as.Type != "" && as.Type != "IMAGE" {
+		return immich.Asset{}, nil, errNotAPhoto
+	}
+	return as, faces, nil
+}
 
-	nm, preview, err := s.fetchImmichFile(ctx, c, as)
+func (s *Server) addImmichAsset(ctx context.Context, a store.Actor, c immich.Client, l store.ImmichLink, personID int64, id string, keepCopy bool) (immichAddResult, error) {
+	as, faces, err := s.immichAssetFaces(ctx, a, c, l, id)
 	if err != nil {
-		return immichImportResult{}, err
+		return immichAddResult{}, err
 	}
-	m, created, err := s.Store.ImportImmichMedia(ctx, a, nm, id, personID, faces)
+	nm, preview := linkedMedia(as), false
+	if keepCopy {
+		if nm, preview, err = s.fetchImmichFile(ctx, c, as); err != nil {
+			return immichAddResult{}, err
+		}
+	}
+	m, created, err := s.Store.AddImmichMedia(ctx, a, nm, id, personID, faces)
 	if err != nil {
-		return immichImportResult{}, err
+		return immichAddResult{}, err
 	}
-	return immichImportResult{AssetID: id, MediaID: m.ID, Created: created, Preview: preview}, nil
+	return immichAddResult{AssetID: id, MediaID: m.ID, Created: created, Linked: m.Linked(), Preview: preview}, nil
+}
+
+// webImages are the photo types browsers show; a linked photo of another
+// type is shown as Immich's JPEG preview.
+var webImages = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true}
+
+// linkedMedia describes an asset to be linked without a file: an empty
+// SHA256 asks the store for a link.
+func linkedMedia(as immich.Asset) store.NewMedia {
+	nm := store.NewMedia{Mime: "image/jpeg", Kind: "image", Size: as.FileSize, OriginalName: immichFileName(as), Orientation: 1}
+	if webImages[as.OriginalMimeType] {
+		nm.Mime = as.OriginalMimeType
+	}
+	w, h := as.Width, as.Height
+	// Immich measures faces on the upright preview, while the size of an
+	// asset may be the sensor's; a face tells which way up the photo is.
+	if len(as.Faces) > 0 {
+		f := as.Faces[0]
+		if f.ImageWidth > 0 && f.ImageHeight > 0 && w != h && (f.ImageWidth > f.ImageHeight) != (w > h) {
+			w, h = h, w
+		}
+	}
+	if w > 0 && h > 0 {
+		nm.Width, nm.Height = &w, &h
+	}
+	nm.TakenAt = immichTakenAt(as.TakenAt)
+	return nm
+}
+
+func immichTakenAt(v string) string {
+	if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+		return t.Format("2006-01-02 15:04:05")
+	}
+	return ""
+}
+
+func immichFileName(as immich.Asset) string {
+	name := filepath.Base(as.OriginalFileName)
+	if name == "." || name == "/" || name == "" {
+		name = as.ID + ".jpg"
+	}
+	return name
 }
 
 // fetchImmichFile stores the original of an asset, or Immich's preview
@@ -690,18 +782,13 @@ func (s *Server) importImmichAsset(ctx context.Context, a store.Actor, c immich.
 func (s *Server) fetchImmichFile(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, bool, error) {
 	nm, preview, err := s.fetchImmichBytes(ctx, c, as)
 	if err == nil && nm.TakenAt == "" {
-		if t, perr := time.Parse(time.RFC3339Nano, as.TakenAt); perr == nil {
-			nm.TakenAt = t.Format("2006-01-02 15:04:05")
-		}
+		nm.TakenAt = immichTakenAt(as.TakenAt)
 	}
 	return nm, preview, err
 }
 
 func (s *Server) fetchImmichBytes(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, bool, error) {
-	name := filepath.Base(as.OriginalFileName)
-	if name == "." || name == "/" || name == "" {
-		name = as.ID + ".jpg"
-	}
+	name := immichFileName(as)
 	o, err := c.Original(ctx, as.ID, s.MaxUpload)
 	if err != nil && !errors.Is(err, immich.ErrTooLarge) {
 		return store.NewMedia{}, false, err
@@ -717,11 +804,15 @@ func (s *Server) fetchImmichBytes(ctx context.Context, c immich.Client, as immic
 	if err != nil {
 		return store.NewMedia{}, false, err
 	}
-	nm, ok, err := s.storeImmichStream(bytes.NewReader(img.Data), strings.TrimSuffix(name, filepath.Ext(name))+".jpg")
+	nm, ok, err := s.storeImmichStream(bytes.NewReader(img.Data), previewName(name))
 	if err == nil && !ok {
 		err = immich.ErrNotImmich
 	}
 	return nm, true, err
+}
+
+func previewName(name string) string {
+	return strings.TrimSuffix(name, filepath.Ext(name)) + ".jpg"
 }
 
 // storeImmichStream saves a photo; ok is false when it is not an image of
@@ -749,8 +840,10 @@ type immichPortraitInput struct {
 	AssetID string `json:"assetId"`
 }
 
-// immichPortrait imports a photo if needed and makes the person's face on
-// it their portrait.
+// immichPortrait adds a photo to the person if needed (linked, unless the
+// tree has it already) and makes their face on it the portrait. For a
+// linked photo the face is also stored as a small JPEG, so the portrait
+// shows while Immich is offline.
 func (s *Server) immichPortrait(w http.ResponseWriter, r *http.Request) {
 	personID, l, c, ok := s.personLinkAndClient(w, r)
 	if !ok {
@@ -761,7 +854,7 @@ func (s *Server) immichPortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := actorFrom(r)
-	res, err := s.importImmichAsset(r.Context(), a, c, l, personID, in.AssetID)
+	res, err := s.addImmichAsset(r.Context(), a, c, l, personID, in.AssetID, false)
 	if err != nil {
 		s.writeImmichError(w, err)
 		return
@@ -775,7 +868,60 @@ func (s *Server) immichPortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := s.Store.SetPortrait(r.Context(), a, personID, pin)
+	if err == nil && pin.RegionID != nil {
+		s.keepFaceCrop(r.Context(), a, mediaID, *pin.RegionID)
+	}
 	s.respond(w, http.StatusOK, p, err)
+}
+
+type copyLinkedResult struct {
+	Media   store.Media `json:"media"`
+	Preview bool        `json:"preview"`
+}
+
+// copyLinkedMedia downloads a linked photo from Immich and keeps it in
+// GoTree from then on, as if it had been added with "keep a copy".
+func (s *Server) copyLinkedMedia(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	a := actorFrom(r)
+	m, err := s.Store.GetMedia(r.Context(), a, id)
+	if err != nil {
+		writeStoreError(w, s.Log, err)
+		return
+	}
+	if !m.Linked() || m.ImmichAssetID == nil {
+		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: map[string]string{"id": "this photo is already kept in GoTree"}})
+		return
+	}
+	c, err := s.immichClient(r.Context(), a)
+	if err != nil {
+		s.writeImmichError(w, err)
+		return
+	}
+	as, err := c.Asset(r.Context(), *m.ImmichAssetID)
+	if err != nil {
+		s.writeImmichError(w, err)
+		return
+	}
+	nm, preview, err := s.fetchImmichFile(r.Context(), c, as)
+	if err != nil {
+		s.writeImmichError(w, err)
+		return
+	}
+	copied, oldKey, err := s.Store.CopyLinkedMedia(r.Context(), a, id, nm)
+	if errors.Is(err, store.ErrSameFileInTree) {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if err != nil {
+		writeStoreError(w, s.Log, err)
+		return
+	}
+	s.removeFiles(oldKey)
+	writeJSON(w, http.StatusOK, copyLinkedResult{Media: copied, Preview: preview})
 }
 
 // containsFold matches names the way spelling variants are compared

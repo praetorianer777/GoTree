@@ -41,7 +41,8 @@ type Asset struct {
 }
 
 // Server is the fake. Change its fields before the first request or under
-// Lock.
+// Lock. Remove an asset from Assets to have it deleted in Immich, set
+// Handler to answer with an outage.
 type Server struct {
 	*httptest.Server
 	sync.Mutex
@@ -174,10 +175,15 @@ func (s *Server) assetJSON(a Asset) map[string]any {
 		}
 		people = append(people, pj)
 	}
+	mime := "image/jpeg"
+	if s.HEIC[a.ID] {
+		mime = "image/heic"
+	}
 	return map[string]any{
-		"id": a.ID, "type": "IMAGE", "originalFileName": a.FileName, "originalMimeType": "image/jpeg",
+		"id": a.ID, "type": "IMAGE", "originalFileName": a.FileName, "originalMimeType": mime,
 		"localDateTime": "2001-07-14T12:00:00.000Z", "fileCreatedAt": "2001-07-14T10:00:00.000Z",
 		"width": a.Width, "height": a.Height, "people": people, "isTrashed": false,
+		"exifInfo": map[string]any{"fileSizeInByte": a.Width * a.Height},
 	}
 }
 

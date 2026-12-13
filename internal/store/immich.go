@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -216,10 +219,16 @@ func (s *Store) ImmichLinks(ctx context.Context, a Actor) (map[string]int64, err
 	return out, rows.Err()
 }
 
-// ImportedImmichAssets maps those of the given Immich asset ids that were
-// imported into the tree to their media.
-func (s *Store) ImportedImmichAssets(ctx context.Context, a Actor, assetIDs []string) (map[string]int64, error) {
-	out := map[string]int64{}
+// ImmichAssetMedia is the medium an Immich asset is in the tree as.
+type ImmichAssetMedia struct {
+	MediaID int64
+	Linked  bool
+}
+
+// ImmichAssetsInTree maps those of the given Immich asset ids that are in
+// the tree, linked or copied, to their media.
+func (s *Store) ImmichAssetsInTree(ctx context.Context, a Actor, assetIDs []string) (map[string]ImmichAssetMedia, error) {
+	out := map[string]ImmichAssetMedia{}
 	if len(assetIDs) == 0 {
 		return out, nil
 	}
@@ -227,18 +236,18 @@ func (s *Store) ImportedImmichAssets(ctx context.Context, a Actor, assetIDs []st
 	for _, id := range assetIDs {
 		args = append(args, id)
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT immich_asset_id, id FROM media m WHERE tree_id = ? AND immich_asset_id IN (`+placeholders(len(assetIDs))+`)`+hiddenMedia(a), args...)
+	rows, err := s.DB.QueryContext(ctx, `SELECT immich_asset_id, id, storage FROM media m WHERE tree_id = ? AND immich_asset_id IN (`+placeholders(len(assetIDs))+`)`+hiddenMedia(a), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id string
+		var id, storage string
 		var mid int64
-		if err := rows.Scan(&id, &mid); err != nil {
+		if err := rows.Scan(&id, &mid, &storage); err != nil {
 			return nil, err
 		}
-		out[id] = mid
+		out[id] = ImmichAssetMedia{MediaID: mid, Linked: storage == StorageImmich}
 	}
 	return out, rows.Err()
 }
@@ -252,32 +261,76 @@ type ImmichFace struct {
 	W, H     float64
 }
 
-// ImportImmichMedia records a photo downloaded from Immich and links it to
-// personID. A file the tree already has is reused (by hash). Immich's
-// faces become face tags once per medium, and each tagged person gets the
-// photo in their gallery.
-func (s *Store) ImportImmichMedia(ctx context.Context, a Actor, in NewMedia, assetID string, personID int64, faces []ImmichFace) (m Media, created bool, err error) {
+// ErrSameFileInTree means a linked photo cannot become a copy because the
+// tree already has the same file as another medium.
+var ErrSameFileInTree = errors.New("the tree already has this file as another photo")
+
+// immichLinkKey is the sha256 column of a linked photo: a hash of the tree
+// and the asset, never of a file, so the tree's unique index holds and
+// the thumbnails cached under it belong to this tree alone.
+func immichLinkKey(treeID int64, assetID string) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "immich-link\x00%d\x00%s", treeID, assetID))
+	return hex.EncodeToString(sum[:])
+}
+
+// AddImmichMedia puts an Immich photo into the tree and links it to
+// personID. With in.SHA256 empty the photo is only linked: GoTree keeps
+// its details but no file. Otherwise in is a stored copy; a file the tree
+// already has is reused (by hash), and a linked medium of the same asset
+// becomes that copy. Immich's faces become face tags once per medium, and
+// each tagged person gets the photo in their gallery.
+func (s *Store) AddImmichMedia(ctx context.Context, a Actor, in NewMedia, assetID string, personID int64, faces []ImmichFace) (m Media, created bool, err error) {
 	if len(faces) > 0 {
 		// The file's own XMP tags would repeat the faces Immich found.
 		in.Regions = nil
 	}
+	linked := in.SHA256 == ""
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		if err := requireInTree(ctx, tx, "persons", personID, a.TreeID); err != nil {
 			return err
 		}
-		id, isNew, err := s.insertMedia(ctx, tx, a, in)
-		if err != nil {
+		var id int64
+		var storage string
+		err := tx.QueryRowContext(ctx, `SELECT id, storage FROM media WHERE tree_id = ? AND immich_asset_id = ? ORDER BY storage = 'immich', id LIMIT 1`,
+			a.TreeID, assetID).Scan(&id, &storage)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		created = isNew
 		var before any
-		if !isNew {
+		switch {
+		case err == nil && (linked || storage == StorageFile):
 			if before, err = s.getMedia(ctx, tx, a, id); err != nil {
 				return err
 			}
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE media SET immich_asset_id = coalesce(immich_asset_id, ?) WHERE id = ?`, assetID, id); err != nil {
-			return err
+		case err == nil:
+			b, err := s.getMedia(ctx, tx, a, id)
+			if err != nil {
+				return err
+			}
+			before = b
+			if err := s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
+				return err
+			}
+		default:
+			if linked {
+				in.SHA256 = immichLinkKey(a.TreeID, assetID)
+			}
+			if id, created, err = s.insertMedia(ctx, tx, a, in); err != nil {
+				return err
+			}
+			if !created {
+				if before, err = s.getMedia(ctx, tx, a, id); err != nil {
+					return err
+				}
+			}
+			storage := StorageFile
+			if linked {
+				storage = StorageImmich
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE media SET immich_asset_id = coalesce(immich_asset_id, ?), storage = CASE WHEN ? THEN ? ELSE storage END WHERE id = ?`,
+				assetID, created, storage, id); err != nil {
+				return err
+			}
 		}
 		var tagged bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM media_regions WHERE media_id = ? AND source = 'immich')`, id).Scan(&tagged); err != nil {
@@ -307,12 +360,81 @@ func (s *Store) ImportImmichMedia(ctx context.Context, a Actor, in NewMedia, ass
 		if m, err = s.getMedia(ctx, tx, a, id); err != nil {
 			return err
 		}
-		if isNew {
+		if before == nil {
 			return s.logChange(ctx, tx, a, "media", id, "create", nil, m)
 		}
 		return s.logChange(ctx, tx, a, "media", id, "update", before, m)
 	})
 	return m, created, err
+}
+
+// storeLinkedCopy turns a linked medium into a stored copy of in.
+func (s *Store) storeLinkedCopy(ctx context.Context, tx *sql.Tx, a Actor, id int64, in NewMedia) error {
+	var other int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ? AND id <> ?`, a.TreeID, in.SHA256, id).Scan(&other)
+	if err == nil {
+		return ErrSameFileInTree
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE media SET sha256 = ?, storage = 'file', mime = ?, size = ?, width = coalesce(?, width), height = coalesce(?, height),
+			orientation = ?, taken_at = CASE WHEN taken_at = '' THEN ? ELSE taken_at END,
+			gps_lat = coalesce(gps_lat, ?), gps_lng = coalesce(gps_lng, ?), updated_at = ?, updated_by = ?
+		WHERE id = ? AND tree_id = ? AND storage = 'immich'`,
+		in.SHA256, in.Mime, in.Size, in.Width, in.Height, max(in.Orientation, 1), in.TakenAt, in.Lat, in.Lng,
+		s.now(), nullID(a.UserID), id, a.TreeID)
+	return err
+}
+
+// CopyLinkedMedia turns a linked photo into a copy kept in GoTree: in is
+// the stored file. It returns the hash the photo had while linked, whose
+// cached thumbnails the caller may delete.
+func (s *Store) CopyLinkedMedia(ctx context.Context, a Actor, id int64, in NewMedia) (m Media, oldKey string, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		before, err := s.getMedia(ctx, tx, a, id)
+		if err != nil {
+			return err
+		}
+		if !before.Linked() {
+			return &ValidationError{Fields: map[string]string{"id": "this photo is already kept in GoTree"}}
+		}
+		if err := s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
+			return err
+		}
+		oldKey = before.SHA256
+		if m, err = s.getMedia(ctx, tx, a, id); err != nil {
+			return err
+		}
+		return s.logChange(ctx, tx, a, "media", id, "update", before, m)
+	})
+	return m, oldKey, err
+}
+
+// SetRegionCrop records the stored face crop of a region on a linked
+// photo. It returns the crop it replaces when no one else uses that file.
+func (s *Store) SetRegionCrop(ctx context.Context, a Actor, mediaID, regionID int64, sha string) (unused []string, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		var old sql.NullString
+		err := tx.QueryRowContext(ctx, `
+			SELECT r.crop_sha256 FROM media_regions r JOIN media m ON m.id = r.media_id
+			WHERE r.id = ? AND r.media_id = ? AND m.tree_id = ?`, regionID, mediaID, a.TreeID).Scan(&old)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE media_regions SET crop_sha256 = ? WHERE id = ?`, sha, regionID); err != nil {
+			return err
+		}
+		if old.Valid && old.String != sha {
+			unused, err = unusedFiles(ctx, tx, []string{old.String})
+		}
+		return err
+	})
+	return unused, err
 }
 
 // ImmichFaceRegion returns the Immich face tag of a person on a medium,

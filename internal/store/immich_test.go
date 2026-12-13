@@ -102,7 +102,7 @@ func TestImmichLinks(t *testing.T) {
 	}
 }
 
-func TestImportImmichMedia(t *testing.T) {
+func TestAddImmichMediaCopies(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
 	a.TokenName = "photo script"
@@ -114,7 +114,7 @@ func TestImportImmichMedia(t *testing.T) {
 		{Name: "Unlinked", X: 0.8, Y: 0.1, W: 0.1, H: 0.1},
 		{PersonID: karl.ID, X: 0.9, Y: 0.9, W: 0.5, H: 0.5},
 	}
-	m, created, err := s.ImportImmichMedia(ctx, a, newMedia(0), "asset-1", anna.ID, faces)
+	m, created, err := s.AddImmichMedia(ctx, a, newMedia(0), "asset-1", anna.ID, faces)
 	if err != nil || !created {
 		t.Fatalf("import: %v %v", created, err)
 	}
@@ -132,13 +132,13 @@ func TestImportImmichMedia(t *testing.T) {
 	if len(m.Links) != 2 {
 		t.Errorf("both tagged people get the photo: %+v", m.Links)
 	}
-	imported, _ := s.ImportedImmichAssets(ctx, a, []string{"asset-1", "asset-2"})
-	if len(imported) != 1 || imported["asset-1"] != m.ID {
-		t.Errorf("imported: %v", imported)
+	inTree, _ := s.ImmichAssetsInTree(ctx, a, []string{"asset-1", "asset-2"})
+	if len(inTree) != 1 || inTree["asset-1"] != (ImmichAssetMedia{MediaID: m.ID}) || m.Linked() {
+		t.Errorf("in tree: %v", inTree)
 	}
 
 	// Importing again, from Karl's page, reuses the medium without new tags.
-	again, created, err := s.ImportImmichMedia(ctx, a, newMedia(0), "asset-1", karl.ID, faces)
+	again, created, err := s.AddImmichMedia(ctx, a, newMedia(0), "asset-1", karl.ID, faces)
 	if err != nil || created || again.ID != m.ID || len(again.Regions) != 3 {
 		t.Errorf("again: %v %v %+v", created, err, again.Regions)
 	}
@@ -147,7 +147,7 @@ func TestImportImmichMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, created, err := s.ImportImmichMedia(ctx, a, newMedia(1), "asset-2", karl.ID, faces[:1])
+	same, created, err := s.AddImmichMedia(ctx, a, newMedia(1), "asset-2", karl.ID, faces[:1])
 	if err != nil || created || same.ID != up.ID {
 		t.Fatalf("dedup by hash: %v %v", created, err)
 	}
@@ -163,8 +163,78 @@ func TestImportImmichMedia(t *testing.T) {
 	if err := s.DB.QueryRow(`SELECT token_name FROM change_log WHERE entity_type = 'media' AND entity_id = ? AND action = 'create'`, m.ID).Scan(&token); err != nil || token != "photo script" {
 		t.Errorf("change log token: %q %v", token, err)
 	}
-	if _, _, err := s.ImportImmichMedia(ctx, a, newMedia(2), "asset-3", 999, nil); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.AddImmichMedia(ctx, a, newMedia(2), "asset-3", 999, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown person: %v", err)
+	}
+}
+
+func TestLinkImmichMediaWithoutAFile(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	anna := mustPerson(t, s, a, "Anna", "Müller")
+	karl := mustPerson(t, s, a, "Karl", "Müller")
+	w, h := 400, 300
+	link := NewMedia{Mime: "image/jpeg", Kind: "image", Size: 1234, OriginalName: "beach.heic", Width: &w, Height: &h, Orientation: 1, TakenAt: "2001-07-14 12:00:00"}
+	faces := []ImmichFace{{PersonID: anna.ID, X: 0.1, Y: 0.1, W: 0.2, H: 0.3}}
+	m, created, err := s.AddImmichMedia(ctx, a, link, "asset-1", anna.ID, faces)
+	if err != nil || !created || !m.Linked() || m.ImmichAssetID == nil || *m.ImmichAssetID != "asset-1" {
+		t.Fatalf("link: %+v %v %v", m, created, err)
+	}
+	if m.SHA256 != immichLinkKey(a.TreeID, "asset-1") || m.OriginalName != "beach.heic" || m.Title != "beach" || len(m.Regions) != 1 {
+		t.Errorf("linked medium: %+v", m)
+	}
+	list, _ := s.ListMedia(ctx, a, "person", anna.ID, 10, 0)
+	if len(list) != 1 || list[0].Storage != StorageImmich {
+		t.Errorf("list: %+v", list)
+	}
+	// Linking again from Karl's page finds the same medium.
+	again, created, err := s.AddImmichMedia(ctx, a, link, "asset-1", karl.ID, nil)
+	if err != nil || created || again.ID != m.ID || len(again.Links) != 2 {
+		t.Errorf("again: %+v %v %v", again, created, err)
+	}
+
+	// A face crop kept for the portrait.
+	crop := strings.Repeat("c", 64)
+	if unused, err := s.SetRegionCrop(ctx, a, m.ID, m.Regions[0].ID, crop); err != nil || len(unused) != 0 {
+		t.Fatalf("crop: %v %v", unused, err)
+	}
+	if r, _ := s.Region(ctx, a, m.ID, m.Regions[0].ID); r.CropSHA256 != crop {
+		t.Errorf("region crop: %+v", r)
+	}
+
+	// Copying turns the link into a stored file, keeping id, tags and links.
+	copied, created, err := s.AddImmichMedia(ctx, a, newMedia(5), "asset-1", anna.ID, faces)
+	if err != nil || created || copied.ID != m.ID || copied.Linked() || copied.SHA256 != newMedia(5).SHA256 || len(copied.Regions) != 1 || len(copied.Links) != 2 {
+		t.Fatalf("copy: %+v %v %v", copied, created, err)
+	}
+	if _, _, err := s.CopyLinkedMedia(ctx, a, m.ID, newMedia(6)); err == nil {
+		t.Error("a copy was copied again")
+	}
+
+	// A second linked photo cannot become a copy of a file the tree has.
+	other, _, err := s.AddImmichMedia(ctx, a, link, "asset-2", anna.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.CopyLinkedMedia(ctx, a, other.ID, newMedia(5)); !errors.Is(err, ErrSameFileInTree) {
+		t.Errorf("same file: %v", err)
+	}
+	conv, oldKey, err := s.CopyLinkedMedia(ctx, a, other.ID, newMedia(7))
+	if err != nil || conv.Linked() || oldKey != other.SHA256 {
+		t.Errorf("convert: %+v %q %v", conv, oldKey, err)
+	}
+
+	// Deleting a linked photo frees its key (thumbnails) and its face crop.
+	third, _, err := s.AddImmichMedia(ctx, a, link, "asset-3", anna.ID, faces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetRegionCrop(ctx, a, third.ID, third.Regions[0].ID, crop); err != nil {
+		t.Fatal(err)
+	}
+	unused, err := s.DeleteMedia(ctx, a, third.ID)
+	if err != nil || len(unused) != 1 || unused[0] != third.SHA256 {
+		t.Errorf("delete keeps the crop the first photo still uses: %v %v", unused, err)
 	}
 }
 
