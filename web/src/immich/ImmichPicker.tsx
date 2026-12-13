@@ -133,6 +133,7 @@ function CandidateList({
                 />
                 <span className="min-w-0">
                   <span className={c.name ? 'block font-medium' : 'block italic'}>{label}</span>
+                  {details.length > 0 && ' '}
                   {details.length > 0 && (
                     <span className="block text-sm text-slate-600 dark:text-slate-400">{details.join(' · ')}</span>
                   )}
