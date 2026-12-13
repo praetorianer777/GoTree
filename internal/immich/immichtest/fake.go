@@ -52,6 +52,9 @@ type Server struct {
 	// FacesInline lists faces with the people of an asset, as Immich
 	// before /faces did; otherwise only /faces has them.
 	FacesInline bool
+	// HEIC lists assets whose original is a HEIC file, which GoTree cannot
+	// show.
+	HEIC map[string]bool
 	// Requests counts calls per path.
 	Requests map[string]int
 	// Handler, when set, answers instead of the fake.
@@ -68,7 +71,7 @@ func New(t testing.TB) *Server {
 			{ID: "33333333-3333-4333-8333-333333333333", Name: "", Hidden: true},
 		},
 		Assets: []Asset{
-			{ID: "aaaaaaaa-0000-4000-8000-000000000001", FileName: "beach.jpg", Width: 400, Height: 300, Faces: []Face{
+			{ID: "aaaaaaaa-0000-4000-8000-000000000001", FileName: "beach.heic", Width: 400, Height: 300, Faces: []Face{
 				{PersonID: "11111111-1111-4111-8111-111111111111", X1: 40, Y1: 30, X2: 120, Y2: 130},
 				{PersonID: "22222222-2222-4222-8222-222222222222", X1: 200, Y1: 60, X2: 280, Y2: 160},
 			}},
@@ -313,6 +316,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		case "original":
 			data := JPEG(a.Width, a.Height, a.ID[len(a.ID)-1])
 			w.Header().Set("Content-Type", "image/jpeg")
+			if s.HEIC[a.ID] {
+				data = []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")
+				w.Header().Set("Content-Type", "image/heic")
+			}
 			w.Header().Set("Content-Length", fmt.Sprint(len(data)))
 			_, _ = w.Write(data)
 		}

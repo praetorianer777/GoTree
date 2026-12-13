@@ -318,3 +318,24 @@ func httptestServerOf(c *client) *httptest.Server {
 	c.t.Fatal("no test server for the client")
 	return nil
 }
+
+func TestImmichImportsThePreviewOfAHEICFile(t *testing.T) {
+	c, fake, anna, _ := setUpImmich(t)
+	fake.Lock()
+	fake.HEIC = map[string]bool{immichBeach: true}
+	fake.Unlock()
+	base := fmt.Sprintf("/api/persons/%d/immich", anna.ID)
+	c.call("PUT", base, map[string]string{"immichPersonId": immichAnna}, http.StatusOK, nil)
+	var imp struct {
+		Results []immichImportResult `json:"results"`
+	}
+	c.call("POST", base+"/import", map[string]any{"assetIds": []string{immichBeach}}, http.StatusOK, &imp)
+	if len(imp.Results) != 1 || !imp.Results[0].Preview || imp.Results[0].MediaID == 0 {
+		t.Fatalf("import: %+v", imp)
+	}
+	var m store.Media
+	c.call("GET", fmt.Sprintf("/api/media/%d", imp.Results[0].MediaID), nil, http.StatusOK, &m)
+	if m.Mime != "image/jpeg" || m.OriginalName != "beach.jpg" || len(m.Regions) != 1 || m.Kind != "image" {
+		t.Errorf("medium: %+v", m)
+	}
+}

@@ -321,7 +321,7 @@ func (c *HTTPClient) image(ctx context.Context, path string, query url.Values) (
 	}
 	defer resp.Body.Close()
 	ct := mediaType(resp.Header.Get("Content-Type"))
-	if !strings.HasPrefix(ct, "image/") {
+	if !imageTypes[ct] {
 		return Image{}, ErrNotImmich
 	}
 	if resp.ContentLength > maxImage {
@@ -336,6 +336,10 @@ func (c *HTTPClient) image(ctx context.Context, path string, query url.Values) (
 	}
 	return Image{ContentType: ct, Data: data}, nil
 }
+
+// imageTypes are the pictures GoTree passes on; SVG, which can carry
+// scripts, is not among them.
+var imageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true, "image/gif": true, "image/avif": true}
 
 func mediaType(v string) string {
 	t, _, err := mime.ParseMediaType(v)

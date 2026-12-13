@@ -265,3 +265,14 @@ func TestFaceRelative(t *testing.T) {
 		t.Error("a face without image size was accepted")
 	}
 }
+
+func TestOnlyRasterImagesArePassedOn(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = io.WriteString(w, `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
+	}))
+	defer ts.Close()
+	if _, err := client(t, ts.URL, "k").PersonThumbnail(context.Background(), "11111111-1111-4111-8111-111111111111"); !errors.Is(err, immich.ErrNotImmich) {
+		t.Errorf("svg: %v", err)
+	}
+}
