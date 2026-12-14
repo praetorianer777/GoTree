@@ -7,6 +7,11 @@
     "logOut": "Abmelden",
     "updateReady": "Eine neue Version von GoTree ist bereit.",
     "reload": "Jetzt neu laden",
+    "reloadAnyway": "Trotzdem neu laden",
+    "later": "Später",
+    "updateHint": "Lade neu, wann es dir passt. GoTree lädt nicht von selbst neu, deine Eingaben gehen also nicht verloren.",
+    "updateUnsaved": "Auf dieser Seite gibt es noch nicht gespeicherte Eingaben. Speichere sie zuerst oder lade trotzdem neu und verwirf sie.",
+    "updateAvailable": "Update verfügbar",
     "gopherCredit": "Logo nach dem Go-Gopher von <author>Renée French</author>, lizenziert unter <license>CC BY 4.0</license>."
   },
   "account": {
