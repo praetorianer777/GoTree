@@ -20,7 +20,16 @@ type User struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Role        string `json:"role"`
+	// Kind is UserKindPerson or UserKindService.
+	Kind string `json:"kind"`
 }
+
+// Account kinds: people sign in with a password; service accounts are apps
+// that only use API tokens.
+const (
+	UserKindPerson  = "person"
+	UserKindService = "service"
+)
 
 // UserRoleAdmin is the role of users who manage the whole instance, such
 // as downloading backups.
@@ -42,6 +51,9 @@ type Session struct {
 	// browser session.
 	TokenID   int64
 	TokenName string
+	// MustChangePassword is set while the user signs in with a password an
+	// administrator chose.
+	MustChangePassword bool
 }
 
 // Actor returns the actor for operations performed in this session.
@@ -60,6 +72,10 @@ var ErrSetupDone = errors.New("setup has already been completed")
 
 // ErrBadCredentials is returned for an unknown user or a wrong password.
 var ErrBadCredentials = errors.New("wrong username or password")
+
+// ErrAccountDisabled is returned for the right password of a disabled
+// account. Only someone who knows the password learns that it is disabled.
+var ErrAccountDisabled = errors.New("this account is disabled")
 
 // SetupInput creates the first administrator and their tree.
 type SetupInput struct {
@@ -125,7 +141,7 @@ func (s *Store) Setup(ctx context.Context, in SetupInput) (User, error) {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO tree_members (tree_id, user_id, role) VALUES (?, ?, 'owner')`, tid, uid); err != nil {
 			return err
 		}
-		u = User{ID: uid, Username: in.Username, DisplayName: in.DisplayName, Role: UserRoleAdmin}
+		u = User{ID: uid, Username: in.Username, DisplayName: in.DisplayName, Role: UserRoleAdmin, Kind: UserKindPerson}
 		return nil
 	})
 	return u, err
@@ -164,14 +180,16 @@ func validUsername(s string) bool {
 // wrong password, so response times do not reveal which usernames exist.
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("gotree-dummy-password"), bcrypt.DefaultCost)
 
-// Authenticate checks a username and password.
+// Authenticate checks a username and password. Service accounts have no
+// password and never pass; invited users have none until they choose one.
 func (s *Store) Authenticate(ctx context.Context, username, password string) (User, error) {
 	var u User
 	var hash string
+	var disabled sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT id, username, display_name, role, password_hash FROM users WHERE username = ?`,
-		strings.TrimSpace(username)).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &hash)
-	if errors.Is(err, sql.ErrNoRows) {
+		SELECT id, username, display_name, role, kind, password_hash, disabled_at FROM users WHERE username = ?`,
+		strings.TrimSpace(username)).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Kind, &hash, &disabled)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && (hash == "" || u.Kind != UserKindPerson)) {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return User{}, ErrBadCredentials
 	}
@@ -180,6 +198,9 @@ func (s *Store) Authenticate(ctx context.Context, username, password string) (Us
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return User{}, ErrBadCredentials
+	}
+	if disabled.Valid {
+		return User{}, ErrAccountDisabled
 	}
 	return u, nil
 }
@@ -233,14 +254,20 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 	var treeID sql.NullInt64
 	var treeRole sql.NullString
 	var lastSeen, expires string
+	// A session whose tree is gone, or that started before the user had any,
+	// falls back to the user's first tree, so being added to a tree takes
+	// effect without signing in again.
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.display_name, u.role, s.tree_id, m.role, s.last_seen_at, s.expires_at
+		SELECT u.id, u.username, u.display_name, u.role, u.kind, u.must_change_password,
+			coalesce(m.tree_id, f.tree_id), coalesce(m.role, f.role), s.last_seen_at, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		LEFT JOIN tree_members m ON m.tree_id = s.tree_id AND m.user_id = s.user_id
-		WHERE s.token_hash = ?`, h).Scan(
-		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role,
-		&treeID, &treeRole, &lastSeen, &expires)
+		LEFT JOIN tree_members f ON f.user_id = s.user_id
+			AND f.tree_id = (SELECT min(tree_id) FROM tree_members WHERE user_id = s.user_id)
+		WHERE s.token_hash = ? AND u.disabled_at IS NULL`, h).Scan(
+		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role, &sess.User.Kind,
+		&sess.MustChangePassword, &treeID, &treeRole, &lastSeen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNotFound
 	}
@@ -252,7 +279,6 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 		_, _ = s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, h)
 		return Session{}, ErrNotFound
 	}
-	// A membership that was removed leaves the session without a tree.
 	if treeRole.Valid {
 		sess.TreeID, sess.TreeRole = treeID.Int64, treeRole.String
 	}

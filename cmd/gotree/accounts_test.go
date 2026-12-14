@@ -42,6 +42,9 @@ func dataDir(t *testing.T) (string, *store.Store, string) {
 	if _, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, created_at, updated_at) VALUES ('ada', 'Ada Example', 'x', '2026-01-01T00:00:00Z', '')`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, kind, disabled_at, created_at, updated_at) VALUES ('diary', 'Voice diary', '', 'service', '2026-01-02T00:00:00Z', '2026-01-01T00:00:00Z', '')`); err != nil {
+		t.Fatal(err)
+	}
 	return dir, st, password
 }
 
@@ -178,6 +181,7 @@ func TestResetPasswordRefuses(t *testing.T) {
 		{"empty stdin", "\n", []string{"reset-password", "ada", "-stdin"}, 1, "no password"},
 		{"too long", strings.Repeat("x", 73), []string{"reset-password", "ada", "-stdin"}, 1, "72 bytes"},
 		{"unknown flag", "", []string{"reset-password", "-force", "ada"}, 2, "not defined"},
+		{"service account", "irrelevant-password\n", []string{"reset-password", "diary", "-stdin"}, 1, "service account"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -220,13 +224,14 @@ func TestUsersCommand(t *testing.T) {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
 	}
 	lines := strings.Split(strings.TrimSpace(r.stdout), "\n")
-	if len(lines) != 3 {
+	if len(lines) != 4 {
 		t.Fatalf("output:\n%s", r.stdout)
 	}
 	for i, want := range [][]string{
-		{"USERNAME", "NAME", "ROLE", "LAST SIGN-IN"},
-		{"ada", "Ada Example", "user", "never"},
-		{"admin", "-", "admin", "2026-12-01 09:30 UTC"},
+		{"USERNAME", "NAME", "KIND", "ROLE", "STATUS", "LAST SIGN-IN"},
+		{"ada", "Ada Example", "person", "user", "active", "never"},
+		{"admin", "-", "person", "admin", "active", "2026-12-01 09:30 UTC"},
+		{"diary", "Voice diary", "service", "user", "disabled", "never"},
 	} {
 		for _, w := range want {
 			if !strings.Contains(lines[i], w) {

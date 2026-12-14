@@ -67,6 +67,7 @@ export async function uploadFile<T>(path: string, file: File, extra: Record<stri
 export const getJSON = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal)
 export const postJSON = <T>(path: string, body?: unknown) => request<T>('POST', path, body)
 export const putJSON = <T>(path: string, body: unknown) => request<T>('PUT', path, body)
+export const patchJSON = <T>(path: string, body: unknown) => request<T>('PATCH', path, body)
 export const del = (path: string) => request<void>('DELETE', path)
 /** PUTs a text body as it is, e.g. a transcript file. */
 export const putText = <T>(path: string, text: string) => request<T>('PUT', path, text, undefined, true)
@@ -84,12 +85,16 @@ export interface User {
   username: string
   displayName: string
   role: 'admin' | 'user'
+  /** A person signs in; a service account is an app that only uses API tokens. */
+  kind: 'person' | 'service'
 }
 
 export interface AuthState {
   setupRequired: boolean
   user: User | null
   tree: { id: number; name: string; role: 'owner' | 'editor' | 'viewer' } | null
+  /** Signed in with a password an administrator chose; a new one comes first. */
+  passwordChangeRequired?: boolean
 }
 
 export const getAuthState = (signal?: AbortSignal) => getJSON<AuthState>('/auth/state', signal)

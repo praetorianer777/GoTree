@@ -17,11 +17,36 @@ and the versioning [Semantic Versioning](https://semver.org/).
   sign-in. README section "Lost password" (#93).
 - Accounts remember when they last signed in; for earlier sign-ins the newest live session is
   taken (#93).
+- Settings → Users for administrators: list accounts with their trees, roles, status and last
+  sign-in; create users with a temporary password (replaced by the user after signing in) or a
+  single-use invitation link (7 days); change display name and administrator role; reset a password
+  to a temporary one or with a reset link (72 hours; the old password stops at once), signing the
+  user out everywhere; disable and enable accounts (sessions end, API tokens stop until enabled
+  again, signing in says the account is disabled); delete accounts. The last active administrator
+  cannot be demoted, disabled or deleted, nobody disables or deletes themselves, and the last owner
+  of a tree cannot be deleted (#94).
+- Service accounts for apps such as a voice diary: created by administrators, listed apart from
+  people, members of trees as editor or viewer, no password and no sign-in, working only through API
+  tokens an administrator creates for them (shown once). Disabling or deleting one stops all its
+  tokens; its changes are logged under the account and token name. `gotree users` shows the kind
+  and status, and `gotree reset-password` refuses service accounts (#94).
+- Settings → Members of … (the tree) for its owners (and administrators): add existing accounts by
+  username as owner, editor or viewer, change roles, remove members; a tree always keeps an owner
+  (#94).
+- Settings → Account for everyone: change the display name and the password (current password
+  needed, other sessions signed out) and sign out all other sessions (#94).
+- API: `/api/users`, `/api/account`, `/api/trees/{id}/members` and `/api/auth/links/{token}`,
+  described in the OpenAPI document. Account and member management needs a browser session; API
+  tokens get 403. Changes to accounts and members are written to the change log; account changes
+  have no tree there (#94).
 
 ### Changed
 
 - An unknown command such as `gotree reset-pasword` is an error instead of starting the server
   (#93).
+- A session whose tree membership is gone, or that started before the user belonged to any tree,
+  now uses the user's first tree, so being added to a tree takes effect without signing in again
+  (#94).
 
 ## [0.3.0] - 2026-12-14
 
