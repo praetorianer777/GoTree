@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { AuthGate } from './auth/AuthGate'
+import { SetPasswordPage } from './auth/SetPasswordPage'
 import { Layout } from './components/Layout'
 import { ChartPage } from './pages/ChartPage'
 import { Dashboard } from './pages/Dashboard'
@@ -32,6 +33,7 @@ export function App() {
     <Routes>
       {/* Visitors with a share link have no account, so this sits outside the gate. */}
       <Route path="share/:token/*" element={<ShareApp />} />
+      <Route path="set-password/:token" element={<SetPasswordPage />} />
       <Route path="*" element={<AuthedApp />} />
     </Routes>
   )

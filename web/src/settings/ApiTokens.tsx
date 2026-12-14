@@ -120,7 +120,7 @@ function describe(t: TFunction, tok: ApiToken): string {
   ].join(' · ')
 }
 
-function CreatedToken({ token, onDone }: { token: ApiToken; onDone: () => void }) {
+export function CreatedToken({ token, onDone }: { token: ApiToken; onDone: () => void }) {
   const { t } = useTranslation()
   const id = useId()
   const [copied, setCopied] = useState(false)

@@ -1,5 +1,14 @@
-import { del, getJSON, postJSON, putJSON, putText, uploadFile } from './client'
+import { del, getJSON, patchJSON, postJSON, putJSON, putText, uploadFile, type AuthState } from './client'
 import type {
+  Account,
+  AccountLink,
+  LinkInfo,
+  Member,
+  NewUserInput,
+  ServiceToken,
+  TreeRole,
+  UserPatch,
+  UserSummary,
   ApiToken,
   ApiTokenInput,
   EventInput,
@@ -270,3 +279,35 @@ export const immichPortrait = (personId: number, assetId: string) =>
   postJSON<Person>(`/persons/${personId}/immich/portrait`, { assetId })
 export const immichFaceUrl = (immichPersonId: string) => `/api/immich/people/${immichPersonId}/thumbnail`
 export const immichPreviewUrl = (assetId: string) => `/api/immich/assets/${assetId}/preview`
+
+export const listUsers = (signal?: AbortSignal) => getJSON<UserSummary[]>('/users', signal)
+export const createUser = (input: NewUserInput) =>
+  postJSON<{ user: UserSummary; link?: AccountLink }>('/users', input)
+export const updateUser = (id: number, patch: UserPatch) => patchJSON<UserSummary>(`/users/${id}`, patch)
+export const deleteUser = (id: number) => del(`/users/${id}`)
+export const resetUserPassword = (id: number, input: { password: string } | { link: true }) =>
+  postJSON<{ link?: AccountLink }>(`/users/${id}/password`, input)
+export const listServiceTokens = (id: number, signal?: AbortSignal) =>
+  getJSON<ServiceToken[]>(`/users/${id}/tokens`, signal)
+export const createServiceToken = (id: number, input: ApiTokenInput & { treeId: number }) =>
+  postJSON<ServiceToken>(`/users/${id}/tokens`, input)
+export const revokeServiceToken = (id: number, tokenId: number) => del(`/users/${id}/tokens/${tokenId}`)
+
+export const getAccount = (signal?: AbortSignal) => getJSON<Account>('/account', signal)
+export const updateAccount = (displayName: string) => patchJSON<Account>('/account', { displayName })
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  postJSON<void>('/account/password', { currentPassword, newPassword })
+export const signOutOtherSessions = () => postJSON<{ signedOut: number }>('/account/sign-out-others')
+
+export const getAccountLink = (token: string, signal?: AbortSignal) =>
+  getJSON<LinkInfo>(`/auth/links/${encodeURIComponent(token)}`, signal)
+export const redeemAccountLink = (token: string, password: string) =>
+  postJSON<AuthState>(`/auth/links/${encodeURIComponent(token)}`, { password })
+
+export const listMembers = (treeId: number, signal?: AbortSignal) =>
+  getJSON<Member[]>(`/trees/${treeId}/members`, signal)
+export const addMember = (treeId: number, username: string, role: TreeRole) =>
+  postJSON<Member>(`/trees/${treeId}/members`, { username, role })
+export const setMemberRole = (treeId: number, userId: number, role: TreeRole) =>
+  patchJSON<Member>(`/trees/${treeId}/members/${userId}`, { role })
+export const removeMember = (treeId: number, userId: number) => del(`/trees/${treeId}/members/${userId}`)

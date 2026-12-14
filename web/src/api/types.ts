@@ -960,3 +960,74 @@ export interface ImmichAddResult {
   permission?: string
   preview?: boolean
 }
+
+export type TreeRole = 'owner' | 'editor' | 'viewer'
+export type UserKind = 'person' | 'service'
+export type LinkPurpose = 'invite' | 'reset'
+
+export interface UserSummary {
+  id: number
+  username: string
+  displayName: string
+  role: 'admin' | 'user'
+  kind: UserKind
+  createdAt: string
+  lastLoginAt: string | null
+  disabledAt: string | null
+  mustChangePassword: boolean
+  pendingLink: { purpose: LinkPurpose; expiresAt: string; expired: boolean } | null
+  trees: { id: number; name: string; role: TreeRole }[]
+}
+
+/** A single-use link to choose a password; the token is only known once. */
+export interface AccountLink {
+  token: string
+  purpose: LinkPurpose
+  expiresAt: string
+}
+
+export interface NewUserInput {
+  username: string
+  displayName: string
+  kind: UserKind
+  role: 'admin' | 'user'
+  password: string
+  invite: boolean
+  treeRole: TreeRole | ''
+}
+
+export interface UserPatch {
+  displayName?: string
+  role?: 'admin' | 'user'
+  disabled?: boolean
+}
+
+export interface ServiceToken extends ApiToken {
+  treeId: number
+  treeName: string
+}
+
+export interface Account {
+  id: number
+  username: string
+  displayName: string
+  role: 'admin' | 'user'
+  kind: UserKind
+  mustChangePassword: boolean
+  otherSessions: number
+}
+
+export interface LinkInfo {
+  purpose: LinkPurpose
+  username: string
+  displayName: string
+}
+
+export interface Member {
+  userId: number
+  username: string
+  displayName: string
+  kind: UserKind
+  role: TreeRole
+  disabled: boolean
+}

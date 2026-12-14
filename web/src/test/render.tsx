@@ -30,7 +30,7 @@ type Handler = Reply | ((body: unknown) => Reply)
 
 export const loggedInState: AuthState = {
   setupRequired: false,
-  user: { id: 1, username: 'admin', displayName: '', role: 'admin' },
+  user: { id: 1, username: 'admin', displayName: '', role: 'admin', kind: 'person' },
   tree: { id: 1, name: 'Weber family', role: 'owner' },
 }
 

@@ -38,14 +38,26 @@ Some things only work with a signed-in browser session, never with a token:
 - creating, listing and revoking tokens (`/api/tokens`), so a leaked token cannot make more;
 - the backup download (`/api/backup`), because it covers the whole instance, password hashes
   included; use `GET /api/export/gedcom` and the media endpoints to back up a tree from a script;
-- owner-only actions such as share links, because a token acts at most as an editor.
+- owner-only actions such as share links, because a token acts at most as an editor;
+- accounts and members (`/api/users`, `/api/account`, `/api/trees/{id}/members`).
+
+### Service accounts
+
+An app that runs on its own, such as a voice diary on a phone, is better off with a **service
+account** than with a token of a person: it shows up in the change log under its own name, and it
+keeps working when that person leaves. An administrator creates it under **Settings → Users → New
+service account**, gives it access to a tree as editor or viewer, and creates its tokens there
+(`POST /api/users/{id}/tokens` with a `treeId`). A service account has no password and cannot sign
+in; it only works through its tokens, which behave like everyone else's. Disabling the account stops
+all of its tokens until it is enabled again; deleting it removes them. Changes made by it are logged
+under the account and the token name.
 
 ### Errors and throttling
 
 | Status | Meaning |
 | ------ | ------- |
-| 401 | The token is unknown, expired or revoked. |
-| 403 | The token may not do this, e.g. a read token writing, or any token calling `/api/tokens` or `/api/backup`. |
+| 401 | The token is unknown, expired or revoked, or its account is disabled. |
+| 403 | The token may not do this, e.g. a read token writing, or any token calling `/api/tokens`, `/api/backup` or `/api/users`. |
 | 422 | Invalid input; `fields` names each invalid field. |
 | 429 | Too many failed token attempts from this address; wait for `Retry-After` seconds. |
 

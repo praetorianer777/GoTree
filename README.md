@@ -84,10 +84,31 @@ address, so the limit then applies to all clients together.
 
 Behind a reverse proxy, allow request bodies as large as the upload limit.
 
+### Users and members
+
+Administrators manage accounts under **Settings → Users**: create a user with a temporary password
+(they choose their own after signing in) or an invitation link (single use, valid 7 days), change
+display names and roles, reset a password (a temporary one, or a reset link valid 72 hours, which
+also stops the old password), disable and enable accounts, and delete them. A disabled account is
+signed out everywhere and its API tokens stop working until it is enabled again. GoTree sends no
+e-mail: pass the link on yourself. The last active administrator cannot be demoted, disabled or
+deleted, nobody can disable or delete themselves, and an account that is the last owner of a tree
+cannot be deleted until the tree has another owner.
+
+**Service accounts** are for apps such as a voice diary: they cannot sign in and only work through
+API tokens an administrator creates for them under Settings → Users
+([docs/api.md](docs/api.md#service-accounts)).
+
+The owners of a tree add existing accounts to it under **Settings → Members of …** as owner, editor or
+viewer, change their roles and remove them; a tree always keeps an owner. Everyone changes their own
+display name and password and signs out their other devices under **Settings → Account**. Changes to
+accounts and members are recorded in the change log.
+
 ### Lost password
 
-GoTree has no "forgot password" e-mail. Whoever runs the server resets a password with the binary
-itself, while GoTree keeps running:
+GoTree has no "forgot password" e-mail. An administrator can reset a password under Settings →
+Users. When that is not possible, for example because the administrator's own password is lost,
+whoever runs the server resets it with the binary itself, while GoTree keeps running:
 
 ```bash
 docker compose exec gotree /gotree reset-password admin   # Docker Compose
@@ -98,9 +119,10 @@ It asks for the new password twice without showing it; scripts pipe it in with `
 (`--stdin` reads the first line). The password is never taken as an argument, where it would land
 in the shell history. The same rules as at setup apply (at least 10 characters). The user is
 signed out everywhere; their API tokens keep working. `--admin` also makes them an administrator,
-for when no administrator is left.
+for when no administrator is left. Service accounts have no password and are refused.
 
-`gotree users` lists the usernames with their role and last sign-in, to find the right name:
+`gotree users` lists the usernames with their kind (person or service), role, status and last
+sign-in, to find the right name:
 
 ```bash
 docker compose exec gotree /gotree users
