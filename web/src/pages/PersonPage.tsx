@@ -22,6 +22,7 @@ import { NotFound } from './NotFound'
 import { CitationText } from '../sources/CitationEditor'
 import { Avatar } from '../media/Avatar'
 import { Gallery } from '../media/Gallery'
+import { PersonImmich } from '../immich/PersonImmich'
 import { UploadButton } from '../media/UploadButton'
 import { FindingList } from '../quality/FindingList'
 import { ResearchPanel } from '../research/ResearchPanel'
@@ -248,6 +249,8 @@ export function PersonPage() {
           <Section title={t('media.section')} actions={<UploadButton owner={{ entityType: 'person', entityId: p.id }} />}>
             <Gallery owner={{ entityType: 'person', entityId: p.id }} />
           </Section>
+
+          <PersonImmich personId={p.id} name={name} />
 
           <Section title={t('story.forPerson')}>
             <PersonStories person={{ ...p, birthDate: '', deathDate: '' }} />

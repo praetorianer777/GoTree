@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -25,9 +26,13 @@ type Server struct {
 	// Frontend is the built SPA (web/dist); see web.Dist.
 	Frontend fs.FS
 	Log      *slog.Logger
+	// Immich makes the Immich client; nil means the real one.
+	Immich ImmichFactory
 
 	throttle      *loginThrottle
 	tokenThrottle *loginThrottle
+	immichOnce    sync.Once
+	immichCache   *immichState
 }
 
 // Handler builds the complete HTTP handler.
@@ -87,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 			s.heirloomRoutes(r)
 			s.storyRoutes(r)
 			s.statsRoutes(r)
+			s.immichRoutes(r)
 		})
 
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {

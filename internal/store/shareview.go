@@ -87,8 +87,12 @@ func (s *Store) descendantsWithPartners(ctx context.Context, a Actor, root int64
 	return out, nil
 }
 
+// ref keeps the portrait of people shown in full only; a visitor loads it
+// through SharePortrait, never through the media endpoints.
 func (sc *shareScope) ref(r PersonRef) PersonRef {
-	r.Portrait = nil
+	if !sc.full(r.ID) {
+		r.Portrait = nil
+	}
 	if sc.reduced(r.ID) {
 		r.BirthDate, r.DeathDate = "", ""
 	}
@@ -222,7 +226,9 @@ func (s *Store) SharePerson(ctx context.Context, sh Share, id int64) (PersonDeta
 	if err != nil {
 		return PersonDetail{}, err
 	}
-	d.Portrait = nil
+	if !sc.full(id) {
+		d.Portrait = nil
+	}
 	d.CreatedAt, d.UpdatedAt = "", ""
 	if sc.reduced(id) {
 		d.NamePrefix, d.NameSuffix, d.Nickname, d.Notes = "", "", "", ""
@@ -452,4 +458,33 @@ func (s *Store) onThisDay(ctx context.Context, a Actor, month, day int, show fun
 	}
 	sort.SliceStable(rep.Events, func(i, j int) bool { return rep.Events[i].Year < rep.Events[j].Year })
 	return rep, err
+}
+
+// SharePortrait returns the portrait photo of a person the link shows in
+// full, and the face tag it is cropped to (0 for none).
+func (s *Store) SharePortrait(ctx context.Context, sh Share, id int64) (Media, int64, error) {
+	sc, err := s.scopeOf(ctx, sh)
+	if err != nil {
+		return Media{}, 0, err
+	}
+	if !sc.full(id) {
+		return Media{}, 0, ErrNotFound
+	}
+	var mediaID, regionID sql.NullInt64
+	err = s.DB.QueryRowContext(ctx, `SELECT portrait_media_id, portrait_region_id FROM persons WHERE id = ? AND tree_id = ?`,
+		id, sh.Actor.TreeID).Scan(&mediaID, &regionID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !mediaID.Valid) {
+		return Media{}, 0, ErrNotFound
+	}
+	if err != nil {
+		return Media{}, 0, err
+	}
+	m, err := s.GetMedia(ctx, sh.Actor, mediaID.Int64)
+	if err != nil {
+		return Media{}, 0, err
+	}
+	if m.Kind != "image" {
+		return Media{}, 0, ErrNotFound
+	}
+	return m, regionID.Int64, nil
 }

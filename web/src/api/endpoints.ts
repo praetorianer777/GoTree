@@ -53,6 +53,13 @@ import type {
   StoryInput,
   StoryRef,
   Stats,
+  ImmichSettings,
+  ImmichTestResult,
+  ImmichLink,
+  PersonImmich,
+  ImmichCandidates,
+  ImmichPhotoPage,
+  ImmichAddResult,
 } from './types'
 
 const qs = (params: Record<string, string | number>) =>
@@ -154,6 +161,7 @@ export const shareApi = (token: string) => {
       getJSON<DayReport>(`${base}/onthisday?${qs({ month, day })}`, signal),
     personStories: (id: number, signal?: AbortSignal) => getJSON<StoryRef[]>(`${base}/persons/${id}/stories`, signal),
     story: (id: number, signal?: AbortSignal) => getJSON<Story>(`${base}/stories/${id}`, signal),
+    portraitUrl: (personId: number, size: 128 | 256) => `/api${base}/persons/${personId}/portrait?size=${size}`,
   }
 }
 
@@ -221,3 +229,27 @@ export const deleteStory = (id: number) => del(`/stories/${id}`)
 export const getStats = (signal?: AbortSignal) => getJSON<Stats>('/stats', signal)
 export const getMapData = (scope: 'all' | 'ancestors' | 'descendants', root: number | null, signal?: AbortSignal) =>
   getJSON<MapData>(`/map?${qs({ scope, root: root ?? 0 })}`, signal)
+
+export const getImmichSettings = (signal?: AbortSignal) => getJSON<ImmichSettings>('/immich/settings', signal)
+export const saveImmichSettings = (input: { url: string; apiKey: string }) =>
+  putJSON<ImmichSettings>('/immich/settings', input)
+export const deleteImmichSettings = () => del('/immich/settings')
+export const testImmich = () => postJSON<ImmichTestResult>('/immich/test')
+export const getPersonImmich = (personId: number, signal?: AbortSignal) =>
+  getJSON<PersonImmich>(`/persons/${personId}/immich`, signal)
+export const listImmichCandidates = (personId: number, q: string, limit: number, signal?: AbortSignal) =>
+  getJSON<ImmichCandidates>(`/persons/${personId}/immich/candidates?${qs({ q, limit })}`, signal)
+export const linkImmich = (personId: number, immichPersonId: string) =>
+  putJSON<ImmichLink>(`/persons/${personId}/immich`, { immichPersonId })
+export const unlinkImmich = (personId: number) => del(`/persons/${personId}/immich`)
+export const listImmichPhotos = (personId: number, page: number, size: number, signal?: AbortSignal) =>
+  getJSON<ImmichPhotoPage>(`/persons/${personId}/immich/assets?${qs({ page, size })}`, signal)
+/** Adds photos to the person: linked by default, kept as a copy in GoTree with copy. */
+export const addImmichPhotos = (personId: number, assetIds: string[], copy: boolean) =>
+  postJSON<{ results: ImmichAddResult[] }>(`/persons/${personId}/immich/add`, { assetIds, copy })
+export const copyLinkedMedia = (mediaId: number) =>
+  postJSON<{ media: Media; preview: boolean }>(`/immich/media/${mediaId}/copy`)
+export const immichPortrait = (personId: number, assetId: string) =>
+  postJSON<Person>(`/persons/${personId}/immich/portrait`, { assetId })
+export const immichFaceUrl = (immichPersonId: string) => `/api/immich/people/${immichPersonId}/thumbnail`
+export const immichPreviewUrl = (assetId: string) => `/api/immich/assets/${assetId}/preview`

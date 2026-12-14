@@ -53,6 +53,14 @@ Behind a reverse proxy, allow request bodies as large as the upload limit.
 The migration map loads its background tiles from openstreetmap.org in the browser; everything
 else GoTree shows comes from your own server.
 
+### Immich
+
+GoTree can show the photos of a person from your own [Immich](https://immich.app) and add the ones
+you choose, with Immich's face boxes as face tags. Added photos stay in Immich and are linked, not
+copied, unless you ask GoTree to keep a copy; backups contain only their details. Set the address and a read-only API key
+under **Settings → Immich**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
+how to set the key from a file with curl.
+
 ### Backup and restore
 
 Everything lives in the data directory: the database `gotree.db` and `media/` with the uploaded

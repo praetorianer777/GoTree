@@ -9,6 +9,24 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Immich: link people in the tree to people in a self-hosted Immich and add their photos. The
+  tree's owner or an admin sets the address and an API key under Settings → Immich (or with curl
+  from a file); the key stays on the server, only its last four characters are shown, and a new
+  address needs the key again. The key needs only `person.read`, `asset.read`, `face.read`,
+  `asset.view` and `asset.download` (`server.about` optionally), and "Test connection" lists any
+  that are missing. On the person page, "Link to Immich" picks the person by face, with likely
+  matches by name and birth date first; "Photos in Immich" shows their photos a page at a time,
+  loaded through GoTree, so Immich need not be reachable from the browser. "Add to this person"
+  links chosen photos: GoTree keeps their details and Immich's face boxes of every linked person as
+  face tags, but no file, and shows them everywhere through its own endpoints, caching thumbnails
+  up to 512 px. "Keep a copy in GoTree", when adding or later on the photo's page, stores the
+  original (or Immich's preview for HEIC and RAW files) like an upload. "Use as portrait" takes the
+  Immich face crop and keeps it as a small file, so tree cards show faces while Immich is offline.
+  When Immich cannot give a photo it reads "Not available in Immich right now" with retry and
+  unlink; unlinking never deletes anything in Immich. Share links show the portraits of people they
+  show in full, linked ones fetched by GoTree, and never see Immich. Backups and GEDCOM archives
+  keep linked photos as references without their files (`_IMMICH`). Changes are logged with the API
+  token name when one was used (#59)
 - Stories: an optional `externalId` (up to 200 characters, unique within the tree) that companion
   apps can give a story, returned with every story. `PUT /api/stories/by-external/{externalId}`
   creates the story or replaces it, so an app can send it again after a lost response without

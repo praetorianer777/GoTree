@@ -69,6 +69,9 @@
     },
     {
       "name": "API tokens"
+    },
+    {
+      "name": "Immich"
     }
   ],
   "paths": {
@@ -1593,6 +1596,349 @@
         }
       }
     },
+    "/api/immich/assets/{assetID}/preview": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Preview of an Immich photo",
+        "description": "Proxied from Immich, for photos of people linked in the tree only.",
+        "parameters": [
+          {
+            "name": "assetID",
+            "in": "path",
+            "required": true,
+            "description": "Immich asset id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image, as Immich sent it (JPEG, WebP or PNG).",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/immich/people/{immichID}/thumbnail": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Face thumbnail of an Immich person",
+        "description": "Proxied from Immich. Editors may see anyone (for the link picker), viewers only people linked in the tree.",
+        "parameters": [
+          {
+            "name": "immichID",
+            "in": "path",
+            "required": true,
+            "description": "Immich person id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image, as Immich sent it (JPEG, WebP or PNG).",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/immich/settings": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "The tree's Immich settings",
+        "description": "Whether Immich is set up, and which permissions an Immich API key needs. The address and the last four characters of the key are only returned to the tree's owner and instance admins; the key itself is never returned.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Set the Immich address and API key",
+        "description": "Owner of the tree or instance admin, with a session cookie only (a bearer token gets 403). The address must be http or https; a trailing `/api` is dropped. An empty `apiKey` keeps the stored key, but only for the same address. Surrounding whitespace in the key is ignored, so it can come straight from a file:\n\n```sh\njq -n --arg url http://immich:2283 --rawfile key immich.key '{url: $url, apiKey: $key}' |\n  curl -fsS -b cookies.txt -X PUT -H 'Content-Type: application/json' --data-binary @- \"$GOTREE/api/immich/settings\"\n```",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImmichSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Remove the Immich settings",
+        "description": "Owner or admin, session cookie only. Links and imported photos stay.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/immich/test": {
+      "post": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Test the connection",
+        "description": "Owner or admin, session cookie only. Checks that the stored address answers like Immich, that the key is accepted, and which needed permissions it lacks. `version` needs the optional `server.about` permission.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/immich/media/{id}/copy": {
+      "post": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Keep a copy of a linked photo",
+        "description": "Editors. Downloads a photo linked from Immich (or Immich's JPEG preview for HEIC or RAW) and keeps it in GoTree from now on; the medium keeps its id, face tags and links. 409 when the tree already has the same file as another medium.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "media": {
+                      "$ref": "#/components/schemas/Media"
+                    },
+                    "preview": {
+                      "type": "boolean",
+                      "description": "Immich's preview was stored instead of the original."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The tree already has this file as another photo, or Immich is not set up (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "502": {
+            "description": "Immich could not be reached or refused (`code` says why).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/import/gedcom": {
       "post": {
         "tags": [
@@ -2325,7 +2671,8 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           }
-        }
+        },
+        "description": "A photo linked from Immich (`storage`: `immich`) comes from Immich through GoTree: thumbnails up to 512 px are cached on the server, larger ones and the original are fetched each time (the original as Immich's JPEG preview when browsers cannot show it). When Immich cannot give it the answer is an `ImmichError` (502, or 404 with `immich_not_found`)."
       }
     },
     "/api/media/{id}/links": {
@@ -2577,7 +2924,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "description": "A photo linked from Immich (`storage`: `immich`) comes from Immich through GoTree: thumbnails up to 512 px are cached on the server, larger ones and the original are fetched each time (the original as Immich's JPEG preview when browsers cannot show it). When Immich cannot give it the answer is an `ImmichError` (502, or 404 with `immich_not_found`)."
       }
     },
     "/api/onthisday": {
@@ -2871,6 +3219,489 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/persons/{id}/immich": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Immich link of a person",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonImmich"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Link a person to an Immich person",
+        "description": "Replaces an earlier link of the person. An Immich person can be linked to only one person per tree (409 otherwise).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "immichPersonId"
+                ],
+                "properties": {
+                  "immichPersonId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "409": {
+            "description": "Already linked to someone else, or Immich is not set up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Unlink a person from Immich",
+        "description": "Imported photos stay.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/persons/{id}/immich/assets": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Photos of a linked person in Immich",
+        "description": "Newest first, a page at a time. `mediaId` marks photos already imported into the tree.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 24,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichPhotoPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{id}/immich/candidates": {
+      "get": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Immich people to link, likely matches first",
+        "description": "Editors only. Ranked by name (spelling variants count) and birth date; unnamed people last. `q` filters by name.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 48,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichCandidates"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{id}/immich/add": {
+      "post": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Add Immich photos to a person",
+        "description": "Editors. Without `copy` the photos are linked: GoTree records the asset id, file name, type, size, dimensions, date and face tags but stores no file, and shows the photo through `/api/media/{id}/thumb` and `/api/media/{id}/file` from Immich. With `copy` each original (or, for files GoTree cannot show such as HEIC or RAW, Immich's JPEG preview) is stored in the media store, deduplicated by content, and a linked medium of the same asset becomes that copy. A photo already in the tree is reused. Immich's face boxes of every person linked in the tree become face tags, once per person on the medium. Each result reports its own success or failure.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "assetIds"
+                ],
+                "properties": {
+                  "assetIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "copy": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Keep a copy in GoTree instead of linking."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ImmichAddResult"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{id}/immich/portrait": {
+      "post": {
+        "tags": [
+          "Immich"
+        ],
+        "summary": "Use the Immich face crop as portrait",
+        "description": "Editors. Adds the photo to the person if the tree does not have it yet (linked), and makes the person's face on it their portrait. For a linked photo the face is also stored as a small JPEG, so the portrait shows while Immich is offline.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "assetId"
+                ],
+                "properties": {
+                  "assetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Immich is not set up for this tree (`code`: `immich_not_configured`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Immich failed: unreachable, rejected the key, lacks a permission or answered unexpectedly. `code` says which; `permission` names a missing Immich key permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichError"
+                }
+              }
+            }
           }
         }
       }
@@ -4251,6 +5082,61 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/share/{token}/persons/{id}/portrait": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "Portrait of a shared person",
+        "description": "The portrait (JPEG) of someone the link shows in full; others are 404. Photos linked from Immich are fetched by GoTree; the visitor never learns of Immich, and when Immich cannot give the photo the answer is 404.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                128,
+                256
+              ],
+              "default": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The portrait",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -7170,6 +8056,250 @@
           }
         }
       },
+      "ImmichAddResult": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mediaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "False when the tree already had the file."
+          },
+          "code": {
+            "type": "string",
+            "description": "Why it failed, as in ImmichError, or `import_failed`."
+          },
+          "permission": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "A copy could not keep the original and stored Immich's JPEG preview instead."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "The photo is linked, not copied."
+          }
+        }
+      },
+      "ImmichCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "description": "0-1; from 0.6 on a likely match."
+          },
+          "linkedTo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ImmichCandidates": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImmichCandidate"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "ImmichError": {
+        "type": "object",
+        "required": [
+          "error",
+          "code"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "immich_not_configured",
+              "immich_permission",
+              "immich_unauthorized",
+              "immich_unreachable",
+              "immich_not_found",
+              "immich_too_large",
+              "immich_redirect",
+              "immich_not_immich",
+              "immich_error"
+            ]
+          },
+          "permission": {
+            "type": "string",
+            "description": "The Immich key permission that is missing, e.g. `asset.view` (with `immich_permission`)."
+          }
+        }
+      },
+      "ImmichLink": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "immichPersonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "immichName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ImmichPhoto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "takenAt": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "mediaId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The medium it was imported as."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "With mediaId: linked rather than copied."
+          }
+        }
+      },
+      "ImmichPhotoPage": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImmichPhoto"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "ImmichSettings": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean",
+            "description": "Whether the caller may change the settings."
+          },
+          "url": {
+            "type": "string",
+            "description": "Only for those who may change the settings."
+          },
+          "keyHint": {
+            "type": "string",
+            "description": "The last four characters of the key; only for those who may change the settings."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The Immich API key permissions GoTree needs."
+          },
+          "optionalPermission": {
+            "type": "string"
+          }
+        }
+      },
+      "ImmichSettingsInput": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "http:// or https:// address of Immich."
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "Empty keeps the stored key for the same address."
+          }
+        }
+      },
+      "ImmichTestResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ImportReport": {
         "type": "object",
         "properties": {
@@ -7556,6 +8686,21 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "file",
+              "immich"
+            ],
+            "description": "`immich`: only linked from Immich; GoTree keeps no file."
+          },
+          "immichAssetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Immich asset the photo came from, linked or copied."
           }
         }
       },
@@ -7632,6 +8777,14 @@
               "integer",
               "null"
             ]
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "file",
+              "immich"
+            ],
+            "description": "`immich`: only linked from Immich; GoTree keeps no file."
           }
         }
       },
@@ -7913,6 +9066,24 @@
             }
           }
         ]
+      },
+      "PersonImmich": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImmichLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "PersonInput": {
         "type": "object",

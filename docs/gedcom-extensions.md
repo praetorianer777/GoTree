@@ -55,6 +55,12 @@ that do not know the tag still see the fact itself.
 `textile`, `other`), `DATE` and `PLAC` when and where it was made, `NOTE` free notes, `SOUR` and
 `OBJE` sources and photos as for any record.
 
+## _immich
+
+`OBJE._IMMICH <asset id>` — the photo is linked from Immich and GoTree keeps no file of it, so a
+GEDZIP archive does not contain it. `FILE` then reads `immich/<asset id><ext>`, a path that only
+names the photo. See [immich.md](immich.md).
+
 ## _desc
 
 `_HEIRLOOM._DESC` — what the object looks like.

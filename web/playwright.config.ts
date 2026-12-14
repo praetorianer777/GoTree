@@ -19,6 +19,7 @@ const port = Number(process.env.E2E_PORT ?? 18095)
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   // One server and database for all tests, so they run one after another.
   workers: 1,
   fullyParallel: false,

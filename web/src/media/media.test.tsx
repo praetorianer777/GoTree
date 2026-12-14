@@ -12,6 +12,8 @@ const photo: Media = {
   title: 'Wedding 1950',
   width: 1200,
   height: 800,
+  storage: 'file',
+  immichAssetId: null,
   size: 1000,
   originalName: 'wedding.jpg',
   date: '1950',

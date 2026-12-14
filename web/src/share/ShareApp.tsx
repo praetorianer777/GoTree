@@ -14,6 +14,7 @@ import { LanguageLinks } from '../components/Language'
 import { useDebounced } from '../hooks/useDebounced'
 import { fullName, lifespan } from '../lib/people'
 import { PersonHrefContext, usePersonHref } from '../lib/personHref'
+import { PortraitSrcContext, type PortraitSrc } from '../media/portraitSrc'
 import { Timeline } from '../people/Timeline'
 import { timelineItems } from '../people/timelineItems'
 import { layoutTree, type TreeView } from '../tree/layout'
@@ -38,6 +39,7 @@ export function ShareApp() {
   const base = `/share/${token}`
   const href = useMemo(() => (id: number) => `${base}/people/${id}`, [base])
   const storyHref = useMemo(() => (id: number) => `${base}/stories/${id}`, [base])
+  const portraitSrc = useMemo<PortraitSrc>(() => (id, _portrait, size) => (id ? api.portraitUrl(id, size) : ''), [api])
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
@@ -82,6 +84,7 @@ export function ShareApp() {
   return (
     <PersonHrefContext.Provider value={href}>
       <StoryHrefContext.Provider value={storyHref}>
+      <PortraitSrcContext.Provider value={portraitSrc}>
       <div className="min-h-dvh bg-ground text-slate-900 dark:text-slate-100">
         <a
           href="#main"
@@ -128,6 +131,7 @@ export function ShareApp() {
           <GopherCredit />
         </footer>
       </div>
+      </PortraitSrcContext.Provider>
       </StoryHrefContext.Provider>
     </PersonHrefContext.Provider>
   )

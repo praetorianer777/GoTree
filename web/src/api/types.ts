@@ -324,6 +324,8 @@ export interface MediaRef {
   title: string
   width: number | null
   height: number | null
+  /** "immich": a photo only linked from Immich; GoTree shows it through Immich and keeps no file. */
+  storage: 'file' | 'immich'
 }
 
 export interface MediaRegion {
@@ -334,7 +336,7 @@ export interface MediaRegion {
   y: number
   w: number
   h: number
-  source: 'manual' | 'xmp'
+  source: 'manual' | 'xmp' | 'immich'
 }
 
 export interface MediaLink {
@@ -345,6 +347,8 @@ export interface MediaLink {
 }
 
 export interface Media extends MediaRef {
+  /** The Immich asset the photo came from, linked or copied. */
+  immichAssetId: string | null
   size: number
   originalName: string
   date: string
@@ -865,4 +869,74 @@ export interface StoryInput {
   links: { entityType: StoryLinkType; entityId: number }[]
   addCitations?: NewCitation[]
   removeCitations?: number[]
+}
+
+export interface ImmichSettings {
+  configured: boolean
+  canManage: boolean
+  /** The address and the last four characters of the key; only for those who may change them. */
+  url?: string
+  keyHint?: string
+  updatedAt?: string
+  permissions: string[]
+  optionalPermission: string
+}
+
+export interface ImmichTestResult {
+  ok: boolean
+  version: string
+  missing: string[]
+}
+
+export interface ImmichLink {
+  personId: number
+  immichPersonId: string
+  immichName: string
+  createdAt: string
+}
+
+export interface PersonImmich {
+  configured: boolean
+  link: ImmichLink | null
+}
+
+export interface ImmichCandidate {
+  id: string
+  name: string
+  birthDate: string
+  score: number
+  linkedTo: PersonRef | null
+}
+
+export interface ImmichCandidates {
+  candidates: ImmichCandidate[]
+  total: number
+}
+
+export interface ImmichPhoto {
+  id: string
+  fileName: string
+  takenAt: string
+  width: number
+  height: number
+  /** Set once the photo is in the tree; linked tells a link from a copy. */
+  mediaId: number | null
+  linked: boolean
+}
+
+export interface ImmichPhotoPage {
+  photos: ImmichPhoto[]
+  page: number
+  hasNext: boolean
+  total: number
+}
+
+export interface ImmichAddResult {
+  assetId: string
+  mediaId?: number
+  created: boolean
+  linked: boolean
+  code?: string
+  permission?: string
+  preview?: boolean
 }

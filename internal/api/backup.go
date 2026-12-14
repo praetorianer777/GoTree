@@ -21,6 +21,9 @@ media/     the uploaded photos, documents and recordings
 To restore, stop GoTree, put gotree.db and the media folder into an empty
 data directory (GOTREE_DATA_DIR, /data in Docker), and start GoTree again.
 Thumbnails are not included; they are made again when first shown.
+Photos linked from Immich are not included either: GoTree keeps only their
+details and face tags, and shows them from Immich again once it is set up.
+The face crops kept for portraits on linked photos are in media/.
 `
 
 // backup streams a zip of a database snapshot and the media files. It

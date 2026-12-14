@@ -3,11 +3,17 @@ import { localizeFields, localizeServerMessage } from '../lib/serverMessages'
 export class ApiError extends Error {
   readonly status: number
   readonly fields: Record<string, string>
+  /** A machine-readable reason some endpoints add, e.g. "immich_permission". */
+  readonly code: string
+  /** The Immich permission a key lacks, with code "immich_permission". */
+  readonly permission: string
 
-  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+  constructor(status: number, message: string, fields: Record<string, string> = {}, code = '', permission = '') {
     super(localizeServerMessage(message))
     this.status = status
     this.fields = localizeFields(fields)
+    this.code = code
+    this.permission = permission
   }
 }
 
@@ -23,14 +29,18 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   if (!res.ok) {
     let message = res.statusText
     let fields: Record<string, string> = {}
+    let code = ''
+    let permission = ''
     try {
-      const err = (await res.json()) as { error?: string; fields?: Record<string, string> }
+      const err = (await res.json()) as { error?: string; fields?: Record<string, string>; code?: string; permission?: string }
       message = err.error ?? message
       fields = err.fields ?? {}
+      code = err.code ?? ''
+      permission = err.permission ?? ''
     } catch {
       // Non-JSON error bodies (e.g. a proxy page) keep the status text.
     }
-    throw new ApiError(res.status, message, fields)
+    throw new ApiError(res.status, message, fields, code, permission)
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
