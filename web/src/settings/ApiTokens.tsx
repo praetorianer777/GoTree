@@ -155,8 +155,9 @@ function CreateTokenDialog({
   const [name, setName] = useState('')
   const [permissions, setPermissions] = useState<ApiTokenPermissions>(presets.read)
   const [expiresOn, setExpiresOn] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
   const create = useMutation({
-    mutationFn: () => createApiToken({ name, ...permissions, expiresOn }),
+    mutationFn: () => createApiToken({ name, ...permissions, expiresOn, currentPassword }),
     onSuccess: onCreated,
   })
   const fields = create.error instanceof ApiError ? create.error.fields : {}
@@ -188,6 +189,15 @@ function CreateTokenDialog({
           value={expiresOn}
           onChange={(e) => setExpiresOn(e.target.value)}
           error={fields.expiresOn}
+        />
+        <TextField
+          type="password"
+          autoComplete="current-password"
+          label={t('apiTokens.password')}
+          hint={t('apiTokens.passwordHint')}
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          error={fields.currentPassword}
         />
       </Form>
     </Dialog>

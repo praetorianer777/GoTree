@@ -85,7 +85,7 @@
           "Auth"
         ],
         "summary": "Log in",
-        "description": "Sets the gotree_session cookie.",
+        "description": "Sets the gotree_session cookie. Failed logins are counted per client address and per username; see the README.",
         "requestBody": {
           "required": true,
           "content": {
@@ -109,7 +109,7 @@
             }
           },
           "401": {
-            "description": "Wrong username or password.",
+            "description": "Wrong username or password, or a temporary password that expired (after 72 hours).",
             "content": {
               "application/json": {
                 "schema": {
@@ -119,7 +119,7 @@
             }
           },
           "429": {
-            "description": "Too many failed logins from this address.",
+            "description": "Too many failed logins from this address, or for this username from everywhere (except from addresses where it signed in before).",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2282,7 +2282,7 @@
           "Import/Export"
         ],
         "summary": "Import a GEDCOM file",
-        "description": "multipart/form-data with the file in the part named `file`: a .ged file, or a zip/GEDZIP containing one.",
+        "description": "multipart/form-data with the file in the part named `file`: a .ged file, or a zip/GEDZIP containing one. The GEDCOM file, also inside a zip, may not be larger than the upload limit (413).",
         "parameters": [
           {
             "name": "mode",
@@ -2396,7 +2396,7 @@
           "Import/Export"
         ],
         "summary": "Import a Gramps XML file or package",
-        "description": "multipart/form-data with the file in the part named `file`: a Gramps XML file (.gramps, gzipped or plain) or a Gramps package (.gpkg); optionally a zip of the media folder in the part named `media`. Uploads may be up to 20 times the single-upload limit.",
+        "description": "multipart/form-data with the file in the part named `file`: a Gramps XML file (.gramps, gzipped or plain) or a Gramps package (.gpkg); optionally a zip of the media folder in the part named `media`. Uploads may be up to 20 times the single-upload limit and unpack to at most twice that; the Gramps XML itself to at most twice the single-upload limit. Only media files the XML refers to are kept; files larger than the single-upload limit or images over 150 megapixels are reported as missing.",
         "parameters": [
           {
             "name": "mode",
@@ -2664,7 +2664,7 @@
           "Media"
         ],
         "summary": "Upload a file",
-        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201.",
+        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201. Images larger than 150 megapixels are refused with 422.",
         "parameters": [
           {
             "name": "entityType",
@@ -7688,13 +7688,13 @@
           "API tokens"
         ],
         "summary": "Create an API token",
-        "description": "The response includes `token`, which is shown only this once. Only with a session cookie; a bearer token gets 403.",
+        "description": "Needs the current password. The response includes `token`, which is shown only this once. Only with a session cookie; a bearer token gets 403.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApiTokenInput"
+                "$ref": "#/components/schemas/NewApiToken"
               }
             }
           }
@@ -7726,6 +7726,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -8528,7 +8531,7 @@
           "Users"
         ],
         "summary": "Reset a person's password",
-        "description": "Sets a temporary password or returns a reset link, and signs the person out everywhere; API tokens stay. Service accounts have no password (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "Sets a temporary password or returns a reset link, signs the person out everywhere and revokes their API tokens. A temporary password must be replaced at the next sign-in and stops working after 72 hours. Service accounts have no password (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -8898,6 +8901,43 @@
                   "type": "object",
                   "properties": {
                     "signedOut": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/account/revoke-tokens": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Revoke all your API tokens",
+        "description": "Revokes every API token of yours in all trees, for example after changing your password, which keeps them working. Only with a session cookie; a bearer token gets 403.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
                       "type": "integer"
                     }
                   }
@@ -9284,7 +9324,7 @@
         }
       },
       "Forbidden": {
-        "description": "Not allowed: the API token lacks a scope (see `missingScopes`) or may only change its own content, a viewer tried to change data, or the session is not in a tree.",
+        "description": "Not allowed: the API token lacks a scope (see `missingScopes`) or may only change its own content, a viewer tried to change data, or the session is not in a tree, or the user must replace a temporary password first (`code` is `password_change_required`).",
         "content": {
           "application/json": {
             "schema": {
@@ -10157,6 +10197,10 @@
               "type": "string"
             },
             "description": "What an API token lacks for the request (403 only): scopes, and `private` for the private flag."
+          },
+          "code": {
+            "type": "string",
+            "description": "A machine-readable reason: `password_change_required` (403) while the user signs in with a temporary password and may only read or rename their account and change the password; `password_expired` (401 from login) for a temporary password older than 72 hours."
           }
         },
         "required": [
@@ -13642,6 +13686,10 @@
         "properties": {
           "link": {
             "$ref": "#/components/schemas/AccountLink"
+          },
+          "revokedTokens": {
+            "type": "integer",
+            "description": "How many of the person's API tokens the reset revoked."
           }
         }
       },
@@ -13698,6 +13746,10 @@
               "otherSessions": {
                 "type": "integer",
                 "description": "Sessions of this user besides the current one."
+              },
+              "activeTokens": {
+                "type": "integer",
+                "description": "The user's API tokens in all trees that are neither revoked nor expired."
               }
             }
           }
@@ -13818,6 +13870,25 @@
           "changes:read"
         ],
         "description": "An area and read or write. Write includes read of the same area; export and changes are read-only, import is write-only."
+      },
+      "NewApiToken": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApiTokenInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "currentPassword"
+            ],
+            "properties": {
+              "currentPassword": {
+                "type": "string",
+                "description": "The user's password; a wrong one counts as a failed login (422 on `currentPassword`)."
+              }
+            }
+          }
+        ]
       }
     }
   }

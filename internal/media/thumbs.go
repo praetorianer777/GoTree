@@ -16,7 +16,21 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+	"golang.org/x/sync/singleflight"
 )
+
+// MaxPixels is the largest image, in pixels, GoTree accepts and renders.
+// Decoding needs several bytes per pixel, so a small file that claims a
+// huge size could exhaust memory. 150 MP leaves room for 100 MP
+// medium-format cameras and stitched panoramas.
+const MaxPixels = 150_000_000
+
+// ErrTooManyPixels is returned for an image larger than MaxPixels.
+var ErrTooManyPixels = fmt.Errorf("the image has more than %d megapixels", MaxPixels/1_000_000)
+
+// rendering makes concurrent requests for the same thumbnail share one
+// render instead of each decoding the full image.
+var rendering singleflight.Group
 
 // ThumbSizes are the sizes thumbnails are rendered in (longest side).
 var ThumbSizes = []int{128, 256, 512, 1024}
@@ -56,39 +70,60 @@ func (f Files) ThumbFrom(key string, size, orientation int, crop *Crop, open fun
 	if _, err := os.Stat(dst); err == nil {
 		return dst, nil
 	}
-	in, err := open()
+	_, err, _ := rendering.Do(dst, func() (any, error) {
+		if _, err := os.Stat(dst); err == nil {
+			return nil, nil
+		}
+		return nil, renderTo(dst, size, orientation, crop, open)
+	})
 	if err != nil {
 		return "", err
+	}
+	return dst, nil
+}
+
+func renderTo(dst string, size, orientation int, crop *Crop, open func() (io.ReadCloser, error)) error {
+	in, err := open()
+	if err != nil {
+		return err
 	}
 	data, err := RenderJPEG(in, size, orientation, crop)
 	in.Close()
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
-		return "", err
+		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(dst), "thumb-*")
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		return "", err
+		return err
 	}
 	if err := tmp.Close(); err != nil {
-		return "", err
+		return err
 	}
-	// Two requests may render the same thumbnail at once; rename makes the
-	// last one win without either reading a half-written file.
-	return dst, os.Rename(tmp.Name(), dst)
+	// Rename keeps a reader from ever seeing a half-written file.
+	return os.Rename(tmp.Name(), dst)
 }
 
 // RenderJPEG decodes an image, applies its orientation and the optional
-// crop, scales it to fit size × size and encodes it as JPEG.
+// crop, scales it to fit size × size and encodes it as JPEG. Images
+// larger than MaxPixels are refused before they are decoded.
 func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) {
-	img, _, err := image.Decode(r)
+	var head bytes.Buffer
+	cfg, _, err := image.DecodeConfig(io.TeeReader(r, &head))
+	if err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	if err := CheckPixels(cfg.Width, cfg.Height); err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(io.MultiReader(&head, r))
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
@@ -180,6 +215,14 @@ func Orient(img image.Image, o int) image.Image {
 		}
 	}
 	return out
+}
+
+// CheckPixels returns ErrTooManyPixels for an image larger than MaxPixels.
+func CheckPixels(width, height int) error {
+	if width <= 0 || height <= 0 || int64(width)*int64(height) > MaxPixels {
+		return ErrTooManyPixels
+	}
+	return nil
 }
 
 // DisplaySize returns an image's width and height as displayed, i.e.

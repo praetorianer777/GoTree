@@ -120,3 +120,35 @@ describe('login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('wait 15 minutes')
   })
 })
+
+describe('temporary passwords', () => {
+  it('switches to the password page when the server insists on a new password', async () => {
+    let state = loggedInState
+    mockApi({
+      'GET /api/auth/state': () => [200, state],
+      'GET /api/persons': () => {
+        state = { ...loggedInState, passwordChangeRequired: true }
+        return [403, { error: 'choose a new password first', code: 'password_change_required' }]
+      },
+    })
+    renderApp('/people')
+    expect(await screen.findByRole('heading', { name: 'Choose your own password' })).toBeInTheDocument()
+  })
+
+  it('explains an expired temporary password', async () => {
+    mockApi({
+      'GET /api/auth/state': [200, loggedOut],
+      'POST /api/auth/login': [
+        401,
+        { error: 'this temporary password has expired; ask an administrator for a new one', code: 'password_expired' },
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp()
+    await screen.findByRole('heading', { name: 'Sign in' })
+    await user.type(screen.getByLabelText('Username'), 'ada')
+    await user.type(screen.getByLabelText('Password'), 'temporary-12')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('ask an administrator for a new one')
+  })
+})

@@ -43,11 +43,13 @@ const (
 	LinkReset  = "reset"
 )
 
-// How long account links work. A reset link is shorter-lived because the
-// account it opens may already hold a family's data.
+// How long account links and temporary passwords work. A reset link is
+// shorter-lived because the account it opens may already hold a family's
+// data; a temporary password lasts as long.
 const (
-	InviteTTL = 7 * 24 * time.Hour
-	ResetTTL  = 72 * time.Hour
+	InviteTTL            = 7 * 24 * time.Hour
+	ResetTTL             = 72 * time.Hour
+	TemporaryPasswordTTL = ResetTTL
 )
 
 // AccountLink is a single-use link to choose a password. Token is only
@@ -251,10 +253,14 @@ func (s *Store) CreateUser(ctx context.Context, a Actor, in NewUserInput) (Creat
 	var out CreatedUser
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		now := s.now()
+		var expires sql.NullString
+		if in.Password != "" {
+			expires = s.temporaryExpiry()
+		}
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO users (username, display_name, password_hash, role, kind, must_change_password, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.Username, in.DisplayName, hash, in.Role, in.Kind, in.Password != "", now, now)
+			INSERT INTO users (username, display_name, password_hash, role, kind, must_change_password, password_expires_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.Username, in.DisplayName, hash, in.Role, in.Kind, in.Password != "", expires, now, now)
 		if err != nil {
 			return err
 		}
@@ -365,10 +371,19 @@ type ResetInput struct {
 	Link     bool   `json:"link"`
 }
 
-// ResetUserPassword replaces a person's password as an administrator and
-// signs them out everywhere. With a link, the old password stops working
-// right away. API tokens stay.
-func (s *Store) ResetUserPassword(ctx context.Context, a Actor, id int64, in ResetInput) (*AccountLink, error) {
+// ResetResult is what a password reset made: the reset link, if one was
+// asked for, and how many API tokens it revoked.
+type ResetResult struct {
+	Link          *AccountLink `json:"link,omitempty"`
+	RevokedTokens int          `json:"revokedTokens"`
+}
+
+// ResetUserPassword replaces a person's password as an administrator,
+// signs them out everywhere and revokes their API tokens: a reset means
+// the account may be in someone else's hands. With a link, the old
+// password stops working right away; a temporary password expires after
+// TemporaryPasswordTTL.
+func (s *Store) ResetUserPassword(ctx context.Context, a Actor, id int64, in ResetInput) (ResetResult, error) {
 	var v validator
 	if in.Link {
 		v.check(in.Password == "", "password", "give a password or create a link, not both")
@@ -376,17 +391,17 @@ func (s *Store) ResetUserPassword(ctx context.Context, a Actor, id int64, in Res
 		checkPassword(&v, "password", in.Password)
 	}
 	if err := v.err(); err != nil {
-		return nil, err
+		return ResetResult{}, err
 	}
 	hash := ""
 	if !in.Link {
 		b, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 		if err != nil {
-			return nil, err
+			return ResetResult{}, err
 		}
 		hash = string(b)
 	}
-	var link *AccountLink
+	var out ResetResult
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.user(ctx, tx, id)
 		if err != nil {
@@ -398,17 +413,20 @@ func (s *Store) ResetUserPassword(ctx context.Context, a Actor, id int64, in Res
 		if err := s.setPassword(ctx, tx, id, hash, !in.Link); err != nil {
 			return err
 		}
+		if out.RevokedTokens, err = s.revokeUserTokens(ctx, tx, a, id); err != nil {
+			return err
+		}
 		after := before.audit()
 		after.Password = "temporary"
 		if in.Link {
 			after.Password = "link"
-			if link, err = s.newLink(ctx, tx, a, id, LinkReset); err != nil {
+			if out.Link, err = s.newLink(ctx, tx, a, id, LinkReset); err != nil {
 				return err
 			}
 		}
 		return s.logChange(ctx, tx, a.instance(), "user", id, "update", before.audit(), after)
 	})
-	return link, err
+	return out, err
 }
 
 // DeleteUser removes an account with its sessions, tokens and tree
@@ -447,16 +465,18 @@ func (s *Store) DeleteUser(ctx context.Context, a Actor, id int64) error {
 
 // SetPassword sets a password chosen by whoever runs the server, as
 // `gotree reset-password` does: setup's rules apply, any pending link is
-// dropped and all of the user's sessions end. API tokens keep working.
-func (s *Store) SetPassword(ctx context.Context, userID int64, password string) error {
+// dropped, all of the user's sessions end and their API tokens are revoked.
+// It returns how many tokens it revoked.
+func (s *Store) SetPassword(ctx context.Context, userID int64, password string) (int, error) {
 	if err := ValidatePassword(password); err != nil {
-		return err
+		return 0, err
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	var revoked int
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.user(ctx, tx, userID)
 		if err != nil {
 			return err
@@ -467,10 +487,14 @@ func (s *Store) SetPassword(ctx context.Context, userID int64, password string) 
 		if err := s.setPassword(ctx, tx, userID, string(hash), false); err != nil {
 			return err
 		}
+		if revoked, err = s.revokeUserTokens(ctx, tx, Actor{}, userID); err != nil {
+			return err
+		}
 		after := before.audit()
 		after.Password = "chosen"
 		return s.logChange(ctx, tx, Actor{}, "user", userID, "update", before.audit(), after)
 	})
+	return revoked, err
 }
 
 // SetUserRole changes a user's instance role: UserRoleAdmin or UserRoleUser.
@@ -498,10 +522,15 @@ func (s *Store) SetUserRole(ctx context.Context, userID int64, role string) erro
 }
 
 // setPassword stores a new hash (empty: no usable password), replaces any
-// pending link and ends every session of the user.
+// pending link and ends every session of the user. A temporary password
+// (mustChange) expires after TemporaryPasswordTTL.
 func (s *Store) setPassword(ctx context.Context, q queryer, userID int64, hash string, mustChange bool) error {
-	if _, err := q.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = ?, updated_at = ? WHERE id = ?`,
-		hash, mustChange, s.now(), userID); err != nil {
+	var expires sql.NullString
+	if mustChange {
+		expires = s.temporaryExpiry()
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = ?, password_expires_at = ?, updated_at = ? WHERE id = ?`,
+		hash, mustChange, expires, s.now(), userID); err != nil {
 		return err
 	}
 	if _, err := q.ExecContext(ctx, `DELETE FROM account_links WHERE user_id = ?`, userID); err != nil {
@@ -509,6 +538,73 @@ func (s *Store) setPassword(ctx context.Context, q queryer, userID int64, hash s
 	}
 	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
 	return err
+}
+
+func (s *Store) temporaryExpiry() sql.NullString {
+	return sql.NullString{String: s.Now().UTC().Add(TemporaryPasswordTTL).Format(time.RFC3339Nano), Valid: true}
+}
+
+// revokeUserTokens revokes every API token of the user in all trees, each
+// logged in its tree, and returns how many there were.
+func (s *Store) revokeUserTokens(ctx context.Context, q queryer, by Actor, userID int64) (int, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, tree_id FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL ORDER BY id`, userID)
+	if err != nil {
+		return 0, err
+	}
+	type tok struct{ id, tree int64 }
+	var list []tok
+	for rows.Next() {
+		var t tok
+		if err := rows.Scan(&t.id, &t.tree); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		list = append(list, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, t := range list {
+		owner := Actor{UserID: userID, TreeID: t.tree}
+		before, err := s.apiTokens(ctx, q, owner, `id = ?`, t.id)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := q.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE id = ?`, s.now(), t.id); err != nil {
+			return 0, err
+		}
+		after, err := s.apiTokens(ctx, q, owner, `id = ?`, t.id)
+		if err != nil {
+			return 0, err
+		}
+		if err := s.logChange(ctx, q, memberActor(by, t.tree), "api_token", t.id, "update", before[0], after[0]); err != nil {
+			return 0, err
+		}
+	}
+	return len(list), nil
+}
+
+// RevokeOwnTokens revokes all of the actor's API tokens in every tree, as
+// after changing a password, and returns how many there were.
+func (s *Store) RevokeOwnTokens(ctx context.Context, a Actor) (int, error) {
+	var n int
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var err error
+		n, err = s.revokeUserTokens(ctx, tx, a.instance(), a.UserID)
+		return err
+	})
+	return n, err
+}
+
+// CheckPassword reports whether password is the user's current one, for
+// confirming a sensitive step in an existing session.
+func (s *Store) CheckPassword(ctx context.Context, userID int64, password string) (bool, error) {
+	var hash string
+	if err := s.DB.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = ?`, userID).Scan(&hash); err != nil {
+		return false, err
+	}
+	return hash != "" && bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil, nil
 }
 
 func (s *Store) newLink(ctx context.Context, q queryer, a Actor, userID int64, purpose string) (*AccountLink, error) {
@@ -597,6 +693,9 @@ type Account struct {
 	MustChangePassword bool `json:"mustChangePassword"`
 	// OtherSessions counts the user's sessions besides the current one.
 	OtherSessions int `json:"otherSessions"`
+	// ActiveTokens counts the user's API tokens in all trees that still
+	// work: not revoked and not expired.
+	ActiveTokens int `json:"activeTokens"`
 }
 
 // GetAccount returns the user's account; sessionToken is the current
@@ -607,8 +706,11 @@ func (s *Store) GetAccount(ctx context.Context, userID int64, sessionToken strin
 		return Account{}, err
 	}
 	acc := Account{User: u.User, MustChangePassword: u.MustChangePassword}
-	err = s.DB.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE user_id = ? AND token_hash <> ? AND expires_at > ?`,
-		userID, hashToken(sessionToken), s.now()).Scan(&acc.OtherSessions)
+	now := s.now()
+	err = s.DB.QueryRowContext(ctx, `
+		SELECT (SELECT count(*) FROM sessions WHERE user_id = ? AND token_hash <> ? AND expires_at > ?),
+			(SELECT count(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?))`,
+		userID, hashToken(sessionToken), now, userID, now).Scan(&acc.OtherSessions, &acc.ActiveTokens)
 	return acc, err
 }
 
@@ -625,7 +727,8 @@ type PasswordChange struct {
 }
 
 // ChangePassword replaces the user's own password after checking the
-// current one, and ends their other sessions, keeping sessionToken's.
+// current one, and ends their other sessions, keeping sessionToken's. API
+// tokens keep working; RevokeOwnTokens is a separate step.
 func (s *Store) ChangePassword(ctx context.Context, a Actor, sessionToken string, in PasswordChange) error {
 	var hash string
 	var username string
@@ -648,7 +751,7 @@ func (s *Store) ChangePassword(ctx context.Context, a Actor, sessionToken string
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?`,
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = 0, password_expires_at = NULL, updated_at = ? WHERE id = ?`,
 			string(b), s.now(), a.UserID); err != nil {
 			return err
 		}

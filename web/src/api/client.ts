@@ -17,6 +17,14 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's code for a user who must replace a temporary password first. */
+export const passwordChangeRequired = 'password_change_required'
+
+/** Whether an error means the session ended or must change its password first. */
+export function needsAuthCheck(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || (err.status === 403 && err.code === passwordChangeRequired))
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, text = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = text ? 'text/plain; charset=utf-8' : 'application/json'

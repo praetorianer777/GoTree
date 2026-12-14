@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 )
 
 // Files is the on-disk store below Root:
@@ -41,16 +42,35 @@ func (f Files) Path(sha string) (string, error) {
 	return filepath.Join(f.Root, sha[:2], sha[2:4], sha), nil
 }
 
+// holds counts, per stored file path, the uploads that saved the file and
+// have not yet recorded or given it up. RemoveUnused leaves held files
+// alone, so a failed upload cannot delete the file an identical upload is
+// about to record.
+var (
+	holdMu sync.Mutex
+	holds  = map[string]int{}
+)
+
 // Save streams r to disk, at most limit bytes. A file that is already
 // stored is kept as is.
 func (f Files) Save(r io.Reader, limit int64) (Stored, error) {
+	st, release, err := f.SaveHeld(r, limit)
+	if err == nil {
+		release()
+	}
+	return st, err
+}
+
+// SaveHeld is Save for a file the caller has yet to record: it stays held
+// until release is called, and RemoveUnused does not delete it meanwhile.
+func (f Files) SaveHeld(r io.Reader, limit int64) (st Stored, release func(), err error) {
 	tmpDir := filepath.Join(f.Root, "tmp")
 	if err := os.MkdirAll(tmpDir, 0o750); err != nil {
-		return Stored{}, err
+		return Stored{}, nil, err
 	}
 	tmp, err := os.CreateTemp(tmpDir, "upload-*")
 	if err != nil {
-		return Stored{}, err
+		return Stored{}, nil, err
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
@@ -58,31 +78,43 @@ func (f Files) Save(r io.Reader, limit int64) (Stored, error) {
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(tmp, h), io.LimitReader(r, limit+1))
 	if err != nil {
-		return Stored{}, err
+		return Stored{}, nil, err
 	}
 	if n > limit {
-		return Stored{}, ErrTooLarge
+		return Stored{}, nil, ErrTooLarge
 	}
 	if err := tmp.Sync(); err != nil {
-		return Stored{}, err
+		return Stored{}, nil, err
 	}
 	if err := tmp.Close(); err != nil {
-		return Stored{}, err
+		return Stored{}, nil, err
 	}
 
 	sha := hex.EncodeToString(h.Sum(nil))
 	dst, _ := f.Path(sha)
-	if _, err := os.Stat(dst); err == nil {
-		return Stored{SHA256: sha, Size: n}, nil
+	holdMu.Lock()
+	defer holdMu.Unlock()
+	if _, err := os.Stat(dst); err != nil {
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+			return Stored{}, nil, err
+		}
+		// Rename is atomic, so a concurrent reader never sees a partial file.
+		if err := os.Rename(tmp.Name(), dst); err != nil {
+			return Stored{}, nil, err
+		}
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
-		return Stored{}, err
+	holds[dst]++
+	var once sync.Once
+	release = func() {
+		once.Do(func() {
+			holdMu.Lock()
+			defer holdMu.Unlock()
+			if holds[dst]--; holds[dst] <= 0 {
+				delete(holds, dst)
+			}
+		})
 	}
-	// Rename is atomic, so a concurrent reader never sees a partial file.
-	if err := os.Rename(tmp.Name(), dst); err != nil {
-		return Stored{}, err
-	}
-	return Stored{SHA256: sha, Size: n}, nil
+	return Stored{SHA256: sha, Size: n}, release, nil
 }
 
 // Remove deletes a file and its thumbnails.
@@ -99,4 +131,22 @@ func (f Files) Remove(sha string) error {
 		_ = os.Remove(t)
 	}
 	return nil
+}
+
+// RemoveUnused deletes a file and its thumbnails unless an upload holds
+// it or used, asked while no upload can save the file, reports it in use.
+func (f Files) RemoveUnused(sha string, used func() (bool, error)) error {
+	p, err := f.Path(sha)
+	if err != nil {
+		return err
+	}
+	holdMu.Lock()
+	defer holdMu.Unlock()
+	if holds[p] > 0 {
+		return nil
+	}
+	if u, err := used(); err != nil || u {
+		return err
+	}
+	return f.Remove(sha)
 }

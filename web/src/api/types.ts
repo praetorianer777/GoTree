@@ -988,6 +988,12 @@ export interface UserSummary {
 }
 
 /** A single-use link to choose a password; the token is only known once. */
+export interface ResetResult {
+  link?: AccountLink
+  /** How many of the person's API tokens the reset revoked. */
+  revokedTokens: number
+}
+
 export interface AccountLink {
   token: string
   purpose: LinkPurpose
@@ -1023,6 +1029,8 @@ export interface Account {
   kind: UserKind
   mustChangePassword: boolean
   otherSessions: number
+  /** API tokens in all trees that are neither revoked nor expired. */
+  activeTokens: number
 }
 
 export interface LinkInfo {

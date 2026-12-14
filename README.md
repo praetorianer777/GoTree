@@ -72,24 +72,57 @@ command outside Docker. It reads the settings the same way as the server, so pas
 |---|---|---|---|
 | Data directory (database, media) | `-data-dir` | `GOTREE_DATA_DIR` | `./data` (`/data` in Docker) |
 | Listen address | `-listen` | `GOTREE_LISTEN_ADDR` | `:8080` |
-| First admin account (only used while there is none) | | `GOTREE_ADMIN_USER`, `GOTREE_ADMIN_PASSWORD` | `admin`, unset |
+| First admin account (only used while there is none) | | `GOTREE_ADMIN_USER`, `GOTREE_ADMIN_PASSWORD` or `GOTREE_ADMIN_PASSWORD_FILE` | `admin`, unset |
 | Largest upload (MB) | | `GOTREE_MAX_UPLOAD_MB` | `100` |
+| Reverse proxies whose `X-Forwarded-For` is believed | | `GOTREE_TRUSTED_PROXIES` | none |
 
 On first start GoTree asks you in the browser to create the admin account and name your tree.
-For unattended installs, set `GOTREE_ADMIN_PASSWORD` instead.
+For unattended installs, set `GOTREE_ADMIN_PASSWORD` instead, or `GOTREE_ADMIN_PASSWORD_FILE` with
+the path of a file that holds it (such as a Docker secret; a trailing line break is ignored). This
+admin has to choose a new password right after signing in for the first time, so the one from the
+environment stops working; remove it from the environment afterwards. It is only read while there
+is no account yet.
+
+Failed logins are throttled: 10 failures within 15 minutes from one client address (for IPv6, one
+/64 network) block further attempts from there for the rest of that window, and 30 failures for one
+username from all addresses together block that username, except from addresses where it signed in
+successfully during the last 30 days. A distributed guesser is slowed down, but cannot lock the
+account's owner out from where they usually sign in. A successful sign-in clears only that
+username's failures from that address. The counters live in memory and start over when GoTree
+restarts. Wrong current passwords (when changing the password or creating an API token) and unknown
+invitation or reset links count as failures too.
 
 Behind a reverse proxy, terminate TLS there and forward `X-Forwarded-Proto: https` so the session
-cookie is marked secure. Failed logins are throttled per client address; GoTree sees the proxy's
-address, so the limit then applies to all clients together.
+cookie is marked secure. GoTree then sees the proxy's address for every client, so all clients share
+one throttle budget, and a few wrong passwords lock everyone out for 15 minutes. Set
+`GOTREE_TRUSTED_PROXIES` to the proxy's address or network, as a comma-separated list of CIDR
+ranges or single addresses (for example `172.16.0.0/12` for a proxy in another Docker network, or
+`127.0.0.1,::1` for one on the same host). For requests from a trusted proxy, GoTree takes the
+right-most address in `X-Forwarded-For` that is not itself a trusted proxy; the proxy must append
+the client's address to that header (nginx: `proxy_set_header X-Forwarded-For
+$proxy_add_x_forwarded_for;`, Caddy and Traefik do it by default). Do not list networks that
+clients can send requests from directly: they could then claim any address.
 
 Behind a reverse proxy, allow request bodies as large as the upload limit.
+
+GoTree sets a Content-Security-Policy on its pages (scripts only from itself, map tiles from
+`tile.openstreetmap.org`) and, over HTTPS or with `X-Forwarded-Proto: https`, HSTS for a year. A
+proxy should pass these headers through rather than replace them.
+
+The upload limit also bounds imports: a GEDCOM file, zipped or not, may be as large as the limit; a
+Gramps upload 20 times the limit, unpacking to at most twice that, with at most twice the limit of
+Gramps XML. Images may have up to 150 megapixels. A request body that stops arriving is cut off
+after a minute, or later the more it has already sent.
 
 ### Users and members
 
 Administrators manage accounts under **Settings → Users**: create a user with a temporary password
 (they choose their own after signing in) or an invitation link (single use, valid 7 days), change
 display names and roles, reset a password (a temporary one, or a reset link valid 72 hours, which
-also stops the old password), disable and enable accounts, and delete them. A disabled account is
+also stops the old password), disable and enable accounts, and delete them. Until a user replaces
+a temporary password, they can do nothing else, and a temporary password stops working after 72
+hours. Resetting a password signs the person out everywhere and revokes their API tokens;
+administrators see and revoke a person's tokens under Settings → Users as well. A disabled account is
 signed out everywhere and its API tokens stop working until it is enabled again. GoTree sends no
 e-mail: pass the link on yourself. The last active administrator cannot be demoted, disabled or
 deleted, nobody can disable or delete themselves, and an account that is the last owner of a tree
@@ -102,7 +135,8 @@ read and change ([docs/api.md](docs/api.md#scopes)).
 
 The owners of a tree add existing accounts to it under **Settings → Members of …** as owner, editor or
 viewer, change their roles and remove them; a tree always keeps an owner. Everyone changes their own
-display name and password and signs out their other devices under **Settings → Account**. Changes to
+display name and password and signs out their other devices under **Settings → Account**. Changing
+your own password keeps your API tokens working; the same page offers to revoke them all. Changes to
 accounts and members are recorded in the change log.
 
 ### Lost password
@@ -119,7 +153,7 @@ docker compose exec gotree /gotree reset-password admin   # Docker Compose
 It asks for the new password twice without showing it; scripts pipe it in with `--stdin` instead
 (`--stdin` reads the first line). The password is never taken as an argument, where it would land
 in the shell history. The same rules as at setup apply (at least 10 characters). The user is
-signed out everywhere; their API tokens keep working. `--admin` also makes them an administrator,
+signed out everywhere and their API tokens are revoked. `--admin` also makes them an administrator,
 for when no administrator is left. Service accounts have no password and are refused.
 
 `gotree users` lists the usernames with their kind (person or service), role, status and last

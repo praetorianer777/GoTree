@@ -68,6 +68,47 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Place names on the migration map are shown as text: markup in a name (from an editor, an API
+  token or an imported GEDCOM or Gramps file) ran as script for whoever hovered the marker (#99).
+- The app is served with a Content-Security-Policy that allows scripts only from GoTree itself,
+  map tiles from OpenStreetMap and nothing in frames (#99).
+- Over HTTPS, directly or behind a proxy that sends `X-Forwarded-Proto: https`, responses carry
+  `Strict-Transport-Security` for a year (#99).
+- Logging out clears the browser's cache for GoTree (`Clear-Site-Data: "cache"`), so photos and
+  documents cannot be reopened from it at a shared computer (#99).
+- Images over 150 megapixels are refused on upload and never decoded for thumbnails, so a small
+  file claiming a huge size cannot exhaust the memory; concurrent requests for the same thumbnail
+  share one render (#100).
+- Gramps imports have a budget for what they unpack: twice the upload limit of Gramps XML, and the
+  whole package and media archive to twice the import upload limit, skipped files included. Only
+  media files the XML refers to are written to disk, each at most the upload limit (#100).
+- A GEDCOM file inside a zip larger than the upload limit is refused with 413 instead of being read
+  up to 1 GB and silently cut off (#100).
+- Rejected uploads and failed imports no longer leave their files behind in the media store (#100).
+- A lone carriage return in a value can no longer start a new line in a GEDCOM export and so inject
+  records (#100).
+- Request bodies get a read deadline that moves with their progress (a minute, plus a second per KiB
+  received), and idle keep-alive connections close after two minutes (#100).
+- The login throttle counts failures per client address and per username, and a successful sign-in
+  clears only that username's failures from that address; before, signing in to any account reset
+  the address and allowed unlimited guessing against others. Attempts are reserved before the
+  password is checked, so parallel requests no longer get past the limit. IPv6 clients are counted
+  per /64, and old entries are pruned. A username that fails 30 times within 15 minutes from all
+  addresses together is refused, except from addresses where it signed in during the last 30 days,
+  so a distributed guesser cannot lock its owner out everywhere (#102).
+- `GOTREE_TRUSTED_PROXIES` (comma-separated CIDR ranges) lets the throttle use the client address
+  from `X-Forwarded-For` behind a reverse proxy, taking the right-most address that is not a
+  trusted proxy; without it, the header is ignored as before (#102).
+- Resetting a person's password (by an administrator, with a reset link or with
+  `gotree reset-password`) revokes their API tokens. Changing your own password keeps them, and
+  Settings → Account offers to revoke them all. Creating an API token asks for your password, and
+  administrators see and revoke people's tokens under Settings → Users (#102).
+- A user with a temporary password can only read and rename their account and change the password
+  until they do; the server answers everything else with 403 and the code
+  `password_change_required`. Temporary passwords stop working after 72 hours (#102).
+- The admin created from `GOTREE_ADMIN_PASSWORD` must choose a new password after signing in, so
+  the one in the environment stops working. `GOTREE_ADMIN_PASSWORD_FILE` reads it from a file such
+  as a Docker secret instead (#102).
 - API tokens without the private flag no longer read living people's details through side doors:
   the answers to their changes (people, families, events, children, relatives), face tags, voices
   and transcript speakers keep living people to name and sex; a source lists no citations; a GEDCOM

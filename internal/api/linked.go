@@ -31,6 +31,19 @@ func (s *Server) removeFiles(shas ...string) {
 	}
 }
 
+// removeUnusedFiles deletes stored files an upload saved but then did not
+// record, unless another medium or an upload in progress uses them.
+func (s *Server) removeUnusedFiles(shas ...string) {
+	for _, sha := range shas {
+		err := s.Files.RemoveUnused(sha, func() (bool, error) {
+			return s.Store.FileInUse(context.Background(), sha)
+		})
+		if err != nil {
+			s.Log.Warn("remove unused media file", "sha", sha, "err", err)
+		}
+	}
+}
+
 // linkedPreview fetches Immich's preview of a linked photo.
 func (s *Server) linkedPreview(ctx context.Context, a store.Actor, m store.Media) (immich.Image, error) {
 	if m.ImmichAssetID == nil {

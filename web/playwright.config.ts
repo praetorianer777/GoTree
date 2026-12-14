@@ -36,14 +36,25 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+    // The admin comes from the environment and has to choose a new password
+    // first; the other projects sign in with that one.
+    { name: 'bootstrap', testMatch: /bootstrap\.setup\.ts/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'desktop',
+      dependencies: ['bootstrap'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: 'mobile',
+      dependencies: ['bootstrap'],
+      use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
+    },
   ],
   webServer: {
     // A fresh data directory per run; the admin comes from the environment.
     command: `sh -c 'rm -rf .e2e-data && exec ../gotree -data-dir .e2e-data -listen 127.0.0.1:${port}'`,
     url: `http://127.0.0.1:${port}/api/health`,
-    env: { GOTREE_ADMIN_USER: 'admin', GOTREE_ADMIN_PASSWORD: 'e2e correct horse' },
+    env: { GOTREE_ADMIN_USER: 'admin', GOTREE_ADMIN_PASSWORD: 'e2e bootstrap horse' },
     reuseExistingServer: false,
     stdout: 'ignore',
     stderr: 'pipe',

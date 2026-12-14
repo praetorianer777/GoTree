@@ -1,5 +1,5 @@
 import { expect, request, test } from '@playwright/test'
-import { expectAccessible, login, unique } from './helpers'
+import { adminPassword, expectAccessible, login, unique } from './helpers'
 
 test('create an API token, use it from a script and revoke it', async ({ page, baseURL }) => {
   await login(page)
@@ -11,6 +11,10 @@ test('create an API token, use it from a script and revoke it', async ({ page, b
   const dialog = page.getByRole('dialog', { name: 'New API token' })
   await dialog.getByLabel(/^Name/).fill(name)
   await dialog.getByLabel('Edit everything').check()
+  await dialog.getByLabel(/^Your password/).fill('not my password')
+  await dialog.getByRole('button', { name: /Create token/ }).click()
+  await expect(dialog.getByText('is not your current password')).toBeVisible()
+  await dialog.getByLabel(/^Your password/).fill(adminPassword)
   await expectAccessible(page)
   await dialog.getByRole('button', { name: /Create token/ }).click()
   const token = await page.getByLabel('API token', { exact: true }).inputValue()
@@ -52,6 +56,7 @@ test('a companion app token sends stories but changes nothing else', async ({ pa
   await expect(dialog.getByLabel(/^Private data/)).not.toBeChecked()
   await expectAccessible(page)
   await dialog.getByLabel('Companion app: stories and recordings').check()
+  await dialog.getByLabel(/^Your password/).fill(adminPassword)
   await dialog.getByRole('button', { name: /Create token/ }).click()
   const token = await page.getByLabel('API token', { exact: true }).inputValue()
 

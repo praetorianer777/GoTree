@@ -86,12 +86,20 @@ var ErrBadCredentials = errors.New("wrong username or password")
 // account. Only someone who knows the password learns that it is disabled.
 var ErrAccountDisabled = errors.New("this account is disabled")
 
+// ErrPasswordExpired is returned for the right temporary password after
+// it expired; an administrator has to hand out a new one.
+var ErrPasswordExpired = errors.New("this temporary password has expired; ask an administrator for a new one")
+
 // SetupInput creates the first administrator and their tree.
 type SetupInput struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Password    string `json:"password"`
 	TreeName    string `json:"treeName"`
+	// MustChangePassword makes the administrator choose a new password
+	// after signing in, for a password that came from the environment. It
+	// does not expire.
+	MustChangePassword bool `json:"-"`
 }
 
 // NeedsSetup reports whether no account exists yet.
@@ -136,8 +144,8 @@ func (s *Store) Setup(ctx context.Context, in SetupInput) (User, error) {
 		}
 		now := s.now()
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO users (username, display_name, password_hash, role, created_at, updated_at)
-			VALUES (?, ?, ?, 'admin', ?, ?)`, in.Username, in.DisplayName, string(hash), now, now)
+			INSERT INTO users (username, display_name, password_hash, role, must_change_password, created_at, updated_at)
+			VALUES (?, ?, ?, 'admin', ?, ?, ?)`, in.Username, in.DisplayName, string(hash), in.MustChangePassword, now, now)
 		if err != nil {
 			return err
 		}
@@ -191,13 +199,15 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("gotree-dummy-password"), 
 
 // Authenticate checks a username and password. Service accounts have no
 // password and never pass; invited users have none until they choose one.
+// An expired temporary password gives ErrPasswordExpired, but only to
+// whoever knows it.
 func (s *Store) Authenticate(ctx context.Context, username, password string) (User, error) {
 	var u User
 	var hash string
-	var disabled sql.NullString
+	var disabled, expires sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT id, username, display_name, role, kind, password_hash, disabled_at FROM users WHERE username = ?`,
-		strings.TrimSpace(username)).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Kind, &hash, &disabled)
+		SELECT id, username, display_name, role, kind, password_hash, disabled_at, password_expires_at FROM users WHERE username = ?`,
+		strings.TrimSpace(username)).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Kind, &hash, &disabled, &expires)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && (hash == "" || u.Kind != UserKindPerson)) {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return User{}, ErrBadCredentials
@@ -210,6 +220,9 @@ func (s *Store) Authenticate(ctx context.Context, username, password string) (Us
 	}
 	if disabled.Valid {
 		return User{}, ErrAccountDisabled
+	}
+	if expires.Valid && expires.String <= s.now() {
+		return User{}, ErrPasswordExpired
 	}
 	return u, nil
 }

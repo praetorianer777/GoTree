@@ -71,17 +71,21 @@ export default function MapView({ data, positions, year }: Props) {
       const place = data.places[placeId]
       if (!place) continue
       const size = Math.round(24 + Math.sqrt(people.length) * 8)
+      // Leaflet puts string content in with innerHTML; place names come from
+      // editors, tokens and imported files, so they go in as text nodes.
+      const badge = document.createElement('span')
+      badge.className = place.approximate ? 'gt-marker gt-marker-approx' : 'gt-marker'
+      badge.style.width = `${size}px`
+      badge.style.height = `${size}px`
+      badge.textContent = String(people.length)
+      const label = document.createElement('span')
+      label.textContent = `${place.name}: ${people.length}`
       L.marker([place.lat, place.lng], {
         keyboard: false,
         zIndexOffset: people.length,
-        icon: L.divIcon({
-          className: '',
-          html: `<span class="gt-marker${place.approximate ? ' gt-marker-approx' : ''}" style="width:${size}px;height:${size}px">${people.length}</span>`,
-          iconSize: [size, size],
-          iconAnchor: [size / 2, size / 2],
-        }),
+        icon: L.divIcon({ className: '', html: badge, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
       })
-        .bindTooltip(`${place.name}: ${people.length}`, { direction: 'top', offset: [0, -size / 2] })
+        .bindTooltip(label, { direction: 'top', offset: [0, -size / 2] })
         .addTo(group)
     }
   }, [positions, data, year])

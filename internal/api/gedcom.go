@@ -56,7 +56,11 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
-		inner, err := gedcomFromZip(data)
+		inner, err := gedcomFromZip(data, s.MaxUpload)
+		if errors.Is(err, errGEDCOMTooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the GEDCOM file in the zip is larger than %d MB", s.MaxUpload>>20))
+			return
+		}
 		if err != nil {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -81,9 +85,11 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, report)
 }
 
+var errGEDCOMTooLarge = errors.New("the GEDCOM file is too large")
+
 // gedcomFromZip returns the GEDCOM file inside a zip: gedcom.ged as
-// GEDZIP names it, else the only .ged file.
-func gedcomFromZip(data []byte) ([]byte, error) {
+// GEDZIP names it, else the only .ged file, of at most limit bytes.
+func gedcomFromZip(data []byte, limit int64) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("the zip file cannot be read: %w", err)
@@ -105,12 +111,18 @@ func gedcomFromZip(data []byte) ([]byte, error) {
 	default:
 		return nil, errors.New("the zip file contains several .ged files; upload the one you want")
 	}
+	if found[0].UncompressedSize64 > uint64(limit) {
+		return nil, errGEDCOMTooLarge
+	}
 	rc, err := found[0].Open()
 	if err != nil {
 		return nil, err
 	}
 	defer rc.Close()
-	// Guard against zip bombs: the GEDCOM may not be larger than 1 GB.
-	out, err := io.ReadAll(io.LimitReader(rc, 1<<30))
+	// The size in the zip may lie; the limit holds anyway.
+	out, err := io.ReadAll(io.LimitReader(rc, limit+1))
+	if err == nil && int64(len(out)) > limit {
+		return nil, errGEDCOMTooLarge
+	}
 	return out, err
 }

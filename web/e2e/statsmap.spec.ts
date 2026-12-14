@@ -8,7 +8,9 @@ test('statistics and the migration map', async ({ page }) => {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: tile }))
   await login(page)
   const surname = unique('Wander', page)
-  const city = await (await page.request.post('/api/places', { data: { name: `Bremen${surname}`, lat: 53.08, lng: 8.8 } })).json()
+  // Markup in a place name must reach the map as text, never as HTML.
+  const markup = '<img src=x onerror="window.injected=1">'
+  const city = await (await page.request.post('/api/places', { data: { name: `${markup}Bremen${surname}`, lat: 53.08, lng: 8.8 } })).json()
   const port = await (await page.request.post('/api/places', { data: { name: `NewYork${surname}`, lat: 40.71, lng: -74.0 } })).json()
   const fritz = await (await page.request.post('/api/persons', { data: { givenNames: 'Fritz', surname, sex: 'M' } })).json()
   for (const [type, date, placeId] of [
@@ -35,6 +37,12 @@ test('statistics and the migration map', async ({ page }) => {
   // One numbered marker per place, and no move yet.
   await expect(page.locator('.leaflet-marker-pane .gt-marker')).toHaveText(['1'])
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
+  await page.locator('.leaflet-marker-pane .gt-marker').hover()
+  const tooltip = page.locator('.leaflet-tooltip')
+  await expect(tooltip).toHaveText(`${markup}Bremen${surname}: 1`)
+  await expect(tooltip.locator('img')).toHaveCount(0)
+  expect(await page.evaluate(() => 'injected' in window)).toBe(false)
+  await page.mouse.move(0, 0)
   await expectAccessible(page)
 
   await slider.fill('1900')

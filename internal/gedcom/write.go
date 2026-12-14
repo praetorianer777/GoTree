@@ -47,6 +47,9 @@ func writeNode(w *bufio.Writer, n *Node, level int, opt WriteOptions) error {
 		value = escape(n.Value, opt.Version7)
 	}
 
+	// A lone CR would end the line for readers that accept CR line endings,
+	// letting a value smuggle in records of its own.
+	value = strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
 	for i, line := range strings.Split(value, "\n") {
 		head := prefix
 		if i > 0 {
