@@ -15,6 +15,11 @@ and the versioning [Semantic Versioning](https://semver.org/).
   making a duplicate; `GET` and `DELETE` on the same path and `GET /api/stories?externalId=…` find
   and remove it. `POST /api/stories` with an id already in use answers 409 with the existing
   story's id. Editing a story in the web app keeps its external id (#77)
+- Phones: every page is reachable from the bottom bar. Its last tab, More, opens a sheet with the
+  pages the bar has no room for (photos & media, stories, heirlooms, map, statistics, transcribe,
+  research, relationships, data quality, sharing, import & export and settings) with the sidebar's
+  icons and labels. The sheet closes with Escape, a tap outside or on navigation and gives focus
+  back to the tab; More shows as active on those pages. The desktop sidebar is unchanged (#81)
 
 ### Changed
 

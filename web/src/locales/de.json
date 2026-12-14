@@ -21,7 +21,6 @@
     "tree": "Stammbaum",
     "treeShort": "Baum",
     "importExport": "Import & Export",
-    "importExportShort": "Transfer",
     "sources": "Quellen",
     "media": "Fotos & Medien",
     "quality": "Datenqualität",
@@ -34,7 +33,9 @@
     "heirlooms": "Erbstücke",
     "stats": "Statistik",
     "map": "Wanderungskarte",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "more": "Mehr",
+    "moreTitle": "Weitere Seiten"
   },
   "dashboard": {
     "title": "Willkommen bei GoTree",
