@@ -101,22 +101,9 @@ func (s *Store) FilterEvent(ctx context.Context, f *LivingFilter, a Actor, e Eve
 	if f == nil {
 		return e, nil
 	}
-	principals := []int64{}
-	if e.PersonID != nil {
-		principals = append(principals, *e.PersonID)
-	}
-	if e.FamilyID != nil {
-		var p1, p2 sql.NullInt64
-		err := s.DB.QueryRowContext(ctx, `SELECT partner1_id, partner2_id FROM families WHERE id = ? AND tree_id = ?`,
-			*e.FamilyID, a.TreeID).Scan(&p1, &p2)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return Event{}, err
-		}
-		for _, p := range []sql.NullInt64{p1, p2} {
-			if p.Valid {
-				principals = append(principals, p.Int64)
-			}
-		}
+	principals, err := eventPrincipals(ctx, s.DB, a, e.PersonID, e.FamilyID)
+	if err != nil {
+		return Event{}, err
 	}
 	for _, id := range principals {
 		if !f.sc.full(id) {
@@ -124,4 +111,89 @@ func (s *Store) FilterEvent(ctx context.Context, f *LivingFilter, a Actor, e Eve
 		}
 	}
 	return f.sc.events([]Event{e})[0], nil
+}
+
+// PersonRecord reduces a person's own record.
+func (f *LivingFilter) PersonRecord(p Person) Person {
+	if f == nil {
+		return p
+	}
+	return f.sc.person(PersonDetail{Person: p}).Person
+}
+
+// eventPrincipals are the people an event belongs to: its person, or the
+// partners of its family.
+func eventPrincipals(ctx context.Context, q queryer, a Actor, personID, familyID *int64) ([]int64, error) {
+	var out []int64
+	if personID != nil {
+		out = append(out, *personID)
+	}
+	if familyID != nil {
+		var p1, p2 sql.NullInt64
+		err := q.QueryRowContext(ctx, `SELECT partner1_id, partner2_id FROM families WHERE id = ? AND tree_id = ?`,
+			*familyID, a.TreeID).Scan(&p1, &p2)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		for _, p := range []sql.NullInt64{p1, p2} {
+			if p.Valid {
+				out = append(out, p.Int64)
+			}
+		}
+	}
+	return out, nil
+}
+
+// ErrNeedsPrivate is returned when an API token without the private flag
+// would change what it cannot see of a living person.
+var ErrNeedsPrivate = errors.New("this API token lacks the private flag to change a living person's details")
+
+// checkLivingWrite fails with ErrNeedsPrivate when the actor hides living
+// people and one of the people is living. Such a token sees only their
+// name and sex: it could not see what it overwrites, and declaring them
+// dead would lift the protection for every token.
+func (s *Store) checkLivingWrite(ctx context.Context, q queryer, a Actor, ids ...int64) error {
+	if !a.HidesLiving() || len(ids) == 0 {
+		return nil
+	}
+	refs, err := s.personRefs(ctx, q, a, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range refs {
+		if r.Living {
+			return ErrNeedsPrivate
+		}
+	}
+	return nil
+}
+
+// checkLivingEvent is checkLivingWrite for the principals of an event.
+func (s *Store) checkLivingEvent(ctx context.Context, q queryer, a Actor, personID, familyID *int64) error {
+	if !a.HidesLiving() {
+		return nil
+	}
+	ids, err := eventPrincipals(ctx, q, a, personID, familyID)
+	if err != nil {
+		return err
+	}
+	return s.checkLivingWrite(ctx, q, a, ids...)
+}
+
+// checkLivingFamily is checkLivingWrite for the partners of a family.
+func (s *Store) checkLivingFamily(ctx context.Context, q queryer, a Actor, partners ...*int64) error {
+	var ids []int64
+	for _, p := range partners {
+		if p != nil {
+			ids = append(ids, *p)
+		}
+	}
+	return s.checkLivingWrite(ctx, q, a, ids...)
+}
+
+func partnerID(r *PersonRef) *int64 {
+	if r == nil {
+		return nil
+	}
+	return &r.ID
 }

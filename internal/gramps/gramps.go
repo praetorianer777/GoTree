@@ -305,8 +305,24 @@ type Tag struct {
 	Name   string `xml:"name,attr"`
 }
 
-// Parse reads Gramps XML, gzipped as Gramps writes it or plain.
-func Parse(r io.Reader) (*Database, error) {
+// ErrTooLarge is returned when an import unpacks to more than its limits
+// allow.
+var ErrTooLarge = errors.New("the import unpacks to more than the allowed size")
+
+// Limits bounds what an import may unpack, so that a small compressed
+// upload cannot fill the disk or the memory.
+type Limits struct {
+	// XML is the most bytes of XML read, after decompression; the parsed
+	// database is held in memory.
+	XML int64
+	// Total is the most bytes a package unpacks to, the XML and files
+	// that are skipped included.
+	Total int64
+}
+
+// Parse reads Gramps XML, gzipped as Gramps writes it or plain, of at most
+// maxXML bytes after decompression.
+func Parse(r io.Reader, maxXML int64) (*Database, error) {
 	br := bufio.NewReader(r)
 	var in io.Reader = br
 	if head, _ := br.Peek(2); len(head) == 2 && head[0] == 0x1f && head[1] == 0x8b {
@@ -317,11 +333,14 @@ func Parse(r io.Reader) (*Database, error) {
 		defer gz.Close()
 		in = gz
 	}
-	dec := xml.NewDecoder(in)
+	dec := xml.NewDecoder(&limitReader{r: in, left: maxXML})
 	// Gramps writes UTF-8; anything else declared is read as such.
 	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	var db Database
 	if err := dec.Decode(&db); err != nil {
+		if errors.Is(err, ErrTooLarge) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("this is not Gramps XML: %w", err)
 	}
 	if db.XMLName.Space != "" && !strings.HasPrefix(db.XMLName.Space, "http://gramps-project.org/xml/") {
@@ -330,43 +349,87 @@ func Parse(r io.Reader) (*Database, error) {
 	return &db, nil
 }
 
-// ReadPackage reads a .gpkg: a gzipped tar with data.gramps and the media
-// files under the paths the XML gives them. Each other regular file is
-// handed to onFile with its cleaned path, without being kept in memory.
-func ReadPackage(r io.Reader, onFile func(name string, r io.Reader) error) (*Database, error) {
-	gz, err := gzip.NewReader(r)
-	if err != nil {
-		return nil, fmt.Errorf("the package is not valid gzip: %w", err)
-	}
-	defer gz.Close()
-	tr := tar.NewReader(gz)
+// ReadPackage reads the data.gramps of a .gpkg: a gzipped tar with the
+// XML and the media files under the paths the XML gives them. The media
+// files are skipped; PackageFiles reads them.
+func ReadPackage(r io.Reader, lim Limits) (*Database, error) {
 	var db *Database
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			break
+	err := walkPackage(r, lim.Total, func(name string, _ int64, r io.Reader) error {
+		if name != "data.gramps" {
+			return nil
 		}
-		if err != nil {
-			return nil, fmt.Errorf("the package cannot be read: %w", err)
-		}
-		if h.Typeflag != tar.TypeReg {
-			continue
-		}
-		name := CleanPath(h.Name)
-		if name == "data.gramps" {
-			if db, err = Parse(tr); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if err := onFile(name, tr); err != nil {
-			return nil, err
-		}
+		var err error
+		db, err = Parse(r, lim.XML)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
 	if db == nil {
 		return nil, errors.New("the package has no data.gramps")
 	}
 	return db, nil
+}
+
+// PackageFiles hands each regular file of a .gpkg but data.gramps to
+// onFile with its cleaned path and size, without keeping it in memory.
+// The package may unpack to at most total bytes.
+func PackageFiles(r io.Reader, total int64, onFile func(name string, size int64, r io.Reader) error) error {
+	return walkPackage(r, total, func(name string, size int64, r io.Reader) error {
+		if name == "data.gramps" {
+			return nil
+		}
+		return onFile(name, size, r)
+	})
+}
+
+func walkPackage(r io.Reader, total int64, fn func(name string, size int64, r io.Reader) error) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return fmt.Errorf("the package is not valid gzip: %w", err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(&limitReader{r: gz, left: total})
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if errors.Is(err, ErrTooLarge) {
+			return err
+		}
+		if err != nil {
+			return fmt.Errorf("the package cannot be read: %w", err)
+		}
+		if h.Typeflag != tar.TypeReg {
+			continue
+		}
+		if err := fn(CleanPath(h.Name), h.Size, tr); err != nil {
+			return err
+		}
+	}
+}
+
+// limitReader fails with ErrTooLarge once more than left bytes are read,
+// where io.LimitReader would end the input silently.
+type limitReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (l *limitReader) Read(p []byte) (int, error) {
+	if l.left < 0 {
+		return 0, ErrTooLarge
+	}
+	if int64(len(p)) > l.left+1 {
+		p = p[:l.left+1]
+	}
+	n, err := l.r.Read(p)
+	l.left -= int64(n)
+	if l.left < 0 {
+		return n, ErrTooLarge
+	}
+	return n, err
 }
 
 // CleanPath is a file path as media are matched by: slashes, no leading

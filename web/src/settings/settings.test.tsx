@@ -38,6 +38,7 @@ describe('API tokens', () => {
     expect(within(dialog).getByLabelText('Read everything')).toBeChecked()
     fireEvent.click(within(dialog).getByLabelText('Companion app: stories and recordings'))
     fireEvent.change(within(dialog).getByLabelText(/^Works until/), { target: { value: '2027-01-31' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Your password/), { target: { value: 'correct horse battery' } })
     expect(await axeViolations(dialog)).toEqual([])
     fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
 
@@ -49,6 +50,7 @@ describe('API tokens', () => {
       private: false,
       ownContentOnly: true,
       expiresOn: '2027-01-31',
+      currentPassword: 'correct horse battery',
     })
     expect(await axeViolations(container)).toEqual([])
 
@@ -91,7 +93,22 @@ describe('API tokens', () => {
       private: false,
       ownContentOnly: false,
       expiresOn: '',
+      currentPassword: '',
     })
+  })
+
+  it('shows a wrong password at the password field', async () => {
+    mockApi({
+      'GET /api/tokens': [200, []],
+      'POST /api/tokens': [422, { error: 'invalid input', fields: { currentPassword: 'is not your current password' } }],
+    })
+    renderApp('/settings')
+    fireEvent.click(await screen.findByRole('button', { name: '+ New API token' }))
+    const dialog = screen.getByRole('dialog', { name: 'New API token' })
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Script' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Your password/), { target: { value: 'wrong' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
+    expect(await within(dialog).findByText('is not your current password')).toBeInTheDocument()
   })
 
   it('offers viewers read tokens only', async () => {

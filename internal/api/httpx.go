@@ -21,6 +21,9 @@ type errorBody struct {
 	// MissingScopes names what an API token lacks for the request: scopes,
 	// and "private" for the private flag.
 	MissingScopes []string `json:"missingScopes,omitempty"`
+	// Code is a machine-readable reason the app reacts to, such as
+	// codePasswordChange.
+	Code string `json:"code,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -45,8 +48,10 @@ func writeStoreError(w http.ResponseWriter, log *slog.Logger, err error) {
 		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: ve.Fields})
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
-	case errors.Is(err, store.ErrOwnerOnly):
+	case errors.Is(err, store.ErrOwnerOnly), errors.Is(err, store.ErrNotOwnContent):
 		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, store.ErrNeedsPrivate):
+		writeMissingScopes(w, []string{privateScope})
 	case errors.Is(err, store.ErrApplied):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, store.ErrConflict):

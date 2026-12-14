@@ -1282,7 +1282,9 @@
     "expires": "gültig bis {{date}}",
     "noExpiry": "ohne Ablaufdatum",
     "lastUsed": "zuletzt genutzt am {{date}}",
-    "neverUsed": "noch nicht genutzt"
+    "neverUsed": "noch nicht genutzt",
+    "password": "Dein Passwort",
+    "passwordHint": "Ein Token funktioniert auch nach dem Abmelden weiter, deshalb fragt GoTree noch einmal nach deinem Passwort."
   },
   "tokenScopes": {
     "legend": "Berechtigungen",
@@ -1460,7 +1462,16 @@
     "otherSessions_other": "Du bist noch in {{count}} anderen Browsern oder Geräten angemeldet.",
     "signOutOthers": "Überall sonst abmelden",
     "signedOut_one": "{{count}} andere Sitzung abgemeldet.",
-    "signedOut_other": "{{count}} andere Sitzungen abgemeldet."
+    "signedOut_other": "{{count}} andere Sitzungen abgemeldet.",
+    "passwordChangedTokens": "Dein Passwort wurde geändert. Deine API-Tokens funktionieren weiter; widerrufe sie unten, falls jemand anderes dein altes Passwort kennen könnte.",
+    "activeTokens_zero": "Du hast keine API-Tokens, die noch funktionieren.",
+    "activeTokens_one": "{{count}} deiner API-Tokens funktioniert noch, in diesem oder einem anderen Stammbaum.",
+    "activeTokens_other": "{{count}} deiner API-Tokens funktionieren noch, in diesem oder einem anderen Stammbaum.",
+    "revokeTokens": "Alle meine API-Tokens widerrufen",
+    "revokeTokensTitle": "Alle API-Tokens widerrufen",
+    "revokeTokensConfirm": "Alle deine API-Tokens in allen Stammbäumen widerrufen? Skripte und Apps, die sie nutzen, verlieren sofort den Zugriff. Das lässt sich nicht rückgängig machen.",
+    "revokedTokens_one": "{{count}} API-Token widerrufen.",
+    "revokedTokens_other": "{{count}} API-Tokens widerrufen."
   },
   "setPassword": {
     "inviteTitle": "Willkommen bei GoTree",
@@ -1535,7 +1546,7 @@
     "howLink": "Link zum Zurücksetzen schicken",
     "howLinkHint": "Das alte Passwort funktioniert ab sofort nicht mehr; ein neues wird über den Link gewählt, der einmal und 72 Stunden lang funktioniert.",
     "howPassword": "Vorläufiges Passwort festlegen",
-    "howPasswordHint": "Sag es der Person persönlich. Nach der Anmeldung wählt sie ein eigenes.",
+    "howPasswordHint": "Sag es der Person persönlich. Nach der Anmeldung muss sie ein eigenes wählen; nach 72 Stunden funktioniert es nicht mehr.",
     "temporaryPassword": "Vorläufiges Passwort",
     "accessTo": "Zugang zu {{tree}}",
     "noAccess": "Keiner",
@@ -1544,7 +1555,7 @@
     "selfAdminHint": "Gibst du das ab, muss ein anderer Administrator es dir zurückgeben.",
     "editTitle": "{{name}} bearbeiten",
     "resetTitle": "Passwort von {{name}} zurücksetzen",
-    "resetIntro": "Das Konto wird überall abgemeldet. Seine API-Tokens funktionieren weiter.",
+    "resetIntro": "Das Konto wird überall abgemeldet, und seine API-Tokens werden widerrufen.",
     "inviteReady": "Einladung für {{name}}",
     "resetReady": "Link zum Zurücksetzen für {{name}}",
     "linkHint": "Schick diesen Link, z. B. per Nachricht. Er funktioniert einmal, bis zum {{date}}. GoTree speichert nur einen Fingerabdruck davon, er lässt sich also nicht noch einmal anzeigen; du kannst jederzeit einen neuen erstellen.",
@@ -1554,7 +1565,11 @@
     "tokensIntro": "Die App nutzt eines dieser Tokens. Ein Token gilt in einem Stammbaum und darf nie mehr, als die Rolle des Kontos dort erlaubt.",
     "tokensNeedTree": "Füge das Konto zuerst einem Stammbaum hinzu; ein Token gilt in einem Stammbaum.",
     "tokenNameHint": "Wo es genutzt wird, z. B. „Handy“. Änderungen damit zeigen das Konto und diesen Namen.",
-    "tokenTree": "Stammbaum"
+    "tokenTree": "Stammbaum",
+    "personTokensIntro": "Tokens, die {{name}} für Skripte und Apps erstellt hat. Neue kann nur die Person selbst erstellen; du kannst sie widerrufen. Ein Zurücksetzen des Passworts widerruft alle.",
+    "noTokens": "Keine API-Tokens.",
+    "resetDone_one": "Das Passwort wurde zurückgesetzt und {{count}} API-Token widerrufen.",
+    "resetDone_other": "Das Passwort wurde zurückgesetzt und {{count}} API-Tokens widerrufen."
   },
   "serverError": {
     "required": "ist erforderlich",
@@ -1685,7 +1700,9 @@
     "currentPassword": "ist nicht dein aktuelles Passwort",
     "samePassword": "muss sich vom aktuellen Passwort unterscheiden",
     "accountNotMember": "das Konto ist kein Mitglied dieses Stammbaums",
-    "accountViewOnly": "das Konto kann diesen Stammbaum nur ansehen, also kann das Token nur lesen"
+    "accountViewOnly": "das Konto kann diesen Stammbaum nur ansehen, also kann das Token nur lesen",
+    "passwordChangeRequired": "wähle zuerst ein neues Passwort",
+    "passwordExpired": "dieses vorläufige Passwort ist abgelaufen; bitte einen Administrator um ein neues"
   },
   "voice": {
     "voices": "Stimmen",

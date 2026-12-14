@@ -24,6 +24,17 @@ func signIn(t *testing.T, ts *httptest.Server, username, password string) *clien
 	t.Helper()
 	c := newClient(t, ts)
 	c.call("POST", "/api/auth/login", map[string]string{"username": username, "password": password}, http.StatusNoContent, nil)
+	c.password = password
+	return c
+}
+
+// signInAndChange signs in with a temporary password and replaces it, as
+// the server insists before anything else.
+func signInAndChange(t *testing.T, ts *httptest.Server, username, temp string) *client {
+	t.Helper()
+	c := signIn(t, ts, username, temp)
+	c.password = generatedPassword(t)
+	c.call("POST", "/api/account/password", map[string]string{"currentPassword": temp, "newPassword": c.password}, http.StatusNoContent, nil)
 	return c
 }
 
@@ -32,7 +43,7 @@ func TestUserManagementIsForAdminsInTheBrowser(t *testing.T) {
 	admin := loggedIn(t, ts)
 	password := generatedPassword(t)
 	admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": password, "treeRole": "owner"}, http.StatusCreated, nil)
-	ada := signIn(t, ts, "ada", password)
+	ada := signInAndChange(t, ts, "ada", password)
 	if status, _ := ada.do("GET", "/api/users", nil); status != http.StatusForbidden {
 		t.Errorf("non-admin lists users: %d", status)
 	}
@@ -125,13 +136,14 @@ func TestDisableAndGuards(t *testing.T) {
 	password := generatedPassword(t)
 	var created store.CreatedUser
 	admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": password, "treeRole": "editor"}, http.StatusCreated, &created)
-	ada := signIn(t, ts, "ada", password)
+	ada := signInAndChange(t, ts, "ada", password)
 	path := fmt.Sprintf("/api/users/%d", created.User.ID)
+	ada.call("GET", "/api/persons", nil, http.StatusOK, nil)
 
 	admin.call("PATCH", path, map[string]any{"disabled": true}, http.StatusOK, nil)
 	ada.call("GET", "/api/persons", nil, http.StatusUnauthorized, nil)
 	var errBody errorBody
-	newClient(t, ts).call("POST", "/api/auth/login", map[string]string{"username": "ada", "password": password}, http.StatusForbidden, &errBody)
+	newClient(t, ts).call("POST", "/api/auth/login", map[string]string{"username": "ada", "password": ada.password}, http.StatusForbidden, &errBody)
 	if errBody.Error != store.ErrAccountDisabled.Error() {
 		t.Errorf("login error %q", errBody.Error)
 	}
@@ -148,7 +160,7 @@ func TestDisableAndGuards(t *testing.T) {
 		t.Errorf("demote last admin: %q", errBody.Error)
 	}
 
-	var link resetResult
+	var link store.ResetResult
 	admin.call("POST", path+"/password", map[string]any{"link": true}, http.StatusOK, &link)
 	if link.Link == nil || link.Link.Purpose != "reset" {
 		t.Errorf("reset %+v", link)
@@ -170,16 +182,16 @@ func TestTreeMembers(t *testing.T) {
 
 	var olga store.Member
 	admin.call("POST", members, map[string]string{"username": "olga", "role": "owner"}, http.StatusCreated, &olga)
-	owner := signIn(t, ts, "olga", ownerPw)
+	owner := signInAndChange(t, ts, "olga", ownerPw)
 	var list []store.Member
 	owner.call("GET", members, nil, http.StatusOK, &list)
 	if len(list) != 3 {
 		t.Errorf("members %+v", list)
 	}
-	if status, _ := signIn(t, ts, "vic", viewerPw).do("GET", members, nil); status != http.StatusForbidden {
+	if status, _ := signInAndChange(t, ts, "vic", viewerPw).do("GET", members, nil); status != http.StatusForbidden {
 		t.Errorf("viewer: %d", status)
 	}
-	if status, _ := signIn(t, ts, "out", outsiderPw).do("GET", members, nil); status != http.StatusNotFound {
+	if status, _ := signInAndChange(t, ts, "out", outsiderPw).do("GET", members, nil); status != http.StatusNotFound {
 		t.Errorf("outsider: %d", status)
 	}
 	owner.call("PATCH", fmt.Sprintf("%s/%d", members, me.User.ID), map[string]string{"role": "editor"}, http.StatusOK, nil)

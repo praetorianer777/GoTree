@@ -2,6 +2,7 @@ import { del, getJSON, patchJSON, postJSON, putJSON, putText, uploadFile, type A
 import type {
   Account,
   AccountLink,
+  ResetResult,
   LinkInfo,
   Member,
   NewUserInput,
@@ -197,7 +198,8 @@ export const createCalendarFeed = (input: { label: string; includeLiving: boolea
 export const revokeCalendarFeed = (id: number) => del(`/calendar-feeds/${id}`)
 
 export const listApiTokens = (signal?: AbortSignal) => getJSON<ApiToken[]>('/tokens', signal)
-export const createApiToken = (input: ApiTokenInput) => postJSON<ApiToken>('/tokens', input)
+export const createApiToken = (input: ApiTokenInput & { currentPassword: string }) =>
+  postJSON<ApiToken>('/tokens', input)
 export const revokeApiToken = (id: number) => del(`/tokens/${id}`)
 
 export type ResearchQuery = { status?: string; person?: number; task?: number; limit?: number }
@@ -286,7 +288,7 @@ export const createUser = (input: NewUserInput) =>
 export const updateUser = (id: number, patch: UserPatch) => patchJSON<UserSummary>(`/users/${id}`, patch)
 export const deleteUser = (id: number) => del(`/users/${id}`)
 export const resetUserPassword = (id: number, input: { password: string } | { link: true }) =>
-  postJSON<{ link?: AccountLink }>(`/users/${id}/password`, input)
+  postJSON<ResetResult>(`/users/${id}/password`, input)
 export const listServiceTokens = (id: number, signal?: AbortSignal) =>
   getJSON<ServiceToken[]>(`/users/${id}/tokens`, signal)
 export const createServiceToken = (id: number, input: ApiTokenInput & { treeId: number }) =>
@@ -298,6 +300,7 @@ export const updateAccount = (displayName: string) => patchJSON<Account>('/accou
 export const changePassword = (currentPassword: string, newPassword: string) =>
   postJSON<void>('/account/password', { currentPassword, newPassword })
 export const signOutOtherSessions = () => postJSON<{ signedOut: number }>('/account/sign-out-others')
+export const revokeOwnTokens = () => postJSON<{ revoked: number }>('/account/revoke-tokens')
 
 export const getAccountLink = (token: string, signal?: AbortSignal) =>
   getJSON<LinkInfo>(`/auth/links/${encodeURIComponent(token)}`, signal)

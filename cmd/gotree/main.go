@@ -91,14 +91,19 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: (&api.Server{
-			Store:     st,
-			Files:     media.Files{Root: cfg.MediaDir()},
-			MaxUpload: int64(cfg.MaxUploadMB) << 20,
-			Version:   version,
-			Frontend:  web.Dist(),
-			Log:       log,
+			Store:          st,
+			Files:          media.Files{Root: cfg.MediaDir()},
+			MaxUpload:      int64(cfg.MaxUploadMB) << 20,
+			Version:        version,
+			Frontend:       web.Dist(),
+			Log:            log,
+			TrustedProxies: cfg.TrustedProxies,
 		}).Handler(),
+		// No ReadTimeout or WriteTimeout: they would cut off large uploads,
+		// imports, backups and streamed audio. Request bodies get a deadline
+		// that moves with their progress instead (see the api package).
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	errc := make(chan error, 1)
@@ -124,18 +129,29 @@ func run(log *slog.Logger) error {
 }
 
 // bootstrapAdmin creates the first account from the environment, for
-// unattended installs. Without GOTREE_ADMIN_PASSWORD the web UI asks for it.
+// unattended installs. Without GOTREE_ADMIN_PASSWORD(_FILE) the web UI asks
+// for it. The administrator has to choose a new password after signing in,
+// so the one in the environment stops working.
 func bootstrapAdmin(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger) error {
-	if cfg.AdminPassword == "" {
+	if cfg.AdminPassword == "" && cfg.AdminPasswordFile == "" {
 		return nil
 	}
 	need, err := st.NeedsSetup(ctx)
-	if err != nil || !need {
+	if err != nil {
 		return err
 	}
-	if _, err := st.Setup(ctx, store.SetupInput{Username: cfg.AdminUser, Password: cfg.AdminPassword}); err != nil {
-		return fmt.Errorf("create admin from GOTREE_ADMIN_PASSWORD: %w", err)
+	if !need {
+		log.Info("an account exists, so the bootstrap admin password from the environment is ignored; you can remove it")
+		return nil
 	}
-	log.Info("created admin account from the environment", "user", cfg.AdminUser)
+	password, err := cfg.ReadAdminPassword()
+	if err != nil {
+		return err
+	}
+	in := store.SetupInput{Username: cfg.AdminUser, Password: password, MustChangePassword: true}
+	if _, err := st.Setup(ctx, in); err != nil {
+		return fmt.Errorf("create admin from the environment: %w", err)
+	}
+	log.Info("created admin account from the environment; it must choose a new password after signing in", "user", cfg.AdminUser)
 	return nil
 }

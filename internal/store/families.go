@@ -163,6 +163,9 @@ func (s *Store) UpdateFamily(ctx context.Context, a Actor, id int64, in FamilyIn
 		if err := s.validateFamily(ctx, tx, a, id, in); err != nil {
 			return err
 		}
+		if err := s.checkLivingFamily(ctx, tx, a, partnerID(before.Partner1), partnerID(before.Partner2), in.Partner1ID, in.Partner2ID); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `
 			UPDATE families SET partner1_id = ?, partner2_id = ?, union_type = ?, notes = ?, updated_at = ?, updated_by = ?
 			WHERE id = ? AND tree_id = ?`,
@@ -183,6 +186,9 @@ func (s *Store) DeleteFamily(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getFamily(ctx, tx, a, id)
 		if err != nil {
+			return err
+		}
+		if err := s.checkLivingFamily(ctx, tx, a, partnerID(before.Partner1), partnerID(before.Partner2)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM families WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {

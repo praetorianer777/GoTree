@@ -455,11 +455,16 @@ func (ex *exporter) build(ctx context.Context) error {
 		return err
 	}
 	records = append(records, repos...)
-	heirlooms, err := ex.heirloomRecords(ctx)
-	if err != nil {
-		return err
+	// Heirlooms say where things are kept and who holds them; a token
+	// reads them only with the private flag, so they are left out of its
+	// export too.
+	if !ex.a.HidesLiving() {
+		heirlooms, err := ex.heirloomRecords(ctx)
+		if err != nil {
+			return err
+		}
+		records = append(records, heirlooms...)
 	}
-	records = append(records, heirlooms...)
 	records = append(records, ex.storyRecords()...)
 	if ex.opt.WithMedia {
 		objs, err := ex.mediaRecords(ctx)

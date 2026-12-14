@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
-import { changePassword, getAccount, signOutOtherSessions, updateAccount } from '../api/endpoints'
+import { changePassword, getAccount, revokeOwnTokens, signOutOtherSessions, updateAccount } from '../api/endpoints'
 import { FormError } from '../auth/FormError'
 import { Button } from '../components/Button'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { TextField } from '../components/TextField'
 
 const card = 'space-y-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800'
 
-/** The signed-in user's own account: display name, password and sessions. */
+/** The signed-in user's own account: display name, password, sessions and API tokens. */
 export function AccountSettings() {
   const { t } = useTranslation()
   const id = useId()
@@ -29,8 +30,9 @@ export function AccountSettings() {
             {t('myAccount.signedInAs', { username: account.data.username })}
           </p>
           <DisplayNameForm initial={account.data.displayName} />
-          <PasswordForm username={account.data.username} />
+          <PasswordForm username={account.data.username} activeTokens={account.data.activeTokens} />
           <Sessions others={account.data.otherSessions} />
+          <Tokens active={account.data.activeTokens} />
         </>
       )}
     </section>
@@ -83,7 +85,7 @@ function DisplayNameForm({ initial }: { initial: string }) {
   )
 }
 
-function PasswordForm({ username }: { username: string }) {
+function PasswordForm({ username, activeTokens }: { username: string; activeTokens: number }) {
   const { t } = useTranslation()
   const id = useId()
   const queryClient = useQueryClient()
@@ -154,7 +156,11 @@ function PasswordForm({ username }: { username: string }) {
           {t('myAccount.changePassword')}
         </Button>
         <p role="status" className="text-sm font-medium text-green-800 dark:text-green-300">
-          {change.isSuccess ? t('myAccount.passwordChanged') : ''}
+          {change.isSuccess
+            ? activeTokens > 0
+              ? t('myAccount.passwordChangedTokens')
+              : t('myAccount.passwordChanged')
+            : ''}
         </p>
       </div>
     </form>
@@ -184,6 +190,44 @@ function Sessions({ others }: { others: number }) {
           {t('common.saveFailed', { message: signOut.error.message })}
         </p>
       )}
+    </div>
+  )
+}
+
+/** Changing the password keeps API tokens working; this revokes them all. */
+function Tokens({ active }: { active: number }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const revoke = useMutation({
+    mutationFn: revokeOwnTokens,
+    onSuccess: () => {
+      setConfirming(false)
+      void queryClient.invalidateQueries({ queryKey: ['account'] })
+      void queryClient.invalidateQueries({ queryKey: ['api-tokens'] })
+    },
+  })
+  return (
+    <div className={card}>
+      <p>{t('myAccount.activeTokens', { count: active })}</p>
+      {active > 0 && (
+        <Button variant="secondary" onClick={() => setConfirming(true)}>
+          {t('myAccount.revokeTokens')}
+        </Button>
+      )}
+      <p role="status" className="text-sm font-medium text-green-800 dark:text-green-300">
+        {revoke.isSuccess ? t('myAccount.revokedTokens', { count: revoke.data.revoked }) : ''}
+      </p>
+      <ConfirmDialog
+        open={confirming}
+        title={t('myAccount.revokeTokensTitle')}
+        message={t('myAccount.revokeTokensConfirm')}
+        confirmLabel={t('myAccount.revokeTokens')}
+        busy={revoke.isPending}
+        error={revoke.error ? t('common.saveFailed', { message: revoke.error.message }) : null}
+        onConfirm={() => revoke.mutate()}
+        onClose={() => setConfirming(false)}
+      />
     </div>
   )
 }

@@ -79,10 +79,6 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-type resetResult struct {
-	Link *store.AccountLink `json:"link,omitempty"`
-}
-
 func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -92,8 +88,11 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	link, err := s.Store.ResetUserPassword(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusOK, resetResult{Link: link}, err)
+	out, err := s.Store.ResetUserPassword(r.Context(), actorFrom(r), id, in)
+	if err == nil {
+		s.Log.Info("password reset", "by", sessionFrom(r.Context()).User.Username, "user", id, "revokedTokens", out.RevokedTokens)
+	}
+	s.respond(w, http.StatusOK, out, err)
 }
 
 func (s *Server) listServiceTokens(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +138,7 @@ func (s *Server) accountRoutes(r chi.Router) {
 	r.Patch("/account", s.updateAccount)
 	r.Post("/account/password", s.changePassword)
 	r.Post("/account/sign-out-others", s.signOutOthers)
+	r.Post("/account/revoke-tokens", s.revokeOwnTokens)
 }
 
 // sessionToken is the cookie of the current request; account routes run
@@ -177,21 +177,23 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	ip := clientIP(r)
-	if !s.throttle.allow(ip) {
-		w.Header().Set("Retry-After", "900")
-		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
+	user := sessionFrom(r.Context()).User
+	// Guessing the current password from a stolen session is a login
+	// attempt like any other.
+	try, ok := s.throttle.reserve(s.clientIP(r), user.Username)
+	if !ok {
+		tooManyAttempts(w)
 		return
 	}
 	err := s.Store.ChangePassword(r.Context(), actorFrom(r), sessionToken(r), in)
 	var ve *store.ValidationError
-	if errors.As(err, &ve) && ve.Fields["currentPassword"] != "" {
-		// Guessing the current password from a stolen session is a login
-		// attempt like any other.
-		s.throttle.fail(ip)
-	}
-	if err == nil {
-		s.Log.Info("password changed", "user", sessionFrom(r.Context()).User.Username)
+	switch {
+	case errors.As(err, &ve) && ve.Fields["currentPassword"] != "":
+	case err == nil:
+		try.succeed()
+		s.Log.Info("password changed", "user", user.Username)
+	default:
+		try.release()
 	}
 	s.noContent(w, err)
 }
@@ -205,19 +207,30 @@ func (s *Server) signOutOthers(w http.ResponseWriter, r *http.Request) {
 	s.respond(w, http.StatusOK, signedOut{SignedOut: n}, err)
 }
 
+type revokedTokens struct {
+	Revoked int `json:"revoked"`
+}
+
+func (s *Server) revokeOwnTokens(w http.ResponseWriter, r *http.Request) {
+	n, err := s.Store.RevokeOwnTokens(r.Context(), actorFrom(r))
+	if err == nil {
+		s.Log.Info("API tokens revoked", "user", sessionFrom(r.Context()).User.Username, "count", n)
+	}
+	s.respond(w, http.StatusOK, revokedTokens{Revoked: n}, err)
+}
+
 func (s *Server) accountLink(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
-	if !s.throttle.allow(ip) {
-		w.Header().Set("Retry-After", "900")
-		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
+	try, ok := s.throttle.reserve(s.clientIP(r), "")
+	if !ok {
+		tooManyAttempts(w)
 		return
 	}
 	info, err := s.Store.AccountLinkInfo(r.Context(), chi.URLParam(r, "token"))
 	if errors.Is(err, store.ErrNotFound) {
-		s.throttle.fail(ip)
 		writeError(w, http.StatusNotFound, "this link is invalid, used or expired")
 		return
 	}
+	try.release()
 	s.respond(w, http.StatusOK, info, err)
 }
 
@@ -228,22 +241,21 @@ type linkPassword struct {
 // useAccountLink sets the password chosen through an invitation or reset
 // link and signs the user in.
 func (s *Server) useAccountLink(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
-	if !s.throttle.allow(ip) {
-		w.Header().Set("Retry-After", "900")
-		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
-		return
-	}
 	var in linkPassword
 	if !decode(w, r, &in) {
 		return
 	}
+	try, ok := s.throttle.reserve(s.clientIP(r), "")
+	if !ok {
+		tooManyAttempts(w)
+		return
+	}
 	u, err := s.Store.UseAccountLink(r.Context(), chi.URLParam(r, "token"), in.Password)
 	if errors.Is(err, store.ErrNotFound) {
-		s.throttle.fail(ip)
 		writeError(w, http.StatusNotFound, "this link is invalid, used or expired")
 		return
 	}
+	try.release()
 	if err != nil {
 		writeStoreError(w, s.Log, err)
 		return

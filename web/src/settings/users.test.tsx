@@ -13,6 +13,7 @@ const account: Account = {
   kind: 'person',
   mustChangePassword: false,
   otherSessions: 2,
+  activeTokens: 0,
 }
 
 const base = {
@@ -105,6 +106,34 @@ describe('account settings', () => {
     expect(within(section).getByText('You are also signed in on 2 other browsers or devices.')).toBeInTheDocument()
     fireEvent.click(within(section).getByRole('button', { name: 'Sign out everywhere else' }))
     expect(await within(section).findByText('Signed out of 2 other sessions.')).toBeInTheDocument()
+  })
+
+  it('keeps API tokens after a password change and offers to revoke them', async () => {
+    let revoked = false
+    mockApi({
+      ...routes,
+      'GET /api/account': () => [200, { ...account, activeTokens: revoked ? 0 : 2 }],
+      'POST /api/account/password': [204],
+      'POST /api/account/revoke-tokens': () => {
+        revoked = true
+        return [200, { revoked: 2 }]
+      },
+    })
+    renderApp('/settings')
+    const section = await screen.findByRole('region', { name: 'Account' })
+    expect(await within(section).findByText('2 of your API tokens still work, in this or another tree.')).toBeInTheDocument()
+    const form = within(section).getByRole('form', { name: 'Change password' })
+    fireEvent.change(within(form).getByLabelText('Current password'), { target: { value: 'old-secret-1' } })
+    fireEvent.change(within(form).getByLabelText(/^New password/), { target: { value: 'new-secret-12' } })
+    fireEvent.change(within(form).getByLabelText('Repeat password'), { target: { value: 'new-secret-12' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Change password' }))
+    expect(await within(form).findByText(/Your API tokens still work/)).toBeInTheDocument()
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Revoke all my API tokens' }))
+    const dialog = screen.getByRole('dialog', { name: 'Revoke all API tokens' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke all my API tokens' }))
+    expect(await within(section).findByText('Revoked 2 API tokens.')).toBeInTheDocument()
+    expect(await within(section).findByText('You have no API tokens that still work.')).toBeInTheDocument()
   })
 
   it('shows a wrong current password at its field', async () => {
@@ -267,17 +296,51 @@ describe('users', () => {
       ...routes,
       'POST /api/users/2/password': (body) => {
         sent = body
-        return [200, {}]
+        return [200, { revokedTokens: 1 }]
       },
     })
     renderApp('/settings')
     fireEvent.click(await screen.findByRole('button', { name: 'Reset password: tom' }))
     const dialog = screen.getByRole('dialog', { name: 'Reset the password of tom' })
+    expect(within(dialog).getByText(/their API tokens are revoked/)).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Send a reset link')).toBeChecked()
     fireEvent.click(within(dialog).getByLabelText('Set a temporary password'))
     fireEvent.change(within(dialog).getByLabelText(/^Temporary password/), { target: { value: 'temporary-12' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /^Reset password/ }))
     await waitFor(() => expect(sent).toEqual({ password: 'temporary-12' }))
+    expect(await screen.findByText('The password was reset and 1 API token revoked.')).toBeInTheDocument()
+  })
+
+  it("shows a person's API tokens and revokes one", async () => {
+    let revoked = false
+    const personal = {
+      id: 7,
+      name: 'Backup script',
+      scopes: ['persons:read'],
+      private: true,
+      ownContentOnly: false,
+      createdAt: '2026-12-01T00:00:00Z',
+      expiresAt: null,
+      lastUsedAt: null,
+      treeId: 1,
+      treeName: 'Weber family',
+    }
+    mockApi({
+      ...routes,
+      'GET /api/users/2/tokens': () => [200, [{ ...personal, revokedAt: revoked ? '2026-12-14T00:00:00Z' : null }]],
+      'DELETE /api/users/2/tokens/7': () => {
+        revoked = true
+        return [204]
+      },
+    })
+    const { container } = renderApp('/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'API tokens: tom' }))
+    const dialog = screen.getByRole('dialog', { name: 'API tokens of Tom Example' })
+    expect(await within(dialog).findByText('Backup script')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Create token/ })).not.toBeInTheDocument()
+    expect(await axeViolations(container)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke: Backup script' }))
+    expect(await within(dialog).findByText('revoked')).toBeInTheDocument()
   })
 })
 
