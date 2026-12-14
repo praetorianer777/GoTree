@@ -3,6 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getStats } from '../api/endpoints'
 import type { Average, NameCount } from '../api/types'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { formatNumber } from '../lib/format'
 
@@ -112,7 +113,7 @@ export function StatsPage() {
   return (
     // From xl up the figures sit two by two; the given names, with their
     // three-column trend table, keep the full width.
-    <div className="max-w-4xl space-y-8 xl:grid xl:max-w-[100rem] xl:grid-cols-2 xl:gap-8 xl:space-y-0">
+    <Page width="stats" className="space-y-8 xl:grid xl:grid-cols-2 xl:gap-8 xl:space-y-0">
       <div className="space-y-3 xl:col-span-2">
         <PageHeading title={t('nav.stats')}>{t('nav.stats')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('stats.intro')}</p>
@@ -307,7 +308,7 @@ export function StatsPage() {
           </div>
         )}
       </Figure>
-    </div>
+    </Page>
   )
 }
 

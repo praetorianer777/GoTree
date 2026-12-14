@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getChecks } from '../api/endpoints'
 import type { CheckRule } from '../api/types'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { DateNormalizer } from '../quality/DateNormalizer'
 import { FindingList } from '../quality/FindingList'
@@ -18,7 +19,7 @@ export function QualityPage() {
   const shown = rule ? findings.filter((f) => f.rule === rule) : findings
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <Page width="text" className="space-y-8">
       <div className="space-y-3">
         <PageHeading title={t('nav.quality')}>{t('nav.quality')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('quality.intro')}</p>
@@ -66,6 +67,6 @@ export function QualityPage() {
         </h2>
         <DateNormalizer />
       </section>
-    </div>
+    </Page>
   )
 }

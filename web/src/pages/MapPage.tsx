@@ -6,6 +6,7 @@ import { getMapData } from '../api/endpoints'
 import type { PersonRef } from '../api/types'
 import { Button } from '../components/Button'
 import { SelectField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { fullName } from '../lib/people'
 import { positionsAt, yearRange } from '../map/positions'
@@ -53,7 +54,7 @@ export function MapPage() {
     .sort((a, b) => b.ids.length - a.ids.length || (a.place?.name ?? '').localeCompare(b.place?.name ?? ''))
 
   return (
-    <div className="max-w-5xl space-y-5 xl:max-w-[100rem]">
+    <Page width="gallery" className="space-y-5">
       <div className="space-y-3">
         <PageHeading title={t('nav.map')}>{t('nav.map')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('map.intro')}</p>
@@ -194,6 +195,6 @@ export function MapPage() {
           </section>
         </>
       )}
-    </div>
+    </Page>
   )
 }

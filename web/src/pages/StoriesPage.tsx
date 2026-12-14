@@ -6,6 +6,7 @@ import { listStories } from '../api/endpoints'
 import type { PersonRef } from '../api/types'
 import { Button } from '../components/Button'
 import { SelectField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
 import { useDebounced } from '../hooks/useDebounced'
@@ -31,7 +32,7 @@ export function StoriesPage() {
   const filtered = q !== '' || filter.person !== 0 || kind !== '' || mood !== '' || y !== 0
 
   return (
-    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
+    <Page width="list" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.stories')}>{t('nav.stories')}</PageHeading>
         <Button onClick={() => setCreating(true)}>+ {t('story.new')}</Button>
@@ -79,6 +80,6 @@ export function StoriesPage() {
       </p>
       {items.length > 0 && <StoryList stories={items} />}
       {creating && <StoryDialog onClose={() => setCreating(false)} onSaved={(s) => navigate(`/stories/${s.id}`)} />}
-    </div>
+    </Page>
   )
 }

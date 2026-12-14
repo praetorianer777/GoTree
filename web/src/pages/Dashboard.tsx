@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { getHealth } from '../api/client'
 import { getOnThisDay, listTasks } from '../api/endpoints'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TaskList } from '../research/ResearchPanel'
 import { OnThisDay } from '../share/OnThisDay'
@@ -22,12 +23,14 @@ export function Dashboard() {
 
   return (
     // Two columns from xl up; below that the sidebar leaves too little room
-    // for two. Paragraphs keep their 60rem measure from the base styles.
-    <div className="max-w-7xl space-y-6">
+    // for two. Once the page is 96rem wide, on screens of about 1840 px and
+    // up, the day's events and the research tasks get a column each.
+    // Paragraphs keep their 60rem measure from the base styles.
+    <Page width="dashboard" className="space-y-6">
       <PageHeading title={t('app.name')}>{t('dashboard.title')}</PageHeading>
       <p className="text-slate-700 dark:text-slate-300">{t('dashboard.intro')}</p>
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <div className="space-y-6">
+      <div className="grid items-start gap-6 xl:grid-cols-2 @[96rem]:grid-cols-3">
+        <div className="space-y-6 @[96rem]:contents">
           <OnThisDay queryKey={['dashboard']} load={getOnThisDay} />
           {tasks.data && tasks.data.length > 0 && (
             <section aria-labelledby="open-tasks" className="space-y-2">
@@ -99,6 +102,6 @@ export function Dashboard() {
           </nav>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

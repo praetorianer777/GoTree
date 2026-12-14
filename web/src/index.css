@@ -309,6 +309,20 @@
   }
 }
 
+@container (width >= 128rem) {
+  .gt-list-columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gt-list-columns > :nth-child(3n) {
+    border-right-width: 1px;
+  }
+
+  .gt-list-columns > :nth-child(4n) {
+    border-right-width: 0;
+  }
+}
+
 /* Map markers are Leaflet HTML, outside React. */
 .gt-marker {
   display: flex;

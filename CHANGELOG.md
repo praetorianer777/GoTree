@@ -25,6 +25,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
   with the search fields kept at their old width. Photo galleries pick their number of columns from
   the space they have (up to ten on the media page), the statistics figures sit two by two, and the
   migration map uses the full width. Running text keeps its 60rem measure (#79)
+- Very wide screens: every page sits centred in the main area once it reaches its maximum width,
+  instead of against the left edge, through one shared page container; forms and reading pages
+  keep their narrow measure, and the person page keeps its cap. The people, sources, stories and
+  heirlooms lists grow further and flow into four columns from about 2350 px, galleries show up to
+  twelve photos a row, and the home page gives the day's events, the research tasks and the
+  shortcuts a column each from about 1840 px. The tree canvas fills the width while no person is
+  open (#83)
 
 ## [0.1.0] - 2026-12-13
 

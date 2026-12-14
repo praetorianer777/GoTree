@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { listTemplates, listTranscriptions } from '../api/endpoints'
 import type { RecordTemplate } from '../api/types'
 import { Button } from '../components/Button'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { templateName } from '../transcribe/labels'
 import { TemplateDialog } from '../transcribe/TemplateDialog'
@@ -21,7 +22,7 @@ export function TranscribePage() {
   const custom = (templates.data ?? []).filter((x) => !x.builtin)
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <Page width="text" className="space-y-8">
       <div className="space-y-3">
         <PageHeading title={t('nav.transcribe')}>{t('nav.transcribe')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('transcribe.intro')}</p>
@@ -104,6 +105,6 @@ export function TranscribePage() {
         )}
       </section>
       {editing && <TemplateDialog template={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
-    </div>
+    </Page>
   )
 }

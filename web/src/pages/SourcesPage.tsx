@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { listSources } from '../api/endpoints'
 import { Button } from '../components/Button'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { useDebounced } from '../hooks/useDebounced'
 import { SourceDialog } from '../sources/SourceDialog'
@@ -18,7 +19,7 @@ export function SourcesPage() {
   const items = sources.data ?? []
 
   return (
-    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
+    <Page width="list" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.sources')}>{t('nav.sources')}</PageHeading>
         <Button onClick={() => setCreating(true)}>+ {t('source.new')}</Button>
@@ -55,6 +56,6 @@ export function SourcesPage() {
         </ul>
       )}
       <SourceDialog open={creating} onClose={() => setCreating(false)} onSaved={(s) => navigate(`/sources/${s.id}`)} />
-    </div>
+    </Page>
   )
 }
