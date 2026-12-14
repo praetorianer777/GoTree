@@ -18,6 +18,9 @@ const restoreNote = `GoTree backup
 gotree.db  the database (all trees, users and settings)
 media/     the uploaded photos, documents and recordings
 
+Keep this file private: the database holds every user's password hash and
+the Immich API keys.
+
 To restore, stop GoTree, put gotree.db and the media folder into an empty
 data directory (GOTREE_DATA_DIR, /data in Docker), and start GoTree again.
 Thumbnails are not included; they are made again when first shown.

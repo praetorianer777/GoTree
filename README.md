@@ -48,9 +48,17 @@ curl -O https://raw.githubusercontent.com/praetorianer777/GoTree/main/compose.ya
 docker compose up -d
 ```
 
-`GOTREE_TAG` picks the image tag (default `latest`) and `GOTREE_PORT` the host port (default
-`8080`); set them in the shell or in a `.env` file next to `compose.yaml`. The settings below go
-under `environment:`, where the file lists them commented out.
+`GOTREE_TAG` picks the image tag (default `latest`), `GOTREE_PORT` the host port (default
+`8080`) and `GOTREE_BIND` the host address (default `127.0.0.1`); set them in the shell or in a
+`.env` file next to `compose.yaml`. The settings below go under `environment:`, where the file
+lists them commented out.
+
+> [!WARNING]
+> A fresh GoTree lets whoever opens it first create the admin account. The compose file therefore
+> publishes the port on `127.0.0.1` only, and `docker run -p 8080:8080` above is meant for your
+> own machine. Before you make GoTree reachable from other machines, finish the setup in the
+> browser or set `GOTREE_ADMIN_PASSWORD`, and serve it over https through a reverse proxy (see
+> below); then set `GOTREE_BIND=0.0.0.0`, or point the proxy at `127.0.0.1:8080`.
 
 To update, pull the new image and recreate the container; the data stays in the volume:
 
@@ -78,7 +86,8 @@ command outside Docker. It reads the settings the same way as the server, so pas
 On first start GoTree asks you in the browser to create the admin account and name your tree.
 For unattended installs, set `GOTREE_ADMIN_PASSWORD` instead.
 
-Behind a reverse proxy, terminate TLS there and forward `X-Forwarded-Proto: https` so the session
+GoTree speaks plain http and leaves TLS to a reverse proxy; do not expose it to the internet
+without one. Behind a reverse proxy, terminate TLS there and forward `X-Forwarded-Proto: https` so the session
 cookie is marked secure. Failed logins are throttled per client address; GoTree sees the proxy's
 address, so the limit then applies to all clients together.
 
@@ -169,6 +178,11 @@ its `-wal` file that a copy taken mid-write would miss.
 To restore, stop GoTree, unzip the backup into an empty data directory (so that `gotree.db` and
 `media/` sit directly in it) and start GoTree again. Thumbnails are not in the backup; they are
 made again when first shown.
+
+Keep backups as safe as the server itself: the database in them holds every user's password hash
+and the Immich API keys, as well as the whole tree. The same goes for copies of the data
+directory; GoTree creates the database readable by its own user only (`0600`) and the Docker
+image's data directory closed to other users (`0700`).
 
 ## Development
 

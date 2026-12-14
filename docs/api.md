@@ -35,7 +35,8 @@ Some things only work with a signed-in browser session, never with a token:
 
 - creating, listing and revoking tokens (`/api/tokens`), so a leaked token cannot make more;
 - the backup download (`/api/backup`), because it covers the whole instance, password hashes
-  included; use `GET /api/export/gedcom` and the media endpoints to back up a tree from a script;
+  and Immich API keys included; use `GET /api/export/gedcom` and the media endpoints to back up a
+  tree from a script;
 - owner-only actions: share links (`/api/share-links`), calendar feeds (`/api/calendar-feeds`) and
   the Immich connection settings;
 - accounts and members (`/api/users`, `/api/account`, `/api/trees/{id}/members`).

@@ -5,9 +5,11 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/pressly/goose/v3"
@@ -26,8 +28,11 @@ var migrations = func() fs.FS {
 }()
 
 // Open opens (creating if needed) the database at path and migrates it to the
-// latest schema.
+// latest schema. The database file is readable by its owner only.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	if err := restrict(path); err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
 	// Pragmas go into the DSN so every pooled connection gets them, not just
 	// the first one.
 	q := url.Values{}
@@ -53,6 +58,24 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return nil, err
 	}
 	return conn, nil
+}
+
+// restrict creates the database file with mode 0600 before SQLite does, and
+// tightens the files of an existing database: it holds password hashes and
+// Immich API keys. SQLite gives the -wal and -shm files it creates the mode of
+// the database file, so they follow without touching the process umask.
+func restrict(path string) error {
+	f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	f.Close()
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(p, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Migrate applies all pending migrations.

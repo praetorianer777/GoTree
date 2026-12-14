@@ -1,7 +1,8 @@
-# The PR gate. It holds nothing but run-tests.sh on purpose: whatever gates a
-# push locally through the branch-guard hook is exactly what gates it here, so
-# the two can never drift apart. On main, a green run also publishes the edge
-# image.
+# The PR gate. The test job holds nothing but run-tests.sh on purpose: whatever
+# gates a push locally through the branch-guard hook is exactly what gates it
+# here, so the two can never drift apart. govulncheck runs beside it because it
+# needs the network and its verdict changes with every new advisory. On main, a
+# green test run also publishes the edge image.
 name: CI
 
 on:
@@ -24,18 +25,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: stable
           cache: ${{ hashFiles('go.sum') != '' }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: lts/*
 
       - run: ./run-tests.sh
+
+  # Checks the modules and the standard library of the newest Go, which the
+  # release builds with, for known vulnerabilities in code GoTree reaches.
+  # The nightly schedule catches advisories published after a merge.
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+          cache: ${{ hashFiles('go.sum') != '' }}
+
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   # A job here rather than a workflow_run workflow: it builds exactly the
   # commit the tests just passed, and the concurrency group above cancels it
