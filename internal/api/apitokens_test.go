@@ -34,6 +34,9 @@ func createToken(c *client, name, role string) store.APIToken {
 
 func createScopedToken(c *client, in map[string]any) store.APIToken {
 	c.t.Helper()
+	if _, ok := in["currentPassword"]; !ok {
+		in["currentPassword"] = c.password
+	}
 	var tok store.APIToken
 	c.call("POST", "/api/tokens", in, http.StatusCreated, &tok)
 	if tok.Token == "" {
@@ -135,7 +138,7 @@ func TestViewerCreatesOnlyReadTokens(t *testing.T) {
 	}
 	createToken(c, "Reader", "read")
 	var errBody errorBody
-	c.call("POST", "/api/tokens", map[string]any{"name": "Writer", "scopes": []string{"stories:write"}}, http.StatusUnprocessableEntity, &errBody)
+	c.call("POST", "/api/tokens", map[string]any{"name": "Writer", "scopes": []string{"stories:write"}, "currentPassword": testPassword}, http.StatusUnprocessableEntity, &errBody)
 	if errBody.Fields["scopes"] == "" {
 		t.Errorf("errors %+v", errBody)
 	}

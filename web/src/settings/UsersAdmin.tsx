@@ -13,7 +13,7 @@ import {
   revokeServiceToken,
   updateUser,
 } from '../api/endpoints'
-import type { AccountLink, ApiToken, ApiTokenPermissions, TreeRole, UserKind, UserSummary } from '../api/types'
+import type { AccountLink, ApiToken, ApiTokenPermissions, ResetResult, TreeRole, UserKind, UserSummary } from '../api/types'
 import { Button } from '../components/Button'
 import { Choice } from '../components/Choice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -53,6 +53,7 @@ export function UsersAdmin({ selfId, tree }: { selfId: number; tree: Tree | null
   const [tokensOf, setTokensOf] = useState<UserSummary | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [link, setLink] = useState<{ link: AccountLink; user: UserSummary } | null>(null)
+  const [revokedOnReset, setRevokedOnReset] = useState<number | null>(null)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['users'] })
     void queryClient.invalidateQueries({ queryKey: ['members'] })
@@ -74,17 +75,16 @@ export function UsersAdmin({ selfId, tree }: { selfId: number; tree: Tree | null
         {t('common.edit')}
         <span className="sr-only">: {u.username}</span>
       </Button>
-      {u.kind === 'person' ? (
+      {u.kind === 'person' && (
         <Button variant="ghost" onClick={() => setResetting(u)}>
           {t('users.resetPassword')}
           <span className="sr-only">: {u.username}</span>
         </Button>
-      ) : (
-        <Button variant="ghost" onClick={() => setTokensOf(u)}>
-          {t('users.tokens')}
-          <span className="sr-only">: {u.username}</span>
-        </Button>
       )}
+      <Button variant="ghost" onClick={() => setTokensOf(u)}>
+        {t('users.tokens')}
+        <span className="sr-only">: {u.username}</span>
+      </Button>
       {u.id !== selfId && (
         <>
           <Button variant="ghost" onClick={() => setPending({ kind: u.disabledAt ? 'enable' : 'disable', user: u })}>
@@ -116,6 +116,9 @@ export function UsersAdmin({ selfId, tree }: { selfId: number; tree: Tree | null
         </div>
       </div>
       <p className="text-slate-700 dark:text-slate-300">{t('users.intro')}</p>
+      <p role="status" className="text-sm font-medium text-green-800 dark:text-green-300">
+        {revokedOnReset !== null ? t('users.resetDone', { count: revokedOnReset }) : ''}
+      </p>
       {link && <LinkResult link={link.link} user={link.user} onDone={() => setLink(null)} />}
       {users.isPending ? (
         <p role="status">{t('app.loading')}</p>
@@ -164,14 +167,15 @@ export function UsersAdmin({ selfId, tree }: { selfId: number; tree: Tree | null
         <ResetPasswordDialog
           user={resetting}
           onClose={() => setResetting(null)}
-          onDone={(newLink) => {
+          onDone={(out) => {
             setResetting(null)
-            if (newLink) setLink({ link: newLink, user: resetting })
+            setRevokedOnReset(out.revokedTokens)
+            if (out.link) setLink({ link: out.link, user: resetting })
             refresh()
           }}
         />
       )}
-      {tokensOf && <ServiceTokensDialog user={tokensOf} onClose={() => setTokensOf(null)} />}
+      {tokensOf && <TokensDialog user={tokensOf} onClose={() => setTokensOf(null)} />}
       <ConfirmDialog
         open={pending !== null}
         title={pending ? t(`users.${pending.kind}Title`) : ''}
@@ -502,14 +506,14 @@ function ResetPasswordDialog({
 }: {
   user: UserSummary
   onClose: () => void
-  onDone: (link?: AccountLink) => void
+  onDone: (out: ResetResult) => void
 }) {
   const { t } = useTranslation()
   const [how, setHow] = useState<'link' | 'password'>('link')
   const [password, setPassword] = useState('')
   const reset = useMutation({
     mutationFn: () => resetUserPassword(user.id, how === 'link' ? { link: true } : { password }),
-    onSuccess: (out) => onDone(out.link),
+    onSuccess: onDone,
   })
   const fields = fieldsOf(reset.error)
   return (
@@ -548,7 +552,11 @@ function ResetPasswordDialog({
   )
 }
 
-function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: () => void }) {
+/**
+ * A user's API tokens in all trees. Administrators create them for service
+ * accounts; people create their own, and administrators can only revoke them.
+ */
+function TokensDialog({ user, onClose }: { user: UserSummary; onClose: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const key = ['service-tokens', user.id]
@@ -572,10 +580,15 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
   })
   const fields = fieldsOf(create.error)
   const treeRole = user.trees.find((tr) => tr.id === treeId)?.role
+  const label = user.displayName || user.username
+  const person = user.kind === 'person'
   return (
-    <Dialog open onClose={onClose} wide title={t('users.tokensTitle', { name: user.displayName || user.username })}>
+    <Dialog open onClose={onClose} wide title={t('users.tokensTitle', { name: label })}>
       <div className="space-y-4">
-        <p className="text-slate-700 dark:text-slate-300">{t('users.tokensIntro')}</p>
+        <p className="text-slate-700 dark:text-slate-300">
+          {person ? t('users.personTokensIntro', { name: label }) : t('users.tokensIntro')}
+        </p>
+        {person && tokens.data?.length === 0 && <p role="status">{t('users.noTokens')}</p>}
         {created?.token && <CreatedToken token={created} onDone={() => setCreated(null)} />}
         {tokens.data && tokens.data.length > 0 && (
           <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -605,7 +618,13 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
             ))}
           </ul>
         )}
-        {user.trees.length === 0 ? (
+        {person ? (
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={onClose}>
+              {t('apiTokens.done')}
+            </Button>
+          </div>
+        ) : user.trees.length === 0 ? (
           <p role="status" className="font-medium">
             {t('users.tokensNeedTree')}
           </p>

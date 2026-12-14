@@ -276,13 +276,13 @@ func (s *Store) SessionByAPIToken(ctx context.Context, token string) (Session, e
 	var expires, memberRole sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT t.id, t.name, t.scopes, t.private, t.own_only, t.tree_id, t.expires_at,
-			u.id, u.username, u.display_name, u.role, u.kind, m.role
+			u.id, u.username, u.display_name, u.role, u.kind, u.must_change_password, m.role
 		FROM api_tokens t
 		JOIN users u ON u.id = t.user_id
 		LEFT JOIN tree_members m ON m.tree_id = t.tree_id AND m.user_id = t.user_id
 		WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.disabled_at IS NULL`, hashToken(token)).Scan(
 		&sess.TokenID, &sess.TokenName, &scopes, &sess.Private, &sess.OwnContentOnly, &treeID, &expires,
-		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role, &sess.User.Kind, &memberRole)
+		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role, &sess.User.Kind, &sess.MustChangePassword, &memberRole)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNotFound
 	}

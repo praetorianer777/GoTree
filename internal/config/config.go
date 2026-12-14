@@ -4,9 +4,12 @@ package config
 import (
 	"errors"
 	"flag"
+	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // Config holds everything the server needs to start.
@@ -17,10 +20,16 @@ type Config struct {
 	ListenAddr string
 	// AdminUser and AdminPassword create the first account on startup when
 	// there is none yet, instead of the setup screen. Ignored afterwards.
-	AdminUser     string
-	AdminPassword string
+	// AdminPasswordFile names a file holding the password instead, such as
+	// a Docker secret; at most one of the two is set.
+	AdminUser         string
+	AdminPassword     string
+	AdminPasswordFile string
 	// MaxUploadMB limits the size of one uploaded file.
 	MaxUploadMB int
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
+	// is believed when counting failed logins per client.
+	TrustedProxies []netip.Prefix
 }
 
 // MediaDir is where uploaded files are kept inside DataDir.
@@ -37,12 +46,21 @@ func (c Config) DBPath() string {
 // variables, which win over the defaults.
 func Load(args []string, getenv func(string) string) (Config, error) {
 	cfg := Config{
-		DataDir:       envOr(getenv, "GOTREE_DATA_DIR", "data"),
-		ListenAddr:    envOr(getenv, "GOTREE_LISTEN_ADDR", ":8080"),
-		AdminUser:     envOr(getenv, "GOTREE_ADMIN_USER", "admin"),
-		AdminPassword: getenv("GOTREE_ADMIN_PASSWORD"),
-		MaxUploadMB:   100,
+		DataDir:           envOr(getenv, "GOTREE_DATA_DIR", "data"),
+		ListenAddr:        envOr(getenv, "GOTREE_LISTEN_ADDR", ":8080"),
+		AdminUser:         envOr(getenv, "GOTREE_ADMIN_USER", "admin"),
+		AdminPassword:     getenv("GOTREE_ADMIN_PASSWORD"),
+		AdminPasswordFile: getenv("GOTREE_ADMIN_PASSWORD_FILE"),
+		MaxUploadMB:       100,
 	}
+	if cfg.AdminPassword != "" && cfg.AdminPasswordFile != "" {
+		return Config{}, errors.New("set GOTREE_ADMIN_PASSWORD or GOTREE_ADMIN_PASSWORD_FILE, not both")
+	}
+	proxies, err := parseProxies(getenv("GOTREE_TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.TrustedProxies = proxies
 	if v := getenv("GOTREE_MAX_UPLOAD_MB"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n <= 0 {
@@ -65,6 +83,54 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("listen address must not be empty")
 	}
 	return cfg, nil
+}
+
+// parseProxies reads a comma-separated list of CIDR ranges; a bare address
+// stands for itself.
+func parseProxies(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, item := range strings.Split(list, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if !strings.Contains(item, "/") {
+			addr, err := netip.ParseAddr(item)
+			if err != nil {
+				return nil, fmt.Errorf("GOTREE_TRUSTED_PROXIES: %q is not an address or CIDR range", item)
+			}
+			addr = addr.Unmap()
+			out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+			continue
+		}
+		p, err := netip.ParsePrefix(item)
+		if err != nil {
+			return nil, fmt.Errorf("GOTREE_TRUSTED_PROXIES: %q is not an address or CIDR range", item)
+		}
+		if p.Addr().Is4In6() {
+			p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
+}
+
+// ReadAdminPassword returns the bootstrap administrator's password from
+// AdminPassword or the file AdminPasswordFile, without the line break a
+// file usually ends with.
+func (c Config) ReadAdminPassword() (string, error) {
+	if c.AdminPasswordFile == "" {
+		return c.AdminPassword, nil
+	}
+	b, err := os.ReadFile(c.AdminPasswordFile)
+	if err != nil {
+		return "", fmt.Errorf("GOTREE_ADMIN_PASSWORD_FILE: %w", err)
+	}
+	password := strings.TrimRight(string(b), "\r\n")
+	if password == "" {
+		return "", errors.New("GOTREE_ADMIN_PASSWORD_FILE: the file is empty")
+	}
+	return password, nil
 }
 
 // FromOS loads the configuration from the process arguments and environment.

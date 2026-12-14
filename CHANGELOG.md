@@ -89,6 +89,26 @@ and the versioning [Semantic Versioning](https://semver.org/).
   records (#100).
 - Request bodies get a read deadline that moves with their progress (a minute, plus a second per KiB
   received), and idle keep-alive connections close after two minutes (#100).
+- The login throttle counts failures per client address and per username, and a successful sign-in
+  clears only that username's failures from that address; before, signing in to any account reset
+  the address and allowed unlimited guessing against others. Attempts are reserved before the
+  password is checked, so parallel requests no longer get past the limit. IPv6 clients are counted
+  per /64, and old entries are pruned. A username that fails 30 times within 15 minutes from all
+  addresses together is refused, except from addresses where it signed in during the last 30 days,
+  so a distributed guesser cannot lock its owner out everywhere (#102).
+- `GOTREE_TRUSTED_PROXIES` (comma-separated CIDR ranges) lets the throttle use the client address
+  from `X-Forwarded-For` behind a reverse proxy, taking the right-most address that is not a
+  trusted proxy; without it, the header is ignored as before (#102).
+- Resetting a person's password (by an administrator, with a reset link or with
+  `gotree reset-password`) revokes their API tokens. Changing your own password keeps them, and
+  Settings → Account offers to revoke them all. Creating an API token asks for your password, and
+  administrators see and revoke people's tokens under Settings → Users (#102).
+- A user with a temporary password can only read and rename their account and change the password
+  until they do; the server answers everything else with 403 and the code
+  `password_change_required`. Temporary passwords stop working after 72 hours (#102).
+- The admin created from `GOTREE_ADMIN_PASSWORD` must choose a new password after signing in, so
+  the one in the environment stops working. `GOTREE_ADMIN_PASSWORD_FILE` reads it from a file such
+  as a Docker secret instead (#102).
 
 ## [0.3.0] - 2026-12-14
 

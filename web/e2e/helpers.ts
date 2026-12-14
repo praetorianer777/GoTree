@@ -1,10 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
+/** The admin's password after e2e/bootstrap.setup.ts replaced the one from the environment. */
+export const adminPassword = 'e2e correct horse'
+
 export async function login(page: Page) {
   await page.goto('/')
   await page.getByLabel('Username').fill('admin')
-  await page.getByLabel('Password').fill('e2e correct horse')
+  await page.getByLabel('Password').fill(adminPassword)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
 }

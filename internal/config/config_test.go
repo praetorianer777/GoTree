@@ -1,7 +1,10 @@
 package config
 
 import (
+	"net/netip"
+	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -58,5 +61,48 @@ func TestDBPath(t *testing.T) {
 	cfg := Config{DataDir: "/x"}
 	if got, want := cfg.DBPath(), filepath.Join("/x", "gotree.db"); got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestTrustedProxies(t *testing.T) {
+	cfg, err := Load(nil, env(map[string]string{"GOTREE_TRUSTED_PROXIES": " 10.0.0.0/8, 192.168.1.7 ,fd00::/8,::ffff:172.16.0.0/108"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/8"),
+		netip.MustParsePrefix("192.168.1.7/32"),
+		netip.MustParsePrefix("fd00::/8"),
+		netip.MustParsePrefix("172.16.0.0/12"),
+	}
+	if !reflect.DeepEqual(cfg.TrustedProxies, want) {
+		t.Errorf("got %v, want %v", cfg.TrustedProxies, want)
+	}
+	if _, err := Load(nil, env(map[string]string{"GOTREE_TRUSTED_PROXIES": "10.0.0.0/33"})); err == nil {
+		t.Error("an invalid range was accepted")
+	}
+	if cfg, _ := Load(nil, env(nil)); len(cfg.TrustedProxies) != 0 {
+		t.Errorf("default %v", cfg.TrustedProxies)
+	}
+}
+
+func TestAdminPasswordFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(file, []byte("from a file\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(nil, env(map[string]string{"GOTREE_ADMIN_PASSWORD_FILE": file}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pw, err := cfg.ReadAdminPassword(); err != nil || pw != "from a file" {
+		t.Errorf("password %q, %v", pw, err)
+	}
+	if _, err := Load(nil, env(map[string]string{"GOTREE_ADMIN_PASSWORD_FILE": file, "GOTREE_ADMIN_PASSWORD": "x"})); err == nil {
+		t.Error("both settings were accepted")
+	}
+	cfg.AdminPasswordFile = filepath.Join(t.TempDir(), "missing")
+	if _, err := cfg.ReadAdminPassword(); err == nil {
+		t.Error("a missing file was accepted")
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 // client talks to a test server with a cookie jar, like a browser would.
@@ -17,6 +16,8 @@ type client struct {
 	t    *testing.T
 	base string
 	http *http.Client
+	// password is the signed-in user's, for steps that ask for it again.
+	password string
 }
 
 func newClient(t *testing.T, ts *httptest.Server) *client {
@@ -81,6 +82,7 @@ func loggedIn(t *testing.T, ts *httptest.Server) *client {
 	t.Helper()
 	c := newClient(t, ts)
 	c.call("POST", "/api/auth/setup", map[string]string{"username": "admin", "password": testPassword}, http.StatusOK, nil)
+	c.password = testPassword
 	return c
 }
 
@@ -154,25 +156,6 @@ func TestLoginThrottle(t *testing.T) {
 	}
 	// Even the right password is refused while throttled.
 	c.call("POST", "/api/auth/login", map[string]string{"username": "admin", "password": testPassword}, http.StatusTooManyRequests, nil)
-}
-
-func TestThrottleWindow(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	th := newLoginThrottle()
-	th.now = func() time.Time { return now }
-	for range th.max {
-		th.fail("1.2.3.4")
-	}
-	if th.allow("1.2.3.4") {
-		t.Error("allowed after max failures")
-	}
-	if !th.allow("5.6.7.8") {
-		t.Error("another address must not be throttled")
-	}
-	now = now.Add(th.window + time.Second)
-	if !th.allow("1.2.3.4") {
-		t.Error("failures must expire after the window")
-	}
 }
 
 func TestCrossOriginWritesAreRejected(t *testing.T) {

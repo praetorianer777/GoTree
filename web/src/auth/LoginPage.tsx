@@ -20,7 +20,8 @@ export function LoginPage() {
 
   let formError: string | null = null
   if (mutation.error instanceof ApiError) {
-    if (mutation.error.status === 401) formError = t('auth.badCredentials')
+    if (mutation.error.code === 'password_expired') formError = mutation.error.message
+    else if (mutation.error.status === 401) formError = t('auth.badCredentials')
     else if (mutation.error.status === 429) formError = t('auth.throttled')
     else formError = t('auth.loginFailed', { message: mutation.error.message })
   } else if (mutation.error) {

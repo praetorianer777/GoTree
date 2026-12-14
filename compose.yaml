@@ -14,10 +14,17 @@ services:
       - "${GOTREE_PORT:-8080}:8080"
     volumes:
       - gotree-data:/data
+    # The first admin must replace this password after signing in; remove it
+    # from here afterwards. GOTREE_ADMIN_PASSWORD_FILE reads it from a file,
+    # such as a Docker secret, instead. GOTREE_TRUSTED_PROXIES lists the
+    # reverse proxies (CIDR ranges, comma-separated) whose X-Forwarded-For
+    # names the client for the login throttle; leave it unset without a
+    # proxy, otherwise all clients share the proxy's address.
     # environment:
     #   GOTREE_ADMIN_USER: admin
     #   GOTREE_ADMIN_PASSWORD: change-me
     #   GOTREE_MAX_UPLOAD_MB: "100"
+    #   GOTREE_TRUSTED_PROXIES: 172.16.0.0/12
     healthcheck:
       test: ["CMD", "/gotree", "healthcheck"]
       interval: 30s

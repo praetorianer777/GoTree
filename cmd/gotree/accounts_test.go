@@ -98,11 +98,25 @@ func TestResetPasswordFromStdin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sess, err := st.SessionByToken(ctx, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := st.CreateAPIToken(ctx, sess.Actor(), store.APITokenInput{Name: "Script", Scopes: []store.Scope{"persons:read"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	fresh := randomPassword(t)
 	r := runCLI(t, dir, fresh+"\n", nil, "reset-password", "ADMIN", "-stdin")
 	if r.code != 0 {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stdout, "revoked their API tokens (1)") {
+		t.Errorf("output %q", r.stdout)
+	}
+	if _, err := st.SessionByAPIToken(ctx, tok.Token); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("token survived: %v", err)
 	}
 	if strings.Contains(r.stdout+r.stderr, fresh) {
 		t.Error("the password was printed")

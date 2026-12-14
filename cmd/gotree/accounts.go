@@ -74,10 +74,11 @@ func (c cli) runResetPassword(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	if err := st.SetPassword(ctx, u.ID, password); err != nil {
+	revoked, err := st.SetPassword(ctx, u.ID, password)
+	if err != nil {
 		return c.fail(err)
 	}
-	fmt.Fprintf(c.stdout, "Changed the password of %s and signed them out everywhere.\n", u.Username)
+	fmt.Fprintf(c.stdout, "Changed the password of %s, signed them out everywhere and revoked their API tokens (%d).\n", u.Username, revoked)
 	if full, err := st.GetUser(ctx, u.ID); err == nil && full.DisabledAt != nil {
 		fmt.Fprintf(c.stdout, "Note: the account is disabled; an administrator can enable it under Settings → Users.\n")
 	}
