@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GopherCredit } from './GopherCredit'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getAuthState, logout } from '../api/client'
 import { useShortcuts } from '../hooks/useShortcuts'
 import { AccountMenu } from './AccountMenu'
+import { NavSheet } from './NavSheet'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { UpdateNotice } from './UpdateNotice'
 import {
@@ -15,6 +16,7 @@ import {
   HeirloomIcon,
   MapIcon,
   HomeIcon,
+  MoreIcon,
   LinkIcon,
   PeopleIcon,
   PhotoIcon,
@@ -27,10 +29,9 @@ import {
   TreeIcon,
 } from './icons'
 
-// The phone bar has room for five; the rest appear from md up and are
-// reachable on phones through the pages that use them. A `short` label fits
-// the narrow phone columns (64px at 320px) at the 14px minimum without
-// wrapping; German "Stammbaum" needs one as much as "Import & export" does.
+// The phone bar has room for five: four pages and More, whose sheet lists the
+// rest. A `short` label fits the narrow phone columns (64px at 320px) at the
+// 14px minimum without wrapping; German "Stammbaum" needs one.
 const navItems = [
   { to: '/', key: 'nav.dashboard', Icon: HomeIcon, end: true, phone: true },
   { to: '/people', key: 'nav.people', Icon: PeopleIcon, end: false, phone: true },
@@ -46,16 +47,19 @@ const navItems = [
   { to: '/relationship', key: 'nav.relationship', Icon: LinkIcon, end: false, phone: false },
   { to: '/quality', key: 'nav.quality', Icon: CheckIcon, end: false, phone: false },
   { to: '/sharing', key: 'nav.sharing', Icon: ShareIcon, end: false, phone: false },
-  {
-    to: '/import-export',
-    key: 'nav.importExport',
-    short: 'nav.importExportShort',
-    Icon: TransferIcon,
-    end: false,
-    phone: true,
-  },
+  { to: '/import-export', key: 'nav.importExport', Icon: TransferIcon, end: false, phone: false },
   { to: '/settings', key: 'nav.settings', Icon: SettingsIcon, end: false, phone: false },
 ] as const
+
+const sheetItems = navItems.filter((item) => !item.phone)
+
+const tabClass = (active: boolean) =>
+  [
+    'relative flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1 text-sm font-medium md:min-h-control md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-1.5',
+    active
+      ? 'bg-sidebar-active text-sidebar-active-ink before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-sidebar-mark md:before:inset-x-auto md:before:inset-y-2 md:before:left-0 md:before:h-auto md:before:w-0.5'
+      : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-ink',
+  ].join(' ')
 
 export function Layout() {
   const { t } = useTranslation()
@@ -77,6 +81,12 @@ export function Layout() {
   const navigate = useNavigate()
   const [help, setHelp] = useState(false)
   const onPeople = location.pathname === '/people'
+  // Keyed to the page it opened on, so any navigation closes the sheet,
+  // the browser's back button included.
+  const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null)
+  const moreOpen = moreOpenOn === location.pathname
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const inSheet = sheetItems.some(({ to, end }) => matchPath({ path: to, end }, location.pathname))
 
   // The people page handles "/" and "n" itself; elsewhere they go there.
   useShortcuts({
@@ -150,18 +160,7 @@ export function Layout() {
             const short = 'short' in item ? item.short : undefined
             return (
               <li key={to} className={phone ? undefined : 'hidden md:block'}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    [
-                      'relative flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1 text-sm font-medium md:min-h-control md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:py-1.5',
-                      isActive
-                        ? 'bg-sidebar-active text-sidebar-active-ink before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-sidebar-mark md:before:inset-x-auto md:before:inset-y-2 md:before:left-0 md:before:h-auto md:before:w-0.5'
-                        : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-ink',
-                    ].join(' ')
-                  }
-                >
+                <NavLink to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
                   <Icon />
                   {short ? (
                     <>
@@ -175,6 +174,20 @@ export function Layout() {
               </li>
             )
           })}
+          <li className="md:hidden">
+            <button
+              ref={moreRef}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              aria-current={inSheet ? 'true' : undefined}
+              onClick={() => setMoreOpenOn(location.pathname)}
+              className={`w-full ${tabClass(inSheet)}`}
+            >
+              <MoreIcon />
+              <span className="text-center tracking-tighter break-normal">{t('nav.more')}</span>
+            </button>
+          </li>
         </ul>
         <GopherCredit tone="sidebar" className="mt-auto hidden px-6 pt-4 pb-6 md:block" />
       </nav>
@@ -187,6 +200,7 @@ export function Layout() {
       >
         <Outlet />
       </main>
+      <NavSheet open={moreOpen} onClose={() => setMoreOpenOn(null)} items={sheetItems} returnFocus={moreRef} />
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <UpdateNotice />
     </div>

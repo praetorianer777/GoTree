@@ -309,6 +309,13 @@
   }
 }
 
+/* The phone navigation's More sheet rises from the bottom bar. */
+@keyframes gt-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 /* Map markers are Leaflet HTML, outside React. */
 .gt-marker {
   display: flex;

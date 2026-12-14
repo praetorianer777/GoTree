@@ -21,7 +21,6 @@
     "tree": "Tree",
     "treeShort": "Tree",
     "importExport": "Import & export",
-    "importExportShort": "Transfer",
     "sources": "Sources",
     "media": "Photos & media",
     "quality": "Data quality",
@@ -34,7 +33,9 @@
     "heirlooms": "Heirlooms",
     "stats": "Statistics",
     "map": "Migration map",
-    "settings": "Settings"
+    "settings": "Settings",
+    "more": "More",
+    "moreTitle": "More pages"
   },
   "dashboard": {
     "title": "Welcome to GoTree",
