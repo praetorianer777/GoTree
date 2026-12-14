@@ -4,8 +4,9 @@ import { fullName, lifespan } from '../lib/people'
 import type { LayoutNode, TreeLayout } from '../tree/layout'
 import type { TreeIndex } from '../tree/model'
 import { VineArt } from '../tree/Nature'
-import { growVine, HEART_PATH, lightPalette, VINE_LEAF } from '../tree/vine'
-import { bounds, elbow, photoUrl } from './geometry'
+import { roundedPath, routeEdges } from '../tree/routes'
+import { growVineAlong, HEART_PATH, lightPalette, VINE_LEAF } from '../tree/vine'
+import { bounds, photoUrl } from './geometry'
 import { MARGIN_MM, TITLE_MM, type Fit } from './paper'
 import { chartThemes, type ChartThemeName } from './themes'
 
@@ -39,7 +40,7 @@ export const WallChart = forwardRef<SVGSVGElement, Props>(function WallChart(
 ) {
   const { t } = useTranslation()
   const b = bounds(layout)
-  const byId = new Map(layout.nodes.map((n) => [n.id, n]))
+  const routes = routeEdges(layout.nodes, layout.edges, layout.sizes)
   const center = (n: LayoutNode) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 })
   const people = layout.nodes.filter((n) => n.kind === 'person').length
   const th = chartThemes[theme]
@@ -125,20 +126,15 @@ export const WallChart = forwardRef<SVGSVGElement, Props>(function WallChart(
       )}
       <g transform={`translate(${fit.x} ${fit.y}) scale(${fit.scale}) translate(${-b.minX} ${-b.minY})`}>
         <g fill="none" stroke={th.line} strokeWidth={2} strokeLinecap="round">
-          {layout.edges.map((e) => {
-            const s = byId.get(e.source)
-            const d = byId.get(e.target)
-            if (!s || !d) return null
-            const [top, bottom] = center(s).y <= center(d).y ? [s, d] : [d, s]
-            const upper = { x: center(top).x, y: top.y + top.h }
-            const lower = { x: center(bottom).x, y: bottom.y }
-            if (!th.leafy) return <path key={e.id} d={elbow(upper.x, upper.y, lower.x, lower.y)} />
-            return (
-              <g key={e.id} stroke="none">
-                <VineArt vine={growVine(upper, lower, e.id)} palette={lightPalette} />
+          {routes.map((r) =>
+            th.leafy ? (
+              <g key={r.id} stroke="none">
+                <VineArt vine={growVineAlong(r.points, r.id)} palette={lightPalette} />
               </g>
-            )
-          })}
+            ) : (
+              <path key={r.id} d={roundedPath(r.points)} />
+            ),
+          )}
         </g>
         {layout.nodes.map((n) => {
           if (n.kind === 'junction') {

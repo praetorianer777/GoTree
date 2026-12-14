@@ -7,7 +7,7 @@ import {
   LineageRings,
   LineageUnknown,
 } from './lineageNodes'
-import { JunctionNode, PersonNode, RepeatNode, UnknownNode } from './nodes'
+import { JunctionNode, PersonNode, RepeatNode, RouteEdge, UnknownNode } from './nodes'
 
 export const nodeTypes = {
   person: PersonNode,
@@ -21,5 +21,5 @@ export const nodeTypes = {
   'lineage-generation': GenerationLabel,
   'lineage-frame': LineageFrame,
 }
-export const edgeTypes = { lineage: LineageEdge }
+export const edgeTypes = { lineage: LineageEdge, route: RouteEdge }
 

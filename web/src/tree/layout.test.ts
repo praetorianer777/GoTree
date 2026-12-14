@@ -37,6 +37,7 @@ const family = graph(
 const layout = (view: TreeView, generations = 3, bloodOnly = false) => layoutTree(indexGraph(family), { view, generations, bloodOnly })
 const byId = (nodes: LayoutNode[]) => new Map(nodes.map((n) => [n.id, n]))
 const cx = (n: LayoutNode) => n.x + n.w / 2
+const cy = (n: LayoutNode) => n.y + n.h / 2
 
 function expectNoOverlaps(nodes: LayoutNode[]) {
   const cards = nodes.filter((n) => n.kind !== 'junction')
@@ -83,19 +84,23 @@ describe('tree layout', () => {
     expect(n.has('p4')).toBe(false)
   })
 
-  it('descendants: partners beside the person, children below, junction between each couple', () => {
+  it('descendants: partners on either side of the person, children below, junction between each couple', () => {
     const l = layout('descendants')
     const n = byId(l.nodes)
     expect(n.get('p8')!.y).toBe(n.get('p1')!.y)
     expect(n.get('p8')!.x).toBeGreaterThan(n.get('p1')!.x)
-    expect(n.get('p9')!.x).toBeGreaterThan(n.get('p8')!.x)
+    expect(n.get('p9')!.x).toBeLessThan(n.get('p1')!.x)
     expect(n.get('p10')!.y).toBeGreaterThan(n.get('p1')!.y)
     expect(n.get('p14')!.y).toBeGreaterThan(n.get('p10')!.y)
     const j = n.get('f103')!
     expect(cx(j)).toBeGreaterThan(n.get('p1')!.x + CARD_W)
     expect(cx(j)).toBeLessThan(n.get('p8')!.x)
-    expect(j.y).toBeGreaterThan(n.get('p1')!.y + CARD_H)
-    expect(j.y).toBeLessThan(n.get('p10')!.y)
+    expect(cy(j)).toBe(n.get('p1')!.y + CARD_H / 2)
+    const k = n.get('f104')!
+    expect(cx(k)).toBeGreaterThan(n.get('p9')!.x + CARD_W)
+    expect(cx(k)).toBeLessThan(n.get('p1')!.x)
+    // Children follow their family's junction: 12 (with 9, left) before 10 and 11 (with 8, right).
+    expect(n.get('p12')!.x).toBeLessThan(n.get('p10')!.x)
     expectNoOverlaps(l.nodes)
     expectEdgesResolve(l)
   })

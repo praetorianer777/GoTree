@@ -1,8 +1,9 @@
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import { Handle, Position, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import { useTranslation } from 'react-i18next'
 import type { PersonRef } from '../api/types'
 import { fullName, lifespan } from '../lib/people'
 import { Avatar } from '../media/Avatar'
+import { hotHandlers } from './hot'
 
 export interface PersonNodeData extends Record<string, unknown> {
   person: PersonRef
@@ -12,6 +13,23 @@ export interface PersonNodeData extends Record<string, unknown> {
   onSelect: (id: number) => void
   onCenter: (id: number) => void
   onKey: (id: number, e: React.KeyboardEvent<HTMLButtonElement>) => void
+  /** Highlights the lines of a node id, or none. */
+  onHot: (id: string | null) => void
+}
+
+export interface JunctionNodeData extends Record<string, unknown> {
+  /** "Family of A and B", for the pointer's tooltip. */
+  label: string
+  hot: boolean
+  onHot: (id: string | null) => void
+}
+
+export interface RouteEdgeData extends Record<string, unknown> {
+  path: string
+  /** Drawn emphasised: it belongs to the person or family under the pointer or in focus. */
+  hot: boolean
+  /** Drawn faint: another line is emphasised. */
+  dim: boolean
 }
 
 export interface RepeatNodeData extends Record<string, unknown> {
@@ -55,6 +73,7 @@ export function PersonNode({ data }: NodeProps<Node<PersonNodeData>>) {
         onClick={() => data.onSelect(p.id)}
         onDoubleClick={() => data.onCenter(p.id)}
         onKeyDown={(e) => data.onKey(p.id, e)}
+        {...hotHandlers(`p${p.id}`, data.onHot)}
         style={interactive}
         className={[
           'nodrag relative flex h-16 w-[180px] items-center gap-2 pr-2 text-left transition-[box-shadow,translate] duration-150 hover:-translate-y-px',
@@ -97,15 +116,40 @@ export function PersonNode({ data }: NodeProps<Node<PersonNodeData>>) {
   )
 }
 
-export function JunctionNode() {
+export function JunctionNode({ id, data }: NodeProps<Node<JunctionNodeData>>) {
   return (
     <>
       <Handles />
       <div
         aria-hidden="true"
-        className="size-3 rounded-full border-[3px] border-slate-500 bg-white dark:border-slate-400 dark:bg-slate-950"
+        title={data.label}
+        onMouseEnter={() => data.onHot(id)}
+        onMouseLeave={() => data.onHot(null)}
+        style={interactive}
+        className={[
+          'size-3 rounded-full border-[3px] bg-white motion-safe:transition-colors dark:bg-slate-950',
+          data.hot ? 'border-brand-600 dark:border-brand-500' : 'border-slate-500 dark:border-slate-400',
+        ].join(' ')}
       />
     </>
+  )
+}
+
+/** A connector of the classic chart; the geometry comes from routeEdges. Decoration only. */
+export function RouteEdge({ data }: EdgeProps<Edge<RouteEdgeData>>) {
+  if (!data) return null
+  return (
+    <path
+      d={data.path}
+      fill="none"
+      strokeLinecap="round"
+      data-hot={data.hot || undefined}
+      className={[
+        'motion-safe:transition-[stroke,stroke-width,opacity] motion-safe:duration-150',
+        data.hot ? 'stroke-brand-600 stroke-[3.5] dark:stroke-brand-500' : 'stroke-slate-500 stroke-2 dark:stroke-slate-400',
+        data.dim ? 'opacity-35' : '',
+      ].join(' ')}
+    />
   )
 }
 

@@ -117,8 +117,13 @@ function resample(pts: Point[], step: number): { p: Point; d: Point; s: number }
  * Seeded, so the same connector always grows the same vine.
  */
 export function growVine(upper: Point, lower: Point, seed: string): Vine {
+  return growVineAlong(route(upper, lower), seed)
+}
+
+/** A vine along any polyline, such as a routed connector. */
+export function growVineAlong(points: Point[], seed: string): Vine {
   const rnd = random(seed)
-  const samples = resample(route(upper, lower), 3)
+  const samples = resample(points, 3)
   const total = samples[samples.length - 1]?.s ?? 0
   const wave = 9 + rnd() * 6
   const phase = rnd() * Math.PI * 2

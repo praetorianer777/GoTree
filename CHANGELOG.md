@@ -65,6 +65,18 @@ and the versioning [Semantic Versioning](https://semver.org/).
   shortcuts a column each from about 1840 px. The tree canvas fills the width while no person is
   open (#83)
 
+### Fixed
+
+- Tree chart: the lines of a person with several families can be told apart again. Every family's
+  junction sits between exactly its two partners, on the line joining them; a family without a known
+  partner hangs below its one parent (its tooltip says the other parent is unknown). Partners stand
+  on either side of the person, and a partner who is not next to them is reached by a line of its
+  own below the cards. Each family drops to a bar of its own above its children, at a different
+  height where two bars would overlap, so lines of different families never merge, and children
+  are ordered by family. A descendant's partner is joined to them side by side instead of through
+  the parent's bar. Hovering a person or junction, or focusing a person, highlights its lines (parents,
+  partners, children). Applies to all views, the classic and lineage styles and the wall chart (#84)
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

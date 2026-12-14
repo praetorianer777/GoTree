@@ -165,3 +165,90 @@ test('find a person from inside the chart, in both styles', async ({ page }) => 
   await expect(chart.getByRole('button', { name: new RegExp(`^Mia ${surname} Center of the tree`) })).toBeVisible()
   await expectAccessible(page)
 })
+
+/**
+ * The case from issue #84, made up: Anton has a family with Berta (child
+ * Carl) and one with no known partner (Dora, Emil); Carl and his partner
+ * Frieda have Gustav and Hanna.
+ */
+async function twoFamilies(page: Page) {
+  const surname = unique('Lines', page)
+  const api = page.request
+  const person = async (givenNames: string, sex: string) =>
+    ((await (await api.post('/api/persons', { data: { givenNames, surname, sex } })).json()) as { id: number }).id
+  const family = async (partner1Id: number, partner2Id: number | null, children: number[]) => {
+    const res = await api.post('/api/families', { data: { partner1Id, partner2Id, unionType: 'married' } })
+    expect(res.ok()).toBe(true)
+    const { id } = (await res.json()) as { id: number }
+    for (const child of children) {
+      const put = await api.put(`/api/families/${id}/children/${child}`, {
+        data: { relationPartner1: 'birth', relationPartner2: 'birth' },
+      })
+      expect(put.ok()).toBe(true)
+    }
+    return id
+  }
+  const [anton, berta, carl, dora, emil, frieda, gustav, hanna] = await Promise.all(
+    [
+      ['Anton', 'M'],
+      ['Berta', 'F'],
+      ['Carl', 'M'],
+      ['Dora', 'F'],
+      ['Emil', 'M'],
+      ['Frieda', 'F'],
+      ['Gustav', 'M'],
+      ['Hanna', 'F'],
+    ].map(([name, sex]) => person(name!, sex!)),
+  )
+  const couple = await family(anton!, berta!, [carl!])
+  const alone = await family(anton!, null, [dora!, emil!])
+  await family(carl!, frieda!, [gustav!, hanna!])
+  return { surname, anton: anton!, couple, alone }
+}
+
+test('family lines: each family has its own junction and lines', async ({ page }) => {
+  await login(page)
+  const { surname, anton, couple, alone } = await twoFamilies(page)
+  await page.goto(`/tree?root=${anton}&view=hourglass&gen=3`)
+  const chart = page.getByRole('group', { name: 'Family tree chart' })
+  const card = (name: string) => chart.getByRole('button', { name: new RegExp(`^♂?♀?${name} ${surname}`) })
+  for (const name of ['Anton', 'Berta', 'Carl', 'Dora', 'Emil', 'Frieda', 'Gustav', 'Hanna']) {
+    await expect(card(name)).toBeVisible()
+  }
+
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+  const [a, b, j1, j2] = await Promise.all([
+    card('Anton').boundingBox(),
+    card('Berta').boundingBox(),
+    box(`.react-flow__node[data-id="f${couple}"] > div:not(.react-flow__handle)`),
+    box(`.react-flow__node[data-id="f${alone}"] > div:not(.react-flow__handle)`),
+  ])
+  const mid = (r: { x: number; width: number }) => r.x + r.width / 2
+  // Anton and Berta's junction sits between them, the other family hangs below Anton alone.
+  expect(mid(j1)).toBeGreaterThan(a!.x + a!.width)
+  expect(mid(j1)).toBeLessThan(b!.x)
+  expect(mid(j2)).toBeGreaterThan(a!.x)
+  expect(mid(j2)).toBeLessThan(a!.x + a!.width)
+  expect(j2.y).toBeGreaterThan(a!.y + a!.height)
+  await expect(page.locator(`.react-flow__node[data-id="f${alone}"] > div:not(.react-flow__handle)`)).toHaveAttribute(
+    'title',
+    `Family of Anton ${surname}, other parent unknown`,
+  )
+
+  // Hovering or focusing a person highlights their lines only.
+  const hot = page.locator('.react-flow__edges [data-hot]')
+  await expect(hot).toHaveCount(0)
+  await card('Frieda').hover()
+  await expect(hot).toHaveCount(4)
+  await page.mouse.move(0, 0)
+  await expect(hot).toHaveCount(0)
+  await card('Anton').focus()
+  await expect(hot).toHaveCount(6)
+  await expectAccessible(page)
+
+  await chooseTheme(page, 'Dark')
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(card('Hanna')).toBeVisible()
+  await expectAccessible(page)
+  await chooseTheme(page, 'Light')
+})

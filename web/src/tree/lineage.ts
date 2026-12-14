@@ -1,4 +1,5 @@
-import type { LayoutEdge, LayoutNode, LayoutSizes, TreeLayout } from './layout'
+import type { LayoutNode, LayoutSizes, TreeLayout } from './layout'
+import { routeEdges, sharpPath, type Point, type Route } from './routes'
 
 /** Cards of the lineage style: tall enough for a sprig, a name and a relationship word. */
 export const LINEAGE_SIZES: LayoutSizes = { cardW: 168, cardH: 120, repeatW: 140, gapX: 56, rowH: 200, junction: 20 }
@@ -14,10 +15,7 @@ const FRAME_PAD = 40
 const TITLE_H = 150
 const MIN_FRAME_W = 720
 
-export interface Point {
-  x: number
-  y: number
-}
+export type { Point }
 
 export interface Rect {
   x: number
@@ -26,7 +24,7 @@ export interface Rect {
   h: number
 }
 
-export interface LineageEdge extends LayoutEdge {
+export interface LineageEdge extends Route {
   /** An SVG path of right angles, in chart coordinates. */
   path: string
   /** Where a line meets a child's card. */
@@ -51,9 +49,9 @@ const cy = (n: LayoutNode) => n.y + n.h / 2
 
 /**
  * Turns a tree laid out with LINEAGE_SIZES into the lineage style: a pair
- * of rings between each couple at the height of their cards, and every
- * connector an orthogonal path from the couple down to a bar above their
- * children.
+ * of rings between each couple at the height of their cards, a bare point
+ * for a family that hangs below one card, and every connector an
+ * orthogonal path from the couple down to a bar above their children.
  */
 export function lineageChart(layout: TreeLayout, s: LayoutSizes = LINEAGE_SIZES): LineageChart {
   const byId = new Map(layout.nodes.map((n) => [n.id, n]))
@@ -65,44 +63,28 @@ export function lineageChart(layout: TreeLayout, s: LayoutSizes = LINEAGE_SIZES)
     }
   }
 
-  const couples = new Set<string>()
   const nodes = layout.nodes.map((n): LayoutNode => {
     if (n.kind !== 'junction') return n
     const ps = partners.get(n.id) ?? []
     let x = cx(n)
-    if (ps.length >= 2 && ps.every((p) => Math.abs(cy(p) - cy(ps[0]!)) < 1)) {
-      couples.add(n.id)
+    const y = cy(n)
+    if (ps.some((p) => y > p.y && y < p.y + p.h)) {
       const left = ps.filter((p) => cx(p) < x)
       const right = ps.filter((p) => cx(p) > x)
       if (left.length && right.length) {
         const inner = Math.max(...left.map((p) => p.x + p.w))
         const outer = Math.min(...right.map((p) => p.x))
-        // An ancestor junction sits over the child, which can be under one of the parents.
         if (x - RINGS_W / 2 < inner || x + RINGS_W / 2 > outer) x = (inner + outer) / 2
       }
-      return { ...n, x: x - RINGS_W / 2, y: cy(ps[0]!) - RINGS_H / 2, w: RINGS_W, h: RINGS_H }
+      return { ...n, x: x - RINGS_W / 2, y: y - RINGS_H / 2, w: RINGS_W, h: RINGS_H }
     }
-    if (ps.length >= 1) {
-      const p = ps[0]!
-      if (x < p.x || x > p.x + p.w) x = cx(p)
-      return { ...n, x: x - 1, y: p.y + p.h + 11, w: 2, h: 2 }
-    }
-    return { ...n, x: x - 1, y: cy(n) - 1, w: 2, h: 2 }
+    return { ...n, x: x - 1, y: y - 1, w: 2, h: 2 }
   })
-  const moved = new Map(nodes.map((n) => [n.id, n]))
 
-  const edges: LineageEdge[] = []
-  for (const e of layout.edges) {
-    const src = moved.get(e.source)
-    const dst = moved.get(e.target)
-    if (!src || !dst) continue
-    if (dst.kind === 'junction' && isCard(src)) {
-      edges.push({ ...e, path: partnerPath(src, dst, couples.has(dst.id)) })
-    } else if (src.kind === 'junction' && isCard(dst)) {
-      const top = Math.round(dst.y / s.rowH) * s.rowH
-      edges.push({ ...e, path: childPath(src, dst, top, couples.has(src.id)), dot: { x: cx(dst), y: dst.y } })
-    }
-  }
+  const edges: LineageEdge[] = routeEdges(nodes, layout.edges, s).map((r) => {
+    const last = r.points[r.points.length - 1]!
+    return { ...r, path: sharpPath(r.points), dot: r.kind === 'child' ? last : undefined }
+  })
 
   const cards = nodes.filter(isCard)
   const minX = Math.min(...cards.map((n) => n.x))
@@ -118,24 +100,6 @@ export function lineageChart(layout: TreeLayout, s: LayoutSizes = LINEAGE_SIZES)
   const width = Math.max(maxX + FRAME_PAD - left, MIN_FRAME_W)
   const frame = { x: left, y: minY - TITLE_H, w: width, h: maxY + FRAME_PAD - (minY - TITLE_H) }
   return { nodes, edges, rows, frame }
-}
-
-/** From a partner's card to the rings, or straight down when the other partner is unknown. */
-export function partnerPath(card: LayoutNode, junction: LayoutNode, couple: boolean): string {
-  const jx = cx(junction)
-  if (couple) {
-    const y = cy(junction)
-    return jx > cx(card) ? `M ${card.x + card.w} ${y} H ${junction.x}` : `M ${card.x} ${y} H ${junction.x + junction.w}`
-  }
-  return `M ${jx} ${card.y + card.h} V ${cy(junction)}`
-}
-
-/** From a couple down to the bar above the children's row, along it, and down to the child. */
-export function childPath(junction: LayoutNode, child: LayoutNode, rowTop: number, couple: boolean): string {
-  const x = cx(junction)
-  const start = couple ? junction.y + junction.h : cy(junction)
-  const bar = rowTop - DROP
-  return `M ${x} ${start} V ${bar} H ${cx(child)} V ${child.y}`
 }
 
 const numerals: [number, string][] = [

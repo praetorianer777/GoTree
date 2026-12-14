@@ -2,7 +2,8 @@ import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react'
 import { useTranslation } from 'react-i18next'
 import { fullName, lifespan } from '../lib/people'
 import type { Point } from './lineage'
-import { Handles, type PersonNodeData, type RepeatNodeData } from './nodes'
+import { hotHandlers } from './hot'
+import { Handles, type JunctionNodeData, type PersonNodeData, type RepeatNodeData } from './nodes'
 
 export interface LineagePersonData extends PersonNodeData {
   /** The relationship to the root, e.g. "Aunt". */
@@ -22,6 +23,8 @@ export interface FrameData extends Record<string, unknown> {
 export interface LineageEdgeData extends Record<string, unknown> {
   path: string
   dot?: Point
+  hot: boolean
+  dim: boolean
 }
 
 const interactive = { pointerEvents: 'auto' as const }
@@ -65,6 +68,7 @@ export function LineagePerson({ data }: NodeProps<Node<LineagePersonData>>) {
         onClick={() => data.onSelect(p.id)}
         onDoubleClick={() => data.onCenter(p.id)}
         onKeyDown={(e) => data.onKey(p.id, e)}
+        {...hotHandlers(`p${p.id}`, data.onHot)}
         style={interactive}
         className={[
           'nodrag transition-[box-shadow,translate] duration-150 hover:-translate-y-px',
@@ -93,7 +97,7 @@ export function LineagePerson({ data }: NodeProps<Node<LineagePersonData>>) {
 }
 
 /** The pair of rings between a couple; a bare point for a family with one known parent. */
-export function LineageRings({ width }: NodeProps) {
+export function LineageRings({ id, width, data }: NodeProps<Node<JunctionNodeData>>) {
   return (
     <>
       <Handles />
@@ -103,8 +107,12 @@ export function LineageRings({ width }: NodeProps) {
           width="34"
           height="20"
           viewBox="0 0 34 20"
-          className="overflow-visible stroke-[#C9A24A] stroke-2 dark:stroke-[#d6b25c]"
+          onMouseEnter={() => data.onHot(id)}
+          onMouseLeave={() => data.onHot(null)}
+          style={interactive}
+          className={`overflow-visible stroke-2 ${data.hot ? hotStroke : 'stroke-[#C9A24A] dark:stroke-[#d6b25c]'}`}
         >
+          <title>{data.label}</title>
           <circle cx="11" cy="10" r="8" className="fill-[#FAF6EC] dark:fill-[#16140e]" />
           <circle cx="23" cy="10" r="8" fill="none" />
         </svg>
@@ -186,19 +194,22 @@ export function LineageFrame({ data }: NodeProps<Node<FrameData>>) {
   )
 }
 
+const hotStroke = 'stroke-[#7a5a14] dark:stroke-[#f3d78a]'
+
 /** Gold right-angled connector; the geometry comes from lineageChart. Decoration only. */
 export function LineageEdge({ data }: EdgeProps<Edge<LineageEdgeData>>) {
   if (!data) return null
   return (
-    <g>
-      <path
-        d={data.path}
-        fill="none"
-        strokeWidth={2}
-        strokeLinecap="round"
-        className="stroke-[#C9A24A] dark:stroke-[#d6b25c]"
-      />
-      {data.dot && <circle cx={data.dot.x} cy={data.dot.y} r={5} className="fill-[#C9A24A] dark:fill-[#d6b25c]" />}
+    <g
+      data-hot={data.hot || undefined}
+      className={[
+        'motion-safe:transition-opacity motion-safe:duration-150',
+        data.hot ? `${hotStroke} fill-[#7a5a14] dark:fill-[#f3d78a]` : 'fill-[#C9A24A] stroke-[#C9A24A] dark:fill-[#d6b25c] dark:stroke-[#d6b25c]',
+        data.dim ? 'opacity-35' : '',
+      ].join(' ')}
+    >
+      <path d={data.path} fill="none" strokeWidth={data.hot ? 3.5 : 2} strokeLinecap="round" />
+      {data.dot && <circle cx={data.dot.x} cy={data.dot.y} r={5} stroke="none" />}
     </g>
   )
 }
