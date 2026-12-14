@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
-import { listHeirlooms, thumbUrl } from '../api/endpoints'
+import { listHeirlooms } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { HeirloomDialog } from '../heirlooms/HeirloomDialog'
 import { useDebounced } from '../hooks/useDebounced'
+import { MediaThumb } from '../media/MediaThumb'
 import { fullName } from '../lib/people'
 import { gedcomDate } from '../lib/gedcomDate'
 
@@ -55,7 +56,12 @@ export function HeirloomsPage() {
             <li key={h.id}>
               <Link to={`/heirlooms/${h.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-900">
                 {h.photoId !== null ? (
-                  <img src={thumbUrl(h.photoId, 128)} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+                  <MediaThumb
+                    media={{ id: h.photoId, storage: h.photoStorage === 'immich' ? 'immich' : 'file' }}
+                    size={128}
+                    compact
+                    className="size-12 shrink-0 rounded-lg object-cover"
+                  />
                 ) : (
                   <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xl dark:bg-slate-800">
                     🏺
