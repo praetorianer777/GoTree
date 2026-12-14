@@ -293,6 +293,8 @@ const linkedPhoto: Media = {
   lng: null,
   links: [{ entityType: 'person', entityId: 7, label: 'Anna Müller', personId: 7 }],
   regions: [],
+  voices: [],
+  segmentCount: 0,
 }
 
 describe('Photos linked from Immich', () => {

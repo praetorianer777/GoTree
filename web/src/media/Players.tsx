@@ -1,20 +1,26 @@
-/* eslint-disable jsx-a11y/media-has-caption -- recordings are oral history without timed captions; the transcript shown next to the player is their text alternative */
+import type { Ref } from 'react'
 
-interface Props {
+interface Props<E> {
   src: string
   label: string
+  /** WebVTT made from the timed transcript; empty while there is none. */
+  captions: string
+  captionsLabel: string
+  ref?: Ref<E>
 }
 
-export function AudioPlayer({ src, label }: Props) {
+export function AudioPlayer({ src, label, captions, captionsLabel, ref }: Props<HTMLAudioElement>) {
   return (
-    // biome-ignore lint/a11y/useMediaCaption: the transcript next to the player is the text alternative
-    <audio controls preload="metadata" src={src} className="w-full" aria-label={label} />
+    <audio ref={ref} controls preload="metadata" src={src} className="w-full" aria-label={label}>
+      <track kind="captions" src={captions} label={captionsLabel} />
+    </audio>
   )
 }
 
-export function VideoPlayer({ src, label }: Props) {
+export function VideoPlayer({ src, label, captions, captionsLabel, ref }: Props<HTMLVideoElement>) {
   return (
-    // biome-ignore lint/a11y/useMediaCaption: the transcript next to the player is the text alternative
-    <video controls preload="metadata" src={src} className="max-h-[70dvh] w-full" aria-label={label} />
+    <video ref={ref} controls preload="metadata" src={src} className="max-h-[70dvh] w-full" aria-label={label}>
+      <track kind="captions" src={captions} label={captionsLabel} />
+    </video>
   )
 }

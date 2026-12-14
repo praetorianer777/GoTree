@@ -3,6 +3,7 @@ import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { Gallery } from '../media/Gallery'
 import { UploadButton } from '../media/UploadButton'
+import { VoiceRecorder } from '../media/VoiceRecorder'
 
 export function MediaListPage() {
   const { t } = useTranslation()
@@ -13,6 +14,12 @@ export function MediaListPage() {
         <UploadButton owner={null} />
       </div>
       <p className="text-slate-700 dark:text-slate-300">{t('media.intro')}</p>
+      <details className="max-w-2xl">
+        <summary className="min-h-control cursor-pointer font-medium">{t('voice.recordHere')}</summary>
+        <div className="mt-2">
+          <VoiceRecorder owner={null} />
+        </div>
+      </details>
       <Gallery owner={null} />
     </Page>
   )

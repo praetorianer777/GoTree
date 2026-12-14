@@ -27,7 +27,8 @@ import { ImmichUnavailable, LinkedMediaNote } from '../immich/LinkedMedia'
 import { formErrors } from '../lib/errors'
 import { fullName } from '../lib/people'
 import { FaceTagger, type Box } from '../media/FaceTagger'
-import { AudioPlayer, VideoPlayer } from '../media/Players'
+import { RecordingPlayer } from '../media/RecordingPlayer'
+import { Speakers, TranscriptImport, Voices } from '../media/TranscriptTools'
 import { DateField } from '../people/DateField'
 import { EventDialog } from '../people/EventDialog'
 import { PersonPicker } from '../people/PersonPicker'
@@ -60,6 +61,10 @@ function MediaView({ media: m }: { media: Media }) {
   const [deleting, setDeleting] = useState(false)
   const [eventFor, setEventFor] = useState<number | null>(null)
   const linked = m.storage === 'immich'
+  const timed = m.kind === 'audio' || m.kind === 'video'
+  // Remounts the details form after an import, which may have filled in
+  // the plain transcript it holds.
+  const [transcriptKey, setTranscriptKey] = useState(0)
   const [imageFailed, setImageFailed] = useState(false)
   const [retries, setRetries] = useState(0)
   const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
@@ -157,8 +162,23 @@ function MediaView({ media: m }: { media: Media }) {
               )}
             </>
           )}
-          {m.kind === 'audio' && <AudioPlayer label={title} src={mediaFileUrl(m.id)} />}
-          {m.kind === 'video' && <VideoPlayer label={title} src={mediaFileUrl(m.id)} />}
+          {timed && (
+            <>
+              <RecordingPlayer media={m} label={title} />
+              {canEdit && (
+                <Section title={t('voice.timedTranscript')}>
+                  <TranscriptImport
+                    media={m}
+                    onChanged={async () => {
+                      await queryClient.invalidateQueries({ queryKey: ['media', 'item', m.id] })
+                      setTranscriptKey((n) => n + 1)
+                      refresh()
+                    }}
+                  />
+                </Section>
+              )}
+            </>
+          )}
           {m.kind === 'document' && (
             <p>
               <a href={mediaFileUrl(m.id)} className="text-brand-700 underline underline-offset-4 dark:text-brand-100">
@@ -166,7 +186,7 @@ function MediaView({ media: m }: { media: Media }) {
               </a>
             </p>
           )}
-          {m.transcript && (
+          {m.transcript && !timed && (
             <Section title={t('media.transcript')}>
               <p className="whitespace-pre-line">{m.transcript}</p>
             </Section>
@@ -174,7 +194,14 @@ function MediaView({ media: m }: { media: Media }) {
         </div>
 
         <div className="space-y-6">
-          <Details media={m} onSaved={refresh} />
+          <Details key={transcriptKey} media={m} onSaved={refresh} />
+
+          {timed && (
+            <Section title={t('voice.voices')}>
+              <Voices media={m} onChanged={refresh} />
+              <Speakers media={m} onChanged={() => refresh()} />
+            </Section>
+          )}
 
           {(m.takenAt || m.lat !== null) && (
             <Section title={t('media.camera')}>

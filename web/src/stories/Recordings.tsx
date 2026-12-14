@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { getMedia, listMedia, mediaFileUrl } from '../api/endpoints'
+import { getMedia, listMedia } from '../api/endpoints'
 import type { MediaRef } from '../api/types'
-import { AudioPlayer } from '../media/Players'
+import { RecordingPlayer } from '../media/RecordingPlayer'
 
 /** Players for the recordings of a story, each with its transcript. */
 export function Recordings({ storyId }: { storyId: number }) {
@@ -14,9 +14,13 @@ export function Recordings({ storyId }: { storyId: number }) {
   })
   const audio = (media.data ?? []).filter((m) => m.kind === 'audio')
   if (audio.length === 0) return null
+  return <RecordingList items={audio} />
+}
+
+export function RecordingList({ items }: { items: MediaRef[] }) {
   return (
     <div className="space-y-6">
-      {audio.map((m) => (
+      {items.map((m) => (
         <Recording key={m.id} media={m} />
       ))}
     </div>
@@ -34,13 +38,7 @@ function Recording({ media: m }: { media: MediaRef }) {
           {title}
         </Link>
       </figcaption>
-      <AudioPlayer src={mediaFileUrl(m.id)} label={title} />
-      {detail.data?.transcript && (
-        <details open>
-          <summary className="min-h-control cursor-pointer font-medium">{t('story.transcript')}</summary>
-          <p className="mt-2 whitespace-pre-line">{detail.data.transcript}</p>
-        </details>
-      )}
+      {detail.data && <RecordingPlayer media={detail.data} label={title} />}
     </figure>
   )
 }

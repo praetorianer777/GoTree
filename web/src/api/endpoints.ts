@@ -1,4 +1,4 @@
-import { del, getJSON, postJSON, putJSON, uploadFile } from './client'
+import { del, getJSON, postJSON, putJSON, putText, uploadFile } from './client'
 import type {
   ApiToken,
   ApiTokenInput,
@@ -22,6 +22,7 @@ import type {
   TreeGraph,
   Media,
   MediaRef,
+  Transcript,
   RegionInput,
   ImportReport,
   VerifyReport,
@@ -105,8 +106,10 @@ export type MediaOwner = { entityType: 'person' | 'event' | 'family' | 'source' 
 
 export const listMedia = (owner: MediaOwner | null, signal?: AbortSignal) =>
   getJSON<MediaRef[]>(`/media${owner ? `?${qs(owner)}` : '?limit=200'}`, signal)
-export const uploadMedia = (file: File, owner: MediaOwner | null) =>
-  uploadFile<Media>(`/media${owner ? `?${qs(owner)}` : ''}`, file)
+export const uploadMedia = (file: File, owner: MediaOwner | null, voiceOf?: number) => {
+  const params = qs({ ...(owner ?? {}), ...(voiceOf ? { voiceOf } : {}) })
+  return uploadFile<Media>(`/media${params ? `?${params}` : ''}`, file)
+}
 export const getMedia = (id: number, signal?: AbortSignal) => getJSON<Media>(`/media/${id}`, signal)
 export const updateMedia = (id: number, input: { title: string; date: string; description: string; transcript: string }) =>
   putJSON<Media>(`/media/${id}`, input)
@@ -120,6 +123,20 @@ export const setPortrait = (personId: number, mediaId: number | null, regionId: 
   putJSON<unknown>(`/persons/${personId}/portrait`, { mediaId, regionId })
 
 export const mediaFileUrl = (id: number) => `/api/media/${id}/file`
+export const captionsUrl = (id: number) => `/api/media/${id}/transcript.vtt`
+
+export const listVoices = (personId: number, signal?: AbortSignal) =>
+  getJSON<MediaRef[]>(`/media?${qs({ voiceOf: personId })}`, signal)
+export const addVoice = (mediaId: number, personId: number) => postJSON<Media>(`/media/${mediaId}/voices`, { personId })
+export const removeVoice = (mediaId: number, personId: number) => del(`/media/${mediaId}/voices/${personId}`)
+export const getTranscript = (mediaId: number, signal?: AbortSignal) =>
+  getJSON<Transcript>(`/media/${mediaId}/transcript`, signal)
+/** Sends WebVTT, SRT or Whisper JSON as it is; the server recognises the format. */
+export const importTranscript = (mediaId: number, text: string) =>
+  putText<Transcript>(`/media/${mediaId}/transcript`, text)
+export const deleteTranscript = (mediaId: number) => del(`/media/${mediaId}/transcript`)
+export const setSpeaker = (mediaId: number, speaker: string, personId: number | null) =>
+  putJSON<Transcript>(`/media/${mediaId}/speakers`, { speaker, personId })
 export const thumbUrl = (id: number, size: 128 | 256 | 512 | 1024, regionId?: number | null) =>
   `/api/media/${id}/thumb?size=${size}${regionId ? `&region=${regionId}` : ''}`
 

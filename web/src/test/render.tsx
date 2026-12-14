@@ -16,6 +16,15 @@ export function renderApp(path = '/') {
   )
 }
 
+/** JSON bodies as objects, anything else (e.g. a transcript file) as text. */
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
 type Reply = [status: number, body?: unknown]
 type Handler = Reply | ((body: unknown) => Reply)
 
@@ -41,7 +50,7 @@ export function mockApi(routes: Record<string, Handler>) {
     const url = new URL(String(input), 'http://localhost')
     const key = `${init?.method ?? 'GET'} ${url.pathname}`
     const handler = all[key]
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    const body = typeof init?.body === 'string' ? parseBody(init.body) : undefined
     const [status, payload] = handler === undefined ? [404, { error: 'not found' }] : typeof handler === 'function' ? handler(body) : handler
     return Promise.resolve(
       status === 204
