@@ -221,7 +221,7 @@ func TestAPITokenMigrationGoesDownAndUp(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'u', 'x', '', '')`,
 		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
-		`INSERT INTO api_tokens (user_id, tree_id, name, token_hash, role, created_at) VALUES (1, 1, 'app', x'00', 'read', '')`,
+		`INSERT INTO api_tokens (user_id, tree_id, name, token_hash, scopes, created_at) VALUES (1, 1, 'app', x'00', 'persons:read', '')`,
 		`INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, at) VALUES (1, 1, 'app', 'person', 1, 'create', '')`,
 	} {
 		if _, err := conn.ExecContext(ctx, q); err != nil {
@@ -479,5 +479,63 @@ func TestUserManagementMigration(t *testing.T) {
 	}
 	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM change_log WHERE tree_id = 1`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("change log after up: %d, %v", n, err)
+	}
+}
+
+// Migration 17 turns token roles into scopes: read tokens read everything,
+// edit tokens change everything, and both keep seeing private data. Going
+// down only makes an edit token of one that could change everything.
+func TestTokenScopesMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 16); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'u', 'x', '', '')`,
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO api_tokens (id, user_id, tree_id, name, token_hash, role, created_at) VALUES (1, 1, 1, 'r', x'01', 'read', ''), (2, 1, 1, 'e', x'02', 'edit', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]string{
+		1: "changes:read events:read export:read families:read heirlooms:read media:read persons:read places:read research:read sources:read stories:read tree:read",
+		2: "changes:read events:write export:read families:write heirlooms:write import:write media:write persons:write places:write research:write sources:write stories:write tree:write",
+	}
+	for id, scopes := range want {
+		var got string
+		var private, own bool
+		if err := conn.QueryRowContext(ctx, `SELECT scopes, private, own_only FROM api_tokens WHERE id = ?`, id).Scan(&got, &private, &own); err != nil {
+			t.Fatal(err)
+		}
+		if got != scopes || !private || own {
+			t.Errorf("token %d: scopes %q, private %v, own only %v", id, got, private, own)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO api_tokens (user_id, tree_id, name, token_hash, scopes, created_at) VALUES (1, 1, 'app', x'03', 'stories:write', '')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 16); err != nil {
+		t.Fatal(err)
+	}
+	var roles string
+	if err := conn.QueryRowContext(ctx, `SELECT group_concat(role, ' ') FROM (SELECT role FROM api_tokens ORDER BY id)`).Scan(&roles); err != nil {
+		t.Fatal(err)
+	}
+	if roles != "read edit read" {
+		t.Errorf("roles after down: %q", roles)
 	}
 }

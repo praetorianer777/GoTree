@@ -118,7 +118,7 @@ func (s *Server) createServiceToken(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := s.Store.CreateServiceToken(r.Context(), actorFrom(r), id, in)
 	if err == nil {
-		s.Log.Info("service token created", "by", sessionFrom(r.Context()).User.Username, "account", id, "token", t.Name, "role", t.Role)
+		s.Log.Info("service token created", "by", sessionFrom(r.Context()).User.Username, "account", id, "token", t.Name, "scopes", t.Scopes.String(), "private", t.Private)
 	}
 	s.respond(w, http.StatusCreated, t, err)
 }

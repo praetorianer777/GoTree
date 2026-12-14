@@ -8,25 +8,28 @@ import (
 )
 
 func (s *Server) sourceRoutes(r chi.Router) {
+	read, write := s.need(store.ScopeSourcesRead), s.need(store.ScopeSourcesWrite)
+	create := s.allow(need(store.ScopeSourcesWrite).creates())
 	r.Route("/repositories", func(r chi.Router) {
-		r.Get("/", s.listRepositories)
-		r.Post("/", s.createRepository)
-		r.Put("/{id}", s.updateRepository)
-		r.Delete("/{id}", s.deleteRepository)
+		r.With(read).Get("/", s.listRepositories)
+		r.With(create).Post("/", s.createRepository)
+		r.With(write).Put("/{id}", s.updateRepository)
+		r.With(write).Delete("/{id}", s.deleteRepository)
 	})
 	r.Route("/sources", func(r chi.Router) {
-		r.Get("/", s.listSources)
-		r.Post("/", s.createSource)
-		r.Get("/{id}", s.getSource)
-		r.Put("/{id}", s.updateSource)
-		r.Delete("/{id}", s.deleteSource)
+		r.With(read).Get("/", s.listSources)
+		r.With(create).Post("/", s.createSource)
+		r.With(read).Get("/{id}", s.getSource)
+		r.With(write).Put("/{id}", s.updateSource)
+		r.With(write).Delete("/{id}", s.deleteSource)
 	})
 	r.Route("/citations", func(r chi.Router) {
-		r.Post("/", s.createCitation)
-		r.Get("/{id}", s.getCitation)
-		r.Put("/{id}", s.updateCitation)
-		r.Delete("/{id}", s.deleteCitation)
-		r.Delete("/{id}/links/{type}/{entityID}", s.unlinkCitation)
+		// A citation is attached to facts, which may be living people's.
+		r.With(write).Post("/", s.createCitation)
+		r.With(s.allow(need(store.ScopeSourcesRead).withPrivate())).Get("/{id}", s.getCitation)
+		r.With(write).Put("/{id}", s.updateCitation)
+		r.With(write).Delete("/{id}", s.deleteCitation)
+		r.With(write).Delete("/{id}/links/{type}/{entityID}", s.unlinkCitation)
 	})
 }
 

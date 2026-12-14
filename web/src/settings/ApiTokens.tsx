@@ -1,17 +1,16 @@
-import type { TFunction } from 'i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, getAuthState } from '../api/client'
 import { createApiToken, listApiTokens, revokeApiToken } from '../api/endpoints'
-import type { ApiToken, ApiTokenRole } from '../api/types'
+import type { ApiToken, ApiTokenPermissions } from '../api/types'
 import { Button } from '../components/Button'
-import { Choice } from '../components/Choice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
 import { Form } from '../components/Form'
 import { TextField } from '../components/TextField'
-import { formatDay } from '../lib/format'
+import { TokenPermissions } from './TokenPermissions'
+import { describeScopes, describeUse, presets } from './tokenScopes'
 
 /** Tokens for scripts and companion apps, created and revoked by their user. */
 export function ApiTokens() {
@@ -69,7 +68,8 @@ export function ApiTokens() {
                     </span>
                   )}
                 </p>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{describe(t, tok)}</p>
+                <p className="text-sm">{describeScopes(t, tok)}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{describeUse(t, tok)}</p>
               </div>
               {!tok.revokedAt && (
                 <Button variant="ghost" onClick={() => setRevoking(tok)}>
@@ -104,20 +104,6 @@ export function ApiTokens() {
       />
     </section>
   )
-}
-
-function describe(t: TFunction, tok: ApiToken): string {
-  return [
-    t(`apiTokens.role_${tok.role}`),
-    t('apiTokens.created', { date: formatDay(tok.createdAt) }),
-    tok.lastUsedAt ? t('apiTokens.lastUsed', { date: formatDay(tok.lastUsedAt) }) : t('apiTokens.neverUsed'),
-    tok.revokedAt
-      ? t('apiTokens.revokedOn', { date: formatDay(tok.revokedAt) })
-      : tok.expiresAt
-        ? // expiresAt is the first moment it no longer works; show the last day it does.
-          t('apiTokens.expires', { date: formatDay(new Date(new Date(tok.expiresAt).getTime() - 1).toISOString()) })
-        : t('apiTokens.noExpiry'),
-  ].join(' · ')
 }
 
 export function CreatedToken({ token, onDone }: { token: ApiToken; onDone: () => void }) {
@@ -167,14 +153,13 @@ function CreateTokenDialog({
 }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
-  const [role, setRole] = useState<ApiTokenRole>('read')
+  const [permissions, setPermissions] = useState<ApiTokenPermissions>(presets.read)
   const [expiresOn, setExpiresOn] = useState('')
-  const create = useMutation({ mutationFn: () => createApiToken({ name, role, expiresOn }), onSuccess: onCreated })
+  const create = useMutation({
+    mutationFn: () => createApiToken({ name, ...permissions, expiresOn }),
+    onSuccess: onCreated,
+  })
   const fields = create.error instanceof ApiError ? create.error.fields : {}
-  const roles = [
-    { value: 'read' as const, label: t('apiTokens.role_read'), hint: t('apiTokens.roleReadHint') },
-    ...(canEdit ? [{ value: 'edit' as const, label: t('apiTokens.role_edit'), hint: t('apiTokens.roleEditHint') }] : []),
-  ]
   return (
     <Dialog open onClose={onClose} title={t('apiTokens.new')}>
       <Form
@@ -195,8 +180,7 @@ function CreateTokenDialog({
           onChange={(e) => setName(e.target.value)}
           error={fields.name}
         />
-        <Choice<ApiTokenRole> legend={t('apiTokens.role')} value={role} onChange={setRole} options={roles} />
-        {fields.role && <p className="text-sm font-medium text-red-700 dark:text-red-400">{fields.role}</p>}
+        <TokenPermissions canEdit={canEdit} value={permissions} onChange={setPermissions} errors={fields} />
         <TextField
           type="date"
           label={t('apiTokens.expiresOn')}

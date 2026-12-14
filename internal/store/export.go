@@ -138,6 +138,9 @@ func (s *Store) ExportGEDCOM(ctx context.Context, a Actor, opt ExportOptions) (E
 	if !oneOf(opt.Privacy, PrivacyAll, PrivacyExcludeLiving, PrivacyLivingNameOnly) {
 		return Export{}, &ValidationError{Fields: map[string]string{"privacy": "must be all, exclude-living or name-only"}}
 	}
+	if opt.Privacy == PrivacyAll && a.HidesLiving() {
+		opt.Privacy = PrivacyLivingNameOnly
+	}
 	ex := &exporter{
 		s: s, a: a, opt: opt, now: s.Now(), out: Export{Counts: map[string]int{}},
 		included: map[int64]bool{}, nameOnly: map[int64]bool{}, names: map[int64][]exportName{},
@@ -1076,7 +1079,7 @@ func (ex *exporter) selectStories(ctx context.Context) error {
 	full := func(id int64) bool { return ex.included[id] && !ex.nameOnly[id] }
 	var left []int64
 	for _, st := range all {
-		private := st.privacy == StoryPrivate && !(ex.opt.Privacy == PrivacyAll && ex.a.CanEdit())
+		private := st.privacy == StoryPrivate && !(ex.opt.Privacy == PrivacyAll && ex.a.SeesPrivate())
 		if private || !storyShown(links[st.id], st.author, full) {
 			left = append(left, st.id)
 			continue

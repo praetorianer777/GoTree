@@ -65,22 +65,26 @@ const (
 
 func (s *Server) immichRoutes(r chi.Router) {
 	r.Route("/immich", func(r chi.Router) {
-		r.Get("/settings", s.getImmichSettings)
+		r.With(s.need(store.ScopeMediaRead)).Get("/settings", s.getImmichSettings)
 		r.With(requireBrowserSession).Put("/settings", s.putImmichSettings)
 		r.With(requireBrowserSession).Delete("/settings", s.deleteImmichSettings)
 		r.With(requireBrowserSession).Post("/test", s.testImmich)
-		r.Post("/media/{id}/copy", s.copyLinkedMedia)
-		r.Get("/people/{immichID}/thumbnail", s.immichPersonThumbnail)
-		r.Get("/assets/{assetID}/preview", s.immichAssetPreview)
+		r.With(s.mediaWrite(ownMedia)).Post("/media/{id}/copy", s.copyLinkedMedia)
+		r.With(s.need(store.ScopeMediaRead)).Get("/people/{immichID}/thumbnail", s.immichPersonThumbnail)
+		r.With(s.need(store.ScopeMediaRead)).Get("/assets/{assetID}/preview", s.immichAssetPreview)
 	})
+	// Immich finds a person's photos by face, so these show photos of
+	// living people that GoTree does not hold.
 	r.Route("/persons/{id}/immich", func(r chi.Router) {
-		r.Get("/", s.getPersonImmich)
-		r.Put("/", s.linkPersonImmich)
-		r.Delete("/", s.unlinkPersonImmich)
-		r.Get("/candidates", s.immichCandidates)
-		r.Get("/assets", s.personImmichAssets)
-		r.Post("/add", s.addImmich)
-		r.Post("/portrait", s.immichPortrait)
+		read := s.allow(need(store.ScopePersonsRead, store.ScopeMediaRead).withPrivate())
+		write := s.need(store.ScopePersonsWrite, store.ScopeMediaRead)
+		r.With(read).Get("/", s.getPersonImmich)
+		r.With(write).Put("/", s.linkPersonImmich)
+		r.With(write).Delete("/", s.unlinkPersonImmich)
+		r.With(read).Get("/candidates", s.immichCandidates)
+		r.With(read).Get("/assets", s.personImmichAssets)
+		r.With(s.allow(need(store.ScopeMediaWrite, store.ScopePersonsRead).withPrivate().creates())).Post("/add", s.addImmich)
+		r.With(s.allow(need(store.ScopePersonsWrite, store.ScopeMediaWrite).withPrivate())).Post("/portrait", s.immichPortrait)
 	})
 }
 

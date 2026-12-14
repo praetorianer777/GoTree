@@ -302,7 +302,12 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -345,7 +350,12 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/calendar-feeds/{id}": {
@@ -380,7 +390,12 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/checks": {
@@ -400,6 +415,17 @@
             "description": "Only findings about this person."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -436,6 +462,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -481,6 +517,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -528,6 +575,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -572,6 +629,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -636,6 +703,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -683,6 +760,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -729,6 +816,16 @@
             "description": "The date text."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "events:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -755,6 +852,17 @@
           "Quality"
         ],
         "summary": "Proposed normalisations of unreadable dates",
+        "security": [
+          {
+            "bearerAuth": [
+              "events:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -791,6 +899,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "events:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -834,6 +952,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "events:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -883,6 +1011,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "events:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -927,6 +1065,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "events:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -998,6 +1146,16 @@
             "description": "Defaults to all."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "export:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "A .ged file, or a zip (.gdz for GEDCOM 7) with format=gedzip.",
@@ -1047,6 +1205,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "export:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1083,6 +1251,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "families:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -1126,6 +1304,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "families:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -1175,6 +1363,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "families:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1219,6 +1417,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "families:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -1275,6 +1483,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "families:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1328,6 +1546,16 @@
               "type": "integer"
             },
             "description": "Person id of the child."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "families:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -1413,6 +1641,17 @@
             "description": "Only heirlooms held by this person."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "heirlooms:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -1450,6 +1689,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "heirlooms:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "201": {
             "description": "Created",
@@ -1495,6 +1745,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "heirlooms:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -1542,6 +1803,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "heirlooms:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -1588,6 +1860,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "heirlooms:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -1627,6 +1910,16 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -1689,6 +1982,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "The image, as Immich sent it (JPEG, WebP or PNG).",
@@ -1737,6 +2040,16 @@
         ],
         "summary": "The tree's Immich settings",
         "description": "Whether Immich is set up, and which permissions an Immich API key needs. The address and the last four characters of the key are only returned to the tree's owner and instance admins; the key itself is never returned.",
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1898,6 +2211,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1973,6 +2296,16 @@
               ]
             },
             "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "import:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2077,6 +2410,16 @@
               ]
             },
             "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "import:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2191,6 +2534,18 @@
             "description": "Root person for ancestors/descendants."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read",
+              "places:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -2272,6 +2627,16 @@
             "description": "Only the recordings that keep this person's voice, oldest first; entityType, limit and offset are ignored."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2335,6 +2700,16 @@
               "type": "integer"
             },
             "description": "The person whose voice the recording keeps (audio and video only); see POST /api/media/{id}/voices."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2454,6 +2829,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2500,6 +2885,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2540,6 +2935,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2589,6 +2994,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2635,6 +3050,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -2677,6 +3102,16 @@
               "type": "string"
             },
             "description": "1 for Content-Disposition: attachment."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2733,6 +3168,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2806,6 +3251,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -2851,6 +3306,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -2918,6 +3383,16 @@
             "description": "Crop to this region id."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "JPEG thumbnail.",
@@ -2975,6 +3450,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -3057,6 +3542,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3131,6 +3626,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3174,6 +3679,16 @@
               "type": "string"
             },
             "description": "1 for Content-Disposition: attachment."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -3226,6 +3741,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3284,6 +3809,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3341,6 +3876,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3386,6 +3931,16 @@
               "minimum": 1,
               "maximum": 31
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -3464,6 +4019,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3498,6 +4063,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -3541,6 +4116,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -3590,6 +4175,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3636,6 +4231,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -3671,6 +4276,18 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:read",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -3725,6 +4342,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3789,6 +4417,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "Unlinked"
@@ -3839,6 +4478,18 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:read",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -3920,6 +4571,18 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:read",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4009,6 +4672,18 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "media:write",
+              "persons:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4092,6 +4767,18 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write",
+              "media:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4164,6 +4851,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "persons:write",
+              "media:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4222,6 +4920,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -4280,6 +4988,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "places:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4317,6 +5035,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "places:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -4360,6 +5088,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "places:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -4409,6 +5147,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "places:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4453,6 +5201,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "places:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -4503,6 +5261,17 @@
             "description": "Person id."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4550,6 +5319,16 @@
             "description": "Search text."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4587,6 +5366,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -4642,6 +5431,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4686,6 +5485,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -4757,6 +5566,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "research:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4794,6 +5614,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "201": {
             "description": "Created",
@@ -4849,6 +5680,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4895,6 +5737,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -4930,6 +5783,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "research:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4997,6 +5861,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "research:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -5034,6 +5909,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "201": {
             "description": "Created",
@@ -5089,6 +5975,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -5135,6 +6032,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "research:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -5180,7 +6088,12 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -5223,7 +6136,12 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/share-links/{id}": {
@@ -5258,7 +6176,12 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           }
-        }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/share/{token}": {
@@ -5728,6 +6651,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5765,6 +6698,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -5808,6 +6751,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -5857,6 +6810,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5903,6 +6866,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -5931,6 +6904,16 @@
           "Stats"
         ],
         "summary": "Tree statistics",
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6021,6 +7004,16 @@
             "description": "The story with exactly this external id."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6058,6 +7051,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -6113,6 +7116,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6160,6 +7173,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6216,6 +7239,16 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -6255,6 +7288,16 @@
               "maxLength": 200
             },
             "description": "Percent-encoded as a single path segment, so a slash is sent as %2F."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -6308,6 +7351,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Replaced",
@@ -6364,6 +7417,16 @@
             "description": "Percent-encoded as a single path segment, so a slash is sent as %2F."
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "stories:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "No content."
@@ -6389,6 +7452,16 @@
           "Transcriptions"
         ],
         "summary": "List record templates",
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6426,6 +7499,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -6481,6 +7564,16 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -6525,6 +7618,16 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -6671,6 +7774,17 @@
           "Transcriptions"
         ],
         "summary": "List transcriptions",
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -6708,6 +7822,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "201": {
             "description": "Created",
@@ -6754,6 +7879,18 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write",
+              "persons:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -6805,6 +7942,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -6852,6 +8000,17 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -6908,6 +8067,17 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -6943,6 +8113,18 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "sources:write",
+              "tree:write"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -7026,6 +8208,16 @@
               "type": "string"
             },
             "description": "1 or true to include siblings."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -8071,7 +9263,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API token created under Settings → API tokens. Read tokens can only call GET endpoints; edit tokens can also change data."
+        "description": "An API token created under Settings → API tokens (or for a service account under Settings → Users). Each operation lists the scopes a token needs; a write scope includes the read scope of its area. Operations marked `x-requires-private` also need the token's private flag. Without that flag a token sees no private stories and only the names and sex of living people. A token limited to its own content may change and delete only the stories and media it created. A refusal is a 403 whose `missingScopes` names what the token lacks. See docs/api.md for the scope table."
       },
       "cookieAuth": {
         "type": "apiKey",
@@ -8092,7 +9284,7 @@
         }
       },
       "Forbidden": {
-        "description": "Not allowed: a read token or a viewer tried to change data, or the session is not in a tree.",
+        "description": "Not allowed: the API token lacks a scope (see `missingScopes`) or may only change its own content, a viewer tried to change data, or the session is not in a tree.",
         "content": {
           "application/json": {
             "schema": {
@@ -8261,12 +9453,20 @@
           "name": {
             "type": "string"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "read",
-              "edit"
-            ]
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            },
+            "description": "In canonical form: sorted, without a read scope whose write scope is listed."
+          },
+          "private": {
+            "type": "boolean",
+            "description": "Also see private stories and living people's details."
+          },
+          "ownContentOnly": {
+            "type": "boolean",
+            "description": "Change and delete only the stories and media the token created itself."
           },
           "createdAt": {
             "type": "string",
@@ -8298,7 +9498,9 @@
         "required": [
           "id",
           "name",
-          "role",
+          "scopes",
+          "private",
+          "ownContentOnly",
           "createdAt",
           "expiresAt",
           "lastUsedAt",
@@ -8313,13 +9515,20 @@
             "minLength": 1,
             "maxLength": 120
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "read",
-              "edit"
-            ],
-            "description": "edit only if the user may edit the tree."
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            },
+            "description": "At least one. Write scopes only if the user may edit the tree."
+          },
+          "private": {
+            "type": "boolean",
+            "description": "Also see private stories and living people's details. Default false."
+          },
+          "ownContentOnly": {
+            "type": "boolean",
+            "description": "Change and delete only the stories and media the token created itself. Needs a write scope. Default false."
           },
           "expiresOn": {
             "type": "string",
@@ -8336,7 +9545,7 @@
         },
         "required": [
           "name",
-          "role"
+          "scopes"
         ],
         "additionalProperties": false
       },
@@ -8941,6 +10150,13 @@
               "type": "string"
             },
             "description": "Per-field validation messages (422 only)."
+          },
+          "missingScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What an API token lacks for the request (403 only): scopes, and `private` for the private flag."
           }
         },
         "required": [
@@ -12574,6 +13790,35 @@
             ]
           }
         }
+      },
+      "Scope": {
+        "type": "string",
+        "enum": [
+          "persons:read",
+          "persons:write",
+          "families:read",
+          "families:write",
+          "events:read",
+          "events:write",
+          "places:read",
+          "places:write",
+          "sources:read",
+          "sources:write",
+          "stories:read",
+          "stories:write",
+          "media:read",
+          "media:write",
+          "heirlooms:read",
+          "heirlooms:write",
+          "research:read",
+          "research:write",
+          "tree:read",
+          "tree:write",
+          "export:read",
+          "import:write",
+          "changes:read"
+        ],
+        "description": "An area and read or write. Write includes read of the same area; export and changes are read-only, import is write-only."
       }
     }
   }

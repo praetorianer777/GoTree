@@ -13,7 +13,7 @@ import {
   revokeServiceToken,
   updateUser,
 } from '../api/endpoints'
-import type { AccountLink, ApiToken, ApiTokenRole, TreeRole, UserKind, UserSummary } from '../api/types'
+import type { AccountLink, ApiToken, ApiTokenPermissions, TreeRole, UserKind, UserSummary } from '../api/types'
 import { Button } from '../components/Button'
 import { Choice } from '../components/Choice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -23,6 +23,8 @@ import { Form } from '../components/Form'
 import { TextField } from '../components/TextField'
 import { formatDay } from '../lib/format'
 import { CreatedToken } from './ApiTokens'
+import { TokenPermissions } from './TokenPermissions'
+import { describeScopes, describeUse, presets } from './tokenScopes'
 import { treeRoles } from './treeRoles'
 
 interface Tree {
@@ -553,11 +555,11 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
   const tokens = useQuery({ queryKey: key, queryFn: ({ signal }) => listServiceTokens(user.id, signal) })
   const [created, setCreated] = useState<ApiToken | null>(null)
   const [name, setName] = useState('')
-  const [role, setRole] = useState<ApiTokenRole>('read')
+  const [permissions, setPermissions] = useState<ApiTokenPermissions>(presets.read)
   const [expiresOn, setExpiresOn] = useState('')
   const [treeId, setTreeId] = useState(user.trees[0]?.id ?? 0)
   const create = useMutation({
-    mutationFn: () => createServiceToken(user.id, { name, role, expiresOn, treeId }),
+    mutationFn: () => createServiceToken(user.id, { name, ...permissions, expiresOn, treeId }),
     onSuccess: (tok) => {
       setCreated(tok)
       setName('')
@@ -588,15 +590,9 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
                       </span>
                     )}
                   </p>
+                  <p className="text-sm">{describeScopes(t, tok)}</p>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
-                    {[
-                      tok.treeName,
-                      t(`apiTokens.role_${tok.role}`),
-                      t('apiTokens.created', { date: formatDay(tok.createdAt) }),
-                      tok.lastUsedAt
-                        ? t('apiTokens.lastUsed', { date: formatDay(tok.lastUsedAt) })
-                        : t('apiTokens.neverUsed'),
-                    ].join(' · ')}
+                    {[tok.treeName, describeUse(t, tok)].join(' · ')}
                   </p>
                 </div>
                 {!tok.revokedAt && (
@@ -632,7 +628,10 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
             <SelectField
               label={t('users.tokenTree')}
               value={treeId}
-              onChange={(e) => setTreeId(Number(e.target.value))}
+              onChange={(e) => {
+                setTreeId(Number(e.target.value))
+                setPermissions(presets.read)
+              }}
               error={fields.treeId}
             >
               {user.trees.map((tr) => (
@@ -641,18 +640,13 @@ function ServiceTokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
                 </option>
               ))}
             </SelectField>
-            <Choice<ApiTokenRole>
-              legend={t('apiTokens.role')}
-              value={role}
-              onChange={setRole}
-              options={[
-                { value: 'read', label: t('apiTokens.role_read'), hint: t('apiTokens.roleReadHint') },
-                ...(treeRole === 'editor'
-                  ? [{ value: 'edit' as const, label: t('apiTokens.role_edit'), hint: t('users.tokenEditHint') }]
-                  : []),
-              ]}
+            <TokenPermissions
+              key={treeRole}
+              canEdit={treeRole === 'editor' || treeRole === 'owner'}
+              value={permissions}
+              onChange={setPermissions}
+              errors={fields}
             />
-            {fields.role && <p className="text-sm font-medium text-red-700 dark:text-red-400">{fields.role}</p>}
             <TextField
               type="date"
               label={t('apiTokens.expiresOn')}

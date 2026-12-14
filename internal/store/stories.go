@@ -225,10 +225,10 @@ func insertStory(ctx context.Context, tx *sql.Tx, a Actor, in StoryInput, xref, 
 	sortKey, exact := storyDate(in.Date)
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO stories (tree_id, title, body, date_raw, date_sort, date_exact, place_id, kind, mood, author_person_id, privacy,
-			external_id, gedcom_xref, created_at, updated_at, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			external_id, gedcom_xref, created_at, updated_at, created_by, updated_by, created_by_token)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.TreeID, in.Title, in.Text, in.Date, sortKey, exact, nullIDPtr(in.PlaceID), in.Kind, in.Mood, nullIDPtr(in.AuthorID),
-		in.Privacy, externalIDValue(in.ExternalID), xref, now, now, nullID(a.UserID), nullID(a.UserID))
+		in.Privacy, externalIDValue(in.ExternalID), xref, now, now, nullID(a.UserID), nullID(a.UserID), a.tokenID())
 	if err != nil {
 		return 0, err
 	}
@@ -430,12 +430,13 @@ func (s *Store) GetStory(ctx context.Context, a Actor, id int64) (Story, error) 
 	return s.getStory(ctx, s.DB, a, id)
 }
 
-// storyVisible is a condition on stories st for what the actor may see.
+// storyVisible is a condition on stories st for what the actor may see. A
+// token always sees the stories it created itself.
 func storyVisible(a Actor) string {
-	if a.CanEdit() {
+	if a.SeesPrivate() {
 		return ""
 	}
-	return ` AND st.privacy = 'family'`
+	return ` AND (st.privacy = 'family' OR ` + a.ownedBy("st.created_by_token") + `)`
 }
 
 func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Story, error) {

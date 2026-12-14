@@ -16,13 +16,14 @@ import (
 const maxTranscript = 8 << 20
 
 func (s *Server) segmentRoutes(r chi.Router) {
-	r.Get("/{id}/transcript", s.getTranscript)
-	r.Get("/{id}/transcript.vtt", s.transcriptVTT)
-	r.Put("/{id}/transcript", s.putTranscript)
-	r.Delete("/{id}/transcript", s.deleteTranscript)
-	r.Put("/{id}/speakers", s.setSpeaker)
-	r.Post("/{id}/voices", s.addVoice)
-	r.Delete("/{id}/voices/{personID}", s.removeVoice)
+	read, write := s.need(store.ScopeMediaRead), s.mediaWrite(ownMedia)
+	r.With(read).Get("/{id}/transcript", s.getTranscript)
+	r.With(read).Get("/{id}/transcript.vtt", s.transcriptVTT)
+	r.With(write).Put("/{id}/transcript", s.putTranscript)
+	r.With(write).Delete("/{id}/transcript", s.deleteTranscript)
+	r.With(write).Put("/{id}/speakers", s.setSpeaker)
+	r.With(write).Post("/{id}/voices", s.addVoice)
+	r.With(write).Delete("/{id}/voices/{personID}", s.removeVoice)
 }
 
 func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {

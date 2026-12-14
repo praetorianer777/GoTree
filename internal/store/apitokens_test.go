@@ -21,14 +21,18 @@ func TestAPITokenLifecycle(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
 
-	_, err := s.CreateAPIToken(ctx, a, APITokenInput{Name: " ", Role: TokenRoleRead})
+	_, err := s.CreateAPIToken(ctx, a, APITokenInput{Name: " ", Scopes: ReadAllScopes, Private: true})
 	validationField(t, err, "name")
-	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x", Role: "admin"})
-	validationField(t, err, "role")
-	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x", Role: TokenRoleRead, ExpiresOn: "2026-10-01"})
+	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x", Scopes: []Scope{"persons:admin"}})
+	validationField(t, err, "scopes")
+	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x"})
+	validationField(t, err, "scopes")
+	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x", Scopes: []Scope{ScopePersonsRead}, OwnContentOnly: true})
+	validationField(t, err, "ownContentOnly")
+	_, err = s.CreateAPIToken(ctx, a, APITokenInput{Name: "x", Scopes: ReadAllScopes, Private: true, ExpiresOn: "2026-10-01"})
 	validationField(t, err, "expiresOn")
 
-	tok := mustToken(t, s, a, APITokenInput{Name: "Diary app", Role: TokenRoleEdit, ExpiresOn: "2026-10-31"})
+	tok := mustToken(t, s, a, APITokenInput{Name: "Diary app", Scopes: EditAllScopes, Private: true, ExpiresOn: "2026-10-31"})
 	if !strings.HasPrefix(tok.Token, APITokenPrefix) || len(tok.Token) < 40 {
 		t.Fatalf("token %q", tok.Token)
 	}
@@ -77,7 +81,7 @@ func TestAPITokenLifecycle(t *testing.T) {
 func TestAPITokenExpires(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
-	tok := mustToken(t, s, a, APITokenInput{Name: "Backup", Role: TokenRoleRead, ExpiresOn: "2026-10-05"})
+	tok := mustToken(t, s, a, APITokenInput{Name: "Backup", Scopes: ReadAllScopes, Private: true, ExpiresOn: "2026-10-05"})
 	if _, err := s.SessionByAPIToken(ctx, tok.Token); err != nil {
 		t.Fatalf("valid through the day: %v", err)
 	}
@@ -90,8 +94,8 @@ func TestAPITokenExpires(t *testing.T) {
 func TestAPITokenRoleNeverExceedsTheUsers(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
-	read := mustToken(t, s, a, APITokenInput{Name: "read", Role: TokenRoleRead})
-	edit := mustToken(t, s, a, APITokenInput{Name: "edit", Role: TokenRoleEdit})
+	read := mustToken(t, s, a, APITokenInput{Name: "read", Scopes: ReadAllScopes, Private: true})
+	edit := mustToken(t, s, a, APITokenInput{Name: "edit", Scopes: EditAllScopes, Private: true})
 
 	sess, _ := s.SessionByAPIToken(ctx, read.Token)
 	if sess.TreeRole != RoleViewer {
@@ -100,17 +104,17 @@ func TestAPITokenRoleNeverExceedsTheUsers(t *testing.T) {
 
 	viewer := a
 	viewer.Role = RoleViewer
-	_, err := s.CreateAPIToken(ctx, viewer, APITokenInput{Name: "x", Role: TokenRoleEdit})
-	validationField(t, err, "role")
-	mustToken(t, s, viewer, APITokenInput{Name: "x", Role: TokenRoleRead})
+	_, err := s.CreateAPIToken(ctx, viewer, APITokenInput{Name: "x", Scopes: EditAllScopes, Private: true})
+	validationField(t, err, "scopes")
+	mustToken(t, s, viewer, APITokenInput{Name: "x", Scopes: ReadAllScopes, Private: true})
 
 	// Demoting the user demotes their edit token too.
 	if _, err := s.DB.Exec(`UPDATE tree_members SET role = 'viewer'`); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = s.SessionByAPIToken(ctx, edit.Token)
-	if sess.TreeRole != RoleViewer {
-		t.Errorf("edit token of a viewer: role %q, want viewer", sess.TreeRole)
+	if sess.TreeRole != RoleViewer || sess.Scopes.Writes() || !sess.Scopes.Has(ScopeStoriesRead) {
+		t.Errorf("edit token of a viewer: role %q, scopes %v, want viewer with read scopes", sess.TreeRole, sess.Scopes)
 	}
 	if _, err := s.DB.Exec(`DELETE FROM tree_members`); err != nil {
 		t.Fatal(err)
@@ -125,7 +129,7 @@ func TestAPITokensAreTheUsersOwn(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
 	other := otherTree(t, s)
-	tok := mustToken(t, s, a, APITokenInput{Name: "mine", Role: TokenRoleRead})
+	tok := mustToken(t, s, a, APITokenInput{Name: "mine", Scopes: ReadAllScopes, Private: true})
 	if list, _ := s.ListAPITokens(ctx, other); len(list) != 0 {
 		t.Errorf("another user sees %d tokens", len(list))
 	}
@@ -137,7 +141,7 @@ func TestAPITokensAreTheUsersOwn(t *testing.T) {
 func TestChangeLogRecordsTheTokenName(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)
-	tok := mustToken(t, s, a, APITokenInput{Name: "Voice diary", Role: TokenRoleEdit})
+	tok := mustToken(t, s, a, APITokenInput{Name: "Voice diary", Scopes: EditAllScopes, Private: true})
 	sess, err := s.SessionByAPIToken(ctx, tok.Token)
 	if err != nil {
 		t.Fatal(err)

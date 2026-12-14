@@ -37,11 +37,63 @@ type Actor struct {
 	// TokenName names the API token the request came with; empty for a
 	// browser session. It is recorded with every change.
 	TokenName string
+	// Token limits what an API token sees and changes; nil for a browser
+	// session.
+	Token *TokenLimits
+}
+
+// TokenLimits are the restrictions of an API token that the store itself
+// enforces; scopes are checked per route by the API.
+type TokenLimits struct {
+	ID int64
+	// Service is set for a service account's token. Content counts as its
+	// own when any token of the account created it, so the app keeps its
+	// content when its token is replaced.
+	Service bool
+	// Private lets the token see private stories and living people's
+	// details.
+	Private        bool
+	OwnContentOnly bool
 }
 
 // CanEdit reports whether the actor may change data in the tree.
 func (a Actor) CanEdit() bool {
 	return a.Role == RoleOwner || a.Role == RoleEditor
+}
+
+// SeesPrivate reports whether the actor may see private stories and their
+// media: those who may edit, and their tokens only with the private flag.
+func (a Actor) SeesPrivate() bool {
+	return a.CanEdit() && (a.Token == nil || a.Token.Private)
+}
+
+// HidesLiving reports whether living people show only their name and sex,
+// as for a token without the private flag.
+func (a Actor) HidesLiving() bool {
+	return a.Token != nil && !a.Token.Private
+}
+
+// tokenID is the token to record as the creator of new content; NULL for a
+// browser session.
+func (a Actor) tokenID() sql.NullInt64 {
+	if a.Token == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: a.Token.ID, Valid: true}
+}
+
+// ownedBy is a condition on the created_by_token column col: the content
+// was created by the actor's token, or by any token of the same service
+// account in the tree. False, never NULL, for content made in the browser
+// and for a browser session, so it can be negated.
+func (a Actor) ownedBy(col string) string {
+	if a.Token == nil {
+		return "0"
+	}
+	if !a.Token.Service {
+		return fmt.Sprintf("coalesce(%s = %d, 0)", col, a.Token.ID)
+	}
+	return fmt.Sprintf("coalesce(%s IN (SELECT id FROM api_tokens WHERE user_id = %d AND tree_id = %d), 0)", col, a.UserID, a.TreeID)
 }
 
 // Tree member roles.

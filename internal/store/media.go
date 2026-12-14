@@ -214,10 +214,10 @@ func (s *Store) insertMedia(ctx context.Context, tx *sql.Tx, a Actor, in NewMedi
 	now := s.now()
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO media (tree_id, sha256, mime, kind, size, original_name, width, height, orientation, title,
-			taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			taken_at, gps_lat, gps_lng, created_at, updated_at, created_by, updated_by, created_by_token)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.TreeID, in.SHA256, in.Mime, in.Kind, in.Size, in.OriginalName, in.Width, in.Height, max(in.Orientation, 1),
-		title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID))
+		title, in.TakenAt, in.Lat, in.Lng, now, now, nullID(a.UserID), nullID(a.UserID), a.tokenID())
 	if err != nil {
 		return 0, false, err
 	}
@@ -762,13 +762,14 @@ func (s *Store) Region(ctx context.Context, a Actor, mediaID, regionID int64) (M
 }
 
 // hiddenMedia is a condition on media m that leaves out, for those who may
-// not edit the tree, recordings and photos of private stories.
+// not see private stories, the recordings and photos of private stories,
+// unless the actor's token created the medium or the story.
 func hiddenMedia(a Actor) string {
-	if a.CanEdit() {
+	if a.SeesPrivate() {
 		return ""
 	}
-	return ` AND NOT EXISTS (SELECT 1 FROM media_links pl JOIN stories ps ON ps.id = pl.entity_id
-		WHERE pl.media_id = m.id AND pl.entity_type = 'story' AND ps.privacy = 'private')`
+	return ` AND (` + a.ownedBy("m.created_by_token") + ` OR NOT EXISTS (SELECT 1 FROM media_links pl JOIN stories ps ON ps.id = pl.entity_id
+		WHERE pl.media_id = m.id AND pl.entity_type = 'story' AND ps.privacy = 'private' AND NOT ` + a.ownedBy("ps.created_by_token") + `))`
 }
 
 // IsPortraitRegion tells whether someone's portrait is cropped to a face

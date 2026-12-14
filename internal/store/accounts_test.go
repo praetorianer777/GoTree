@@ -210,7 +210,7 @@ func TestDisableUser(t *testing.T) {
 	ada := mustCreateUser(t, s, admin, NewUserInput{Username: "ada", Password: password, TreeRole: RoleEditor}).User
 	token := login(t, s, "ada", password)
 	sess, _ := s.SessionByToken(ctx, token)
-	apiToken, err := s.CreateAPIToken(ctx, sess.Actor(), APITokenInput{Name: "script", Role: TokenRoleEdit})
+	apiToken, err := s.CreateAPIToken(ctx, sess.Actor(), APITokenInput{Name: "script", Scopes: EditAllScopes, Private: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,18 +387,18 @@ func TestServiceAccount(t *testing.T) {
 	if _, err := s.UpdateUser(ctx, admin, svc.ID, UserPatch{Role: ptr(UserRoleAdmin)}); err == nil {
 		t.Error("service account made admin")
 	}
-	if _, err := s.CreateServiceToken(ctx, admin, person.ID, ServiceTokenInput{APITokenInput{Name: "x", Role: TokenRoleRead}, admin.TreeID}); !errors.Is(err, ErrNotService) {
+	if _, err := s.CreateServiceToken(ctx, admin, person.ID, ServiceTokenInput{APITokenInput{Name: "x", Scopes: ReadAllScopes, Private: true}, admin.TreeID}); !errors.Is(err, ErrNotService) {
 		t.Errorf("token for a person: %v", err)
 	}
-	_, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Role: TokenRoleEdit}, admin.TreeID})
-	validationField(t, err, "role")
-	_, err = s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Role: TokenRoleRead}, 999})
+	_, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Scopes: EditAllScopes, Private: true}, admin.TreeID})
+	validationField(t, err, "scopes")
+	_, err = s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Scopes: ReadAllScopes, Private: true}, 999})
 	validationField(t, err, "treeId")
 
 	if _, err := s.SetMemberRole(ctx, admin, admin.TreeID, svc.ID, RoleEditor); err != nil {
 		t.Fatal(err)
 	}
-	tok, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Role: TokenRoleEdit}, admin.TreeID})
+	tok, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone", Scopes: EditAllScopes, Private: true}, admin.TreeID})
 	if err != nil || tok.Token == "" || tok.TreeID != admin.TreeID {
 		t.Fatalf("token %+v, %v", tok, err)
 	}
@@ -441,7 +441,7 @@ func TestServiceAccount(t *testing.T) {
 		t.Error("token works after revoking")
 	}
 
-	again, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone 2", Role: TokenRoleRead}, admin.TreeID})
+	again, err := s.CreateServiceToken(ctx, admin, svc.ID, ServiceTokenInput{APITokenInput{Name: "phone 2", Scopes: ReadAllScopes, Private: true}, admin.TreeID})
 	if err != nil {
 		t.Fatal(err)
 	}

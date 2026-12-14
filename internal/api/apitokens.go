@@ -29,7 +29,7 @@ func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := s.Store.CreateAPIToken(r.Context(), actorFrom(r), in)
 	if err == nil {
-		s.Log.Info("API token created", "user", sessionFrom(r.Context()).User.Username, "token", t.Name, "role", t.Role)
+		s.Log.Info("API token created", "user", sessionFrom(r.Context()).User.Username, "token", t.Name, "scopes", t.Scopes.String(), "private", t.Private)
 	}
 	s.respond(w, http.StatusCreated, t, err)
 }

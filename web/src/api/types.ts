@@ -564,12 +564,21 @@ export interface CalendarFeed {
   token?: string
 }
 
-export type ApiTokenRole = 'read' | 'edit'
+/** An area and read or write, e.g. "stories:write"; write includes read. */
+export type TokenScope = `${string}:${'read' | 'write'}`
 
-export interface ApiToken {
+/** What an API token may do. */
+export interface ApiTokenPermissions {
+  scopes: TokenScope[]
+  /** Sees private stories and living people's details. */
+  private: boolean
+  /** Changes and deletes only the stories and media it created. */
+  ownContentOnly: boolean
+}
+
+export interface ApiToken extends ApiTokenPermissions {
   id: number
   name: string
-  role: ApiTokenRole
   createdAt: string
   expiresAt: string | null
   lastUsedAt: string | null
@@ -578,9 +587,8 @@ export interface ApiToken {
   token?: string
 }
 
-export interface ApiTokenInput {
+export interface ApiTokenInput extends ApiTokenPermissions {
   name: string
-  role: ApiTokenRole
   expiresOn: string
 }
 

@@ -14,10 +14,8 @@ Create a token under **Settings → API tokens** in the web app:
 
 - **Name**: what uses it. Every change made with the token is recorded in the change log under this
   name.
-- **Access**: `read` can only call `GET` endpoints; `edit` can also change data. A token never has
-  more rights than its user: `read` acts as a viewer, `edit` as an editor (only offered to owners and
-  editors). If the user is later demoted to viewer, their edit tokens only read; if the user leaves
-  the tree, their tokens stop working.
+- **Permissions**: the scopes the token has, whether it sees private data, and whether it may change
+  only what it created itself; see [Scopes](#scopes). The presets cover the common cases.
 - **Works until** (optional): the token stops working after that day (UTC).
 
 A token is bound to the tree it was created in. It is shown once, right after creation; GoTree keeps
@@ -38,8 +36,89 @@ Some things only work with a signed-in browser session, never with a token:
 - creating, listing and revoking tokens (`/api/tokens`), so a leaked token cannot make more;
 - the backup download (`/api/backup`), because it covers the whole instance, password hashes
   included; use `GET /api/export/gedcom` and the media endpoints to back up a tree from a script;
-- owner-only actions such as share links, because a token acts at most as an editor;
+- owner-only actions: share links (`/api/share-links`), calendar feeds (`/api/calendar-feeds`) and
+  the Immich connection settings;
 - accounts and members (`/api/users`, `/api/account`, `/api/trees/{id}/members`).
+
+### Scopes
+
+A token has one or more scopes, each an area with `read` or `write`. `write` includes `read` of the
+same area. Every operation in the [OpenAPI document](openapi.json) lists the scopes it needs under
+`security` → `bearerAuth`; some need two, such as `PUT /api/persons/{id}/portrait` (`persons:write`
+and `media:read`).
+
+| Area | Covers | read | write |
+| ---- | ------ | :--: | :---: |
+| `persons` | people (`/api/persons`) | ✓ | ✓ |
+| `families` | families and their children | ✓ | ✓ |
+| `events` | events, date parsing and date proposals | ✓ | ✓ |
+| `places` | places | ✓ | ✓ |
+| `sources` | sources, repositories, citations, transcription templates and transcriptions | ✓ | ✓ |
+| `stories` | stories, also by external id | ✓ | ✓ |
+| `media` | media, files, face tags, transcripts, voices, Immich photos | ✓ | ✓ |
+| `heirlooms` | heirlooms | ✓ | ✓ |
+| `research` | research tasks, log and suggestions | ✓ | ✓ |
+| `tree` | tree views, relationships, statistics, map, checks, on this day; `write`: changes that span several areas (adding a relative, applying a transcription, normalizing dates in bulk) | ✓ | ✓ |
+| `export` | GEDCOM export and its verification | ✓ | |
+| `import` | GEDCOM and Gramps import | | ✓ |
+| `changes` | the change log; reserved, no endpoint reads it yet | ✓ | |
+
+A token never has more rights than its user. Write scopes are only offered to owners and editors; if
+the user is later demoted to viewer, the token's write scopes act as read scopes, and if the user
+leaves the tree, the token stops working. Owner-only actions are never open to tokens.
+
+A request the token lacks a scope for gets 403. The body names what is missing, and so does the
+`WWW-Authenticate` header (RFC 6750):
+
+```json
+{"error": "this API token lacks persons:write", "missingScopes": ["persons:write"]}
+```
+
+**Private data.** A token sees private data only with the **private** flag. Without it:
+
+- private stories, and the recordings and photos of private stories, do not exist for it, except
+  the ones it created itself;
+- living people show only their name and sex, as on a share link with "living people by name only":
+  no dates, events, notes, other names, citations or portrait. Their events give 404, and a GEDCOM
+  export reduces them to their names;
+- media, places, sources, statistics and on this day are not reduced: with `media:read` the token
+  sees every photo and recording except those of private stories;
+- operations whose answers cannot be reduced that way need the flag and are marked
+  `x-requires-private` in the OpenAPI document: heirlooms, research, transcriptions, citations, the
+  map, relationships, checks, date proposals and a person's Immich photos. Without the flag they give
+  403 with `"missingScopes": ["private"]`.
+
+Private stories also need the right to edit, as in the browser: a token sees them only with the flag
+and at least one write scope, and only while its user may edit.
+
+**Own content only.** A token with this limit may add new records in its write areas, but change or
+delete only the **stories and media it created itself**: a story it sent (also by external id), a
+recording it uploaded with its transcript, speakers, voices, links and face tags. Attaching a
+medium to a story, on upload or later, needs the story to be its own too. Everything else that
+changes existing records, such as editing a person or a family, gives 403 for such a token. Content
+belongs to the token that created it; for a service account it belongs to the account, so a
+replacement token of the same account keeps it. A token of a person's account does not inherit
+anything from a revoked one.
+
+Tokens created before scopes existed were converted: `read` tokens read everything, `edit` tokens
+change everything, and both have the private flag.
+
+### A companion app
+
+A voice diary that sends stories with their recordings, and reads people to link the stories to,
+needs little:
+
+1. As an administrator, create a service account under **Settings → Users → New service account**
+   and make it an editor of the tree.
+2. Create its token with the preset **Companion app: stories and recordings**: `stories:write`,
+   `media:write`, `persons:read`, own content only, without private data.
+3. The app sends each entry with `PUT /api/stories/by-external/{id}` (see below), uploads the
+   recording with `POST /api/media?entityType=story&entityId=…`, and adds the transcript with
+   `PUT /api/media/{id}/transcript`.
+
+The app can then neither read the family's private stories nor change anything it did not send,
+and it sees living people by name only. When the phone is lost, revoke the token and create a new
+one for the same account; the app keeps its stories.
 
 ### Service accounts
 
@@ -57,11 +136,12 @@ under the account and the token name.
 | Status | Meaning |
 | ------ | ------- |
 | 401 | The token is unknown, expired or revoked, or its account is disabled. |
-| 403 | The token may not do this, e.g. a read token writing, or any token calling `/api/tokens`, `/api/backup` or `/api/users`. |
+| 403 | The token may not do this: it lacks a scope or the private flag (`missingScopes` names them), it may only change its own content, or the operation is for browser sessions only, such as `/api/tokens`, `/api/backup` or `/api/users`. |
 | 422 | Invalid input; `fields` names each invalid field. |
 | 429 | Too many failed token attempts from this address; wait for `Retry-After` seconds. |
 
-Errors are JSON: `{"error": "...", "fields": {"name": "..."}}`. After 10 failed attempts within 15
+Errors are JSON: `{"error": "...", "fields": {"name": "..."}}`, with `missingScopes` on a 403 for a
+missing scope. After 10 failed attempts within 15
 minutes, an address is refused for the rest of that window, even with a valid token. This budget is
 separate from the one for browser logins.
 
@@ -152,9 +232,9 @@ once someone edited it by hand it stays.
   WebVTT the players use as captions (`?download=1` to save it), `DELETE` on the first removes it.
 - `PUT /api/media/{id}/speakers` with `{"speaker": "Oma", "personId": 42}` says who a speaker name
   is, for all their segments, and adds them to the voices; `"personId": null` forgets it.
-- Writing needs an `edit` token; `read` tokens and viewers can read. A transcript is visible to
-  exactly those who can see the recording: a recording of a private story hides it from viewers and
-  read tokens, and share links show neither.
+- Writing needs `media:write`, reading `media:read`. A transcript is visible to exactly those who
+  can see the recording: a recording of a private story hides it from viewers and from tokens
+  without the private flag, and share links show neither.
 
 ### Create a story
 
@@ -181,7 +261,8 @@ curl -fsS -X POST "$GOTREE/api/stories" \
 ```
 
 `text` is Markdown, `date` is read like any other GoTree date (`12 MAY 1952`, `ABT 1950`, …), and
-`privacy: "private"` keeps the story from viewers, read tokens and share links. Attach a recording or
+`privacy: "private"` keeps the story from viewers, share links and tokens that may not see private
+stories (see [Scopes](#scopes)). Attach a recording or
 photo with the media upload above and `entityType=story`.
 
 ### Send a story without making duplicates

@@ -18,6 +18,9 @@ const maxBody = 1 << 20
 type errorBody struct {
 	Error  string            `json:"error"`
 	Fields map[string]string `json:"fields,omitempty"`
+	// MissingScopes names what an API token lacks for the request: scopes,
+	// and "private" for the private flag.
+	MissingScopes []string `json:"missingScopes,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

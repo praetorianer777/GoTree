@@ -11,35 +11,41 @@ import (
 
 func (s *Server) resourceRoutes(r chi.Router) {
 	r.Route("/persons", func(r chi.Router) {
-		r.Get("/", s.listPersons)
-		r.Post("/", s.createPerson)
-		r.Get("/{id}", s.getPerson)
-		r.Put("/{id}", s.updatePerson)
-		r.Delete("/{id}", s.deletePerson)
-		r.Post("/{id}/relatives", s.addRelative)
+		read, write := s.need(store.ScopePersonsRead), s.need(store.ScopePersonsWrite)
+		r.With(read).Get("/", s.listPersons)
+		r.With(s.allow(need(store.ScopePersonsWrite).creates())).Post("/", s.createPerson)
+		r.With(read).Get("/{id}", s.getPerson)
+		r.With(write).Put("/{id}", s.updatePerson)
+		r.With(write).Delete("/{id}", s.deletePerson)
+		// A relative is a new person or a link between existing ones, in
+		// families that may already exist.
+		r.With(s.need(store.ScopeTreeWrite)).Post("/{id}/relatives", s.addRelative)
 	})
-	r.Get("/dates/parse", parseDate)
-	r.Get("/tree/{id}", s.tree)
+	r.With(s.need(store.ScopeEventsRead)).Get("/dates/parse", parseDate)
+	r.With(s.need(store.ScopeTreeRead)).Get("/tree/{id}", s.tree)
 	r.Route("/families", func(r chi.Router) {
-		r.Post("/", s.createFamily)
-		r.Get("/{id}", s.getFamily)
-		r.Put("/{id}", s.updateFamily)
-		r.Delete("/{id}", s.deleteFamily)
-		r.Put("/{id}/children/{childID}", s.setChild)
-		r.Delete("/{id}/children/{childID}", s.removeChild)
+		write := s.need(store.ScopeFamiliesWrite)
+		r.With(s.allow(need(store.ScopeFamiliesWrite).creates())).Post("/", s.createFamily)
+		r.With(s.need(store.ScopeFamiliesRead)).Get("/{id}", s.getFamily)
+		r.With(write).Put("/{id}", s.updateFamily)
+		r.With(write).Delete("/{id}", s.deleteFamily)
+		r.With(write).Put("/{id}/children/{childID}", s.setChild)
+		r.With(write).Delete("/{id}/children/{childID}", s.removeChild)
 	})
 	r.Route("/events", func(r chi.Router) {
-		r.Post("/", s.createEvent)
-		r.Get("/{id}", s.getEvent)
-		r.Put("/{id}", s.updateEvent)
-		r.Delete("/{id}", s.deleteEvent)
+		write := s.need(store.ScopeEventsWrite)
+		r.With(s.allow(need(store.ScopeEventsWrite).creates())).Post("/", s.createEvent)
+		r.With(s.need(store.ScopeEventsRead)).Get("/{id}", s.getEvent)
+		r.With(write).Put("/{id}", s.updateEvent)
+		r.With(write).Delete("/{id}", s.deleteEvent)
 	})
 	r.Route("/places", func(r chi.Router) {
-		r.Get("/", s.listPlaces)
-		r.Post("/", s.createPlace)
-		r.Get("/{id}", s.getPlace)
-		r.Put("/{id}", s.updatePlace)
-		r.Delete("/{id}", s.deletePlace)
+		read, write := s.need(store.ScopePlacesRead), s.need(store.ScopePlacesWrite)
+		r.With(read).Get("/", s.listPlaces)
+		r.With(s.allow(need(store.ScopePlacesWrite).creates())).Post("/", s.createPlace)
+		r.With(read).Get("/{id}", s.getPlace)
+		r.With(write).Put("/{id}", s.updatePlace)
+		r.With(write).Delete("/{id}", s.deletePlace)
 	})
 }
 
@@ -62,7 +68,10 @@ func (s *Server) noContent(w http.ResponseWriter, err error) {
 
 func (s *Server) listPersons(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Store.ListPersons(r.Context(), actorFrom(r), r.URL.Query().Get("q"), queryInt(r, "limit", 50), queryInt(r, "offset", 0))
-	s.respond(w, http.StatusOK, list, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		f.Refs(list.Items)
+		writeJSON(w, http.StatusOK, list)
+	}
 }
 
 func (s *Server) createPerson(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +89,9 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := s.Store.GetPersonDetail(r.Context(), actorFrom(r), id)
-	s.respond(w, http.StatusOK, d, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, http.StatusOK, f.Person(d))
+	}
 }
 
 func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request) {
@@ -113,8 +124,10 @@ func (s *Server) createFamily(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getFamily(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
-		f, err := s.Store.GetFamily(r.Context(), actorFrom(r), id)
-		s.respond(w, http.StatusOK, f, err)
+		fam, err := s.Store.GetFamily(r.Context(), actorFrom(r), id)
+		if f, ok := s.livingFilter(w, r, err); ok {
+			writeJSON(w, http.StatusOK, f.Family(fam))
+		}
 	}
 }
 
@@ -179,7 +192,10 @@ func (s *Server) createEvent(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		e, err := s.Store.GetEvent(r.Context(), actorFrom(r), id)
-		s.respond(w, http.StatusOK, e, err)
+		if f, ok := s.livingFilter(w, r, err); ok {
+			e, err = s.Store.FilterEvent(r.Context(), f, actorFrom(r), e)
+			s.respond(w, http.StatusOK, e, err)
+		}
 	}
 }
 
@@ -283,7 +299,9 @@ func (s *Server) tree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g, err := s.Store.Tree(r.Context(), actorFrom(r), id, treeOptions(r))
-	s.respond(w, http.StatusOK, g, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, http.StatusOK, f.Tree(g))
+	}
 }
 
 func treeOptions(r *http.Request) store.TreeOptions {

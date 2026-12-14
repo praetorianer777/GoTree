@@ -8,16 +8,20 @@ import (
 )
 
 func (s *Server) researchRoutes(r chi.Router) {
+	// Research notes and suggestions are about people, living ones too.
 	r.Route("/research", func(r chi.Router) {
-		r.Get("/tasks", s.listTasks)
-		r.Post("/tasks", s.createTask)
-		r.Put("/tasks/{id}", s.updateTask)
-		r.Delete("/tasks/{id}", s.deleteTask)
-		r.Get("/log", s.listLog)
-		r.Post("/log", s.createLogEntry)
-		r.Put("/log/{id}", s.updateLogEntry)
-		r.Delete("/log/{id}", s.deleteLogEntry)
-		r.Get("/suggestions", s.suggestions)
+		read := s.allow(need(store.ScopeResearchRead).withPrivate())
+		write := s.allow(need(store.ScopeResearchWrite).withPrivate())
+		create := s.allow(need(store.ScopeResearchWrite).withPrivate().creates())
+		r.With(read).Get("/tasks", s.listTasks)
+		r.With(create).Post("/tasks", s.createTask)
+		r.With(write).Put("/tasks/{id}", s.updateTask)
+		r.With(write).Delete("/tasks/{id}", s.deleteTask)
+		r.With(read).Get("/log", s.listLog)
+		r.With(create).Post("/log", s.createLogEntry)
+		r.With(write).Put("/log/{id}", s.updateLogEntry)
+		r.With(write).Delete("/log/{id}", s.deleteLogEntry)
+		r.With(read).Get("/suggestions", s.suggestions)
 	})
 }
 

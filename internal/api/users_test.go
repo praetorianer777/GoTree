@@ -205,7 +205,7 @@ func TestServiceAccountTokens(t *testing.T) {
 
 	tokens := fmt.Sprintf("/api/users/%d/tokens", created.User.ID)
 	var tok store.ServiceToken
-	admin.call("POST", tokens, map[string]any{"name": "Phone", "role": "edit", "treeId": me.Tree.ID}, http.StatusCreated, &tok)
+	admin.call("POST", tokens, map[string]any{"name": "Phone", "scopes": store.EditAllScopes, "private": true, "treeId": me.Tree.ID}, http.StatusCreated, &tok)
 	if tok.Token == "" {
 		t.Fatal("no token")
 	}

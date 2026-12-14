@@ -262,13 +262,15 @@ func skipCSRFForBearer(protect func(http.Handler) http.Handler) func(http.Handle
 	}
 }
 
-// requireEditor lets viewers read but not change anything.
+// requireEditor lets viewers read but not change anything. API tokens are
+// checked by the scopes each route declares instead (see access); their
+// write scopes only work while their user may edit.
 func requireEditor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if !actorFrom(r).CanEdit() {
+			if sessionFrom(r.Context()).TokenID == 0 && !actorFrom(r).CanEdit() {
 				writeError(w, http.StatusForbidden, "you can only view this tree")
 				return
 			}
