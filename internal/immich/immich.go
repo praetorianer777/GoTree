@@ -598,8 +598,9 @@ func (c cancelOnClose) Close() error {
 const probeID = "00000000-0000-4000-8000-000000000000"
 
 // CheckPermissions calls one endpoint per needed permission and returns
-// those the key lacks. A rejected key or an unreachable server is an
-// error.
+// those the key lacks. Any other failure, such as a rejected key, an
+// unreachable server or an unexpected answer, is an error, so a key is never
+// reported as complete without every probe having succeeded.
 func (c *HTTPClient) CheckPermissions(ctx context.Context) ([]string, error) {
 	probes := map[string]func() error{
 		"person.read": func() error {
@@ -612,18 +613,18 @@ func (c *HTTPClient) CheckPermissions(ctx context.Context) ([]string, error) {
 		},
 		"face.read": func() error {
 			var out json.RawMessage
-			return c.getJSON(ctx, http.MethodGet, "/faces", url.Values{"id": {probeID}}, nil, &out)
+			return probeFound(c.getJSON(ctx, http.MethodGet, "/faces", url.Values{"id": {probeID}}, nil, &out))
 		},
 		"asset.view": func() error {
 			_, err := c.image(ctx, "/assets/"+probeID+"/thumbnail", url.Values{"size": {"thumbnail"}})
-			return err
+			return probeFound(err)
 		},
 		"asset.download": func() error {
 			o, err := c.Original(ctx, probeID, 1)
 			if err == nil {
 				o.Body.Close()
 			}
-			return err
+			return probeFound(err)
 		},
 	}
 	missing := []string{}
@@ -631,13 +632,24 @@ func (c *HTTPClient) CheckPermissions(ctx context.Context) ([]string, error) {
 		err := probes[perm]()
 		var pe *PermissionError
 		switch {
+		case err == nil:
 		case errors.As(err, &pe):
 			missing = append(missing, pe.Permission)
-		case errors.Is(err, ErrUnauthorized), errors.Is(err, ErrUnreachable), errors.Is(err, ErrRedirect):
+		default:
 			return nil, err
 		}
 	}
 	return missing, nil
+}
+
+// probeFound treats "not found" as success: the probes ask for probeID, so
+// Immich granting the permission and then not finding the asset is the
+// expected answer.
+func probeFound(err error) error {
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // ValidID accepts Immich's UUIDs, so an id never changes the path.

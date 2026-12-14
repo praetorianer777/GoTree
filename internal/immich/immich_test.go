@@ -107,6 +107,32 @@ func TestMissingPermissionIsMapped(t *testing.T) {
 	}
 }
 
+func TestCheckPermissionsFailsOnOtherErrors(t *testing.T) {
+	for name, h := range map[string]http.HandlerFunc{
+		"server error": func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"message":"boom","statusCode":500}`)
+		},
+		"forbidden without permission": func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"message":"Forbidden","statusCode":403}`)
+		},
+		"list not found": func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"message":"Not found","statusCode":404}`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := immichtest.New(t)
+			fake.Handler = h
+			missing, err := client(t, fake.URL, immichtest.Key).CheckPermissions(context.Background())
+			if err == nil {
+				t.Fatalf("missing %v and no error, want an error", missing)
+			}
+		})
+	}
+}
+
 func TestAssetsAndFaces(t *testing.T) {
 	ctx := context.Background()
 	for _, inline := range []bool{false, true} {

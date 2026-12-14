@@ -2,8 +2,14 @@
 # http://localhost:8080. Update with `docker compose pull && docker compose up -d`.
 #
 # GOTREE_TAG picks the image tag (latest, a version such as 0.2.0, or edge for
-# the newest build from main) and GOTREE_PORT the host port; both can go in a
-# .env file next to this one.
+# the newest build from main), GOTREE_PORT the host port and GOTREE_BIND the
+# host address; all can go in a .env file next to this one.
+#
+# The port is published on 127.0.0.1 only: a fresh GoTree lets whoever opens it
+# first create the admin account. Finish the setup (or set
+# GOTREE_ADMIN_PASSWORD below) before you expose it, then either put a reverse
+# proxy with TLS in front of it on this host, or set GOTREE_BIND=0.0.0.0 to
+# publish the port on every interface.
 name: gotree
 
 services:
@@ -11,7 +17,7 @@ services:
     image: ghcr.io/praetorianer777/gotree:${GOTREE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "${GOTREE_PORT:-8080}:8080"
+      - "${GOTREE_BIND:-127.0.0.1}:${GOTREE_PORT:-8080}:8080"
     volumes:
       - gotree-data:/data
     # The first admin must replace this password after signing in; remove it

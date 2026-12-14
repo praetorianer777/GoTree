@@ -123,6 +123,22 @@ and the versioning [Semantic Versioning](https://semver.org/).
 - A 409 for a taken external id no longer names the id of a story the caller may not see (#101).
 - A token limited to its own content can no longer link someone else's medium, or record a voice on
   it, by uploading the same file again (#101).
+- Release binaries are built with the newest Go instead of the minimum in `go.mod`, so they carry
+  the standard library's security fixes; CI runs govulncheck on every PR and nightly (#103).
+- `compose.yaml` publishes the port on `127.0.0.1` only (`GOTREE_BIND` changes it), since a fresh
+  instance lets the first visitor create the admin account. The README says to finish the setup
+  or set `GOTREE_ADMIN_PASSWORD` before exposing GoTree, and to use TLS through a reverse proxy
+  (#103).
+- The database and its `-wal`/`-shm` files are created readable by their owner only (`0600`), and
+  existing ones are tightened on start; the data directory is `0700`, also in the Docker image
+  (#103).
+- GitHub Actions are pinned to commit SHAs and the Docker base images by digest; Dependabot keeps
+  them, the Go modules and the npm packages current (#103).
+- Updated react-router to 8.5.4, chi to 5.5.0 and golang.org/x/crypto to 0.61.0 (#103).
+- The Immich connection test fails when a permission check fails for any reason other than a
+  missing permission, instead of reporting the key as complete (#103).
+- The README and the note in the backup zip say that a backup holds the password hashes and the
+  Immich API keys (#103).
 
 ## [0.3.0] - 2026-12-14
 
