@@ -91,6 +91,59 @@ curl -fsS -X POST "$GOTREE/api/media/7/links" \
   -d '{"entityType": "story", "entityId": 3}'
 ```
 
+### Upload a recording as someone's voice
+
+`voiceOf` marks the person whose voice a recording keeps. That is not the same as a link: the
+recording appears under **Voices** on their page, apart from the media that only mention them. It
+works together with `entityType`/`entityId`:
+
+```sh
+curl -fsS -X POST "$GOTREE/api/media?voiceOf=42&entityType=story&entityId=3" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@interview.m4a"
+```
+
+`POST /api/media/{id}/voices` with `{"personId": 42}` adds a voice to an existing recording,
+`DELETE /api/media/{id}/voices/42` removes it, and `GET /api/media?voiceOf=42` lists a person's
+voices. The original file is kept as uploaded; Opus, AAC and MP3 are all fine for the archive.
+
+### Upload a transcript
+
+GoTree does not transcribe; a tool of your choice does, on any machine, and sends the result. The
+timed transcript of a recording or video is replaced with `PUT /api/media/{id}/transcript`, whose
+body is the file as it is. GoTree recognises the format from the content:
+
+- **WebVTT** (`WEBVTT` header); `<v Name>` voice tags become the speaker,
+- **SRT**,
+- **Whisper JSON** (`whisper --output_format json`, also WhisperX with `speaker` per segment, and
+  whisper.cpp `-oj`),
+- GoTree's own form, `{"segments": [{"startMs": 0, "endMs": 2400, "text": "…", "speaker": "Oma",
+  "speakerId": 42}]}`, where `speakerId` is a person of the tree.
+
+`?format=vtt|srt|whisper|json` forces a format. For example with
+[openai-whisper](https://github.com/openai/whisper):
+
+```sh
+whisper interview.m4a --model small --language de --output_format vtt --output_dir .
+curl -fsS -X PUT "$GOTREE/api/media/7/transcript" \
+  -H "Authorization: Bearer $TOKEN" \
+  --data-binary @interview.vtt
+```
+
+The answer is the transcript as GoTree stored it, `{"mediaId": 7, "segments": [...]}`. Invalid
+files give 422 with the reason in `fields.transcript` (e.g. `line 12: cannot read the timing …`),
+unknown ones 415; up to 20,000 segments and 8 MB are accepted. The plain `transcript` text of the
+recording is filled from the segments while it is empty or still the text of the previous import;
+once someone edited it by hand it stays.
+
+- `GET /api/media/{id}/transcript` returns the segments, `GET /api/media/{id}/transcript.vtt` the
+  WebVTT the players use as captions (`?download=1` to save it), `DELETE` on the first removes it.
+- `PUT /api/media/{id}/speakers` with `{"speaker": "Oma", "personId": 42}` says who a speaker name
+  is, for all their segments, and adds them to the voices; `"personId": null` forgets it.
+- Writing needs an `edit` token; `read` tokens and viewers can read. A transcript is visible to
+  exactly those who can see the recording: a recording of a private story hides it from viewers and
+  read tokens, and share links show neither.
+
 ### Create a story
 
 A diary entry told by person 42 about the day the whole family moved, linked to the people it is

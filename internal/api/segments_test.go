@@ -246,3 +246,23 @@ func TestTranscriptVisibility(t *testing.T) {
 	}
 	c.call("GET", path, nil, http.StatusOK, nil)
 }
+
+func TestOpenAPIDescribesTranscripts(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	_, body := get(t, ts.URL+"/api/openapi.json")
+	var doc struct {
+		Paths map[string]map[string]any `json:"paths"`
+	}
+	mustJSON(t, []byte(body), &doc)
+	for path, method := range map[string]string{
+		"/api/media/{id}/transcript":        "put",
+		"/api/media/{id}/transcript.vtt":    "get",
+		"/api/media/{id}/speakers":          "put",
+		"/api/media/{id}/voices":            "post",
+		"/api/media/{id}/voices/{personID}": "delete",
+	} {
+		if doc.Paths[path][method] == nil {
+			t.Errorf("%s %s is not described", method, path)
+		}
+	}
+}

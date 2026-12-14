@@ -28,7 +28,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://127.0.0.1:${port}`,
-    launchOptions: { executablePath },
+    // A fake microphone that plays a tone, allowed without asking, so the
+    // voice recorder can be tested.
+    launchOptions: { executablePath, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
     // The app follows the browser language; the suite is written against English.
     locale: 'en-US',
     trace: 'retain-on-failure',

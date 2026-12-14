@@ -2247,6 +2247,15 @@
               "type": "integer",
               "default": 0
             }
+          },
+          {
+            "name": "voiceOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only the recordings that keep this person's voice, oldest first; entityType, limit and offset are ignored."
           }
         ],
         "responses": {
@@ -2303,6 +2312,15 @@
               "type": "integer"
             },
             "description": "Required with entityType."
+          },
+          {
+            "name": "voiceOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The person whose voice the recording keeps (audio and video only); see POST /api/media/{id}/voices."
           }
         ],
         "responses": {
@@ -2926,6 +2944,406 @@
           }
         },
         "description": "A photo linked from Immich (`storage`: `immich`) comes from Immich through GoTree: thumbnails up to 512 px are cached on the server, larger ones and the original are fetched each time (the original as Immich's JPEG preview when browsers cannot show it). When Immich cannot give it the answer is an `ImmichError` (502, or 404 with `immich_not_found`)."
+      }
+    },
+    "/api/media/{id}/transcript": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Get the timed transcript",
+        "description": "Empty `segments` when there is none. Visible to whoever can see the recording.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Replace the timed transcript",
+        "description": "The body is a transcript file as it is: WebVTT, SRT, Whisper JSON (also WhisperX and whisper.cpp `-oj`) or GoTree's `TranscriptSegmentsInput`. The format is recognised from the content unless `format` names it; the Content-Type is ignored. Only recordings and videos have one. The plain `transcript` of the media item is filled from the segments while it is empty or still the text of the previous import. Up to 20,000 segments and 8 MB.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vtt",
+                "srt",
+                "whisper",
+                "json"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/vtt": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/x-subrip": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TranscriptSegmentsInput"
+                  },
+                  {
+                    "type": "object",
+                    "description": "Whisper JSON: `segments` with `start` and `end` in seconds and `text` (WhisperX: `speaker`), or whisper.cpp's `transcription` with `offsets` in ms."
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "description": "Larger than 8 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a format GoTree reads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file cannot be read or the recording is not audio or video; `fields.transcript` says where, e.g. `line 12: cannot read the timing …`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Remove the timed transcript",
+        "description": "The plain transcript stays.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "204": {
+            "description": "No content."
+          }
+        }
+      }
+    },
+    "/api/media/{id}/transcript.vtt": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "The timed transcript as WebVTT",
+        "description": "Used as the players' captions track; speakers in the tree are named by their name in `<v …>` tags.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "1 for Content-Disposition: attachment."
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "200": {
+            "description": "WebVTT.",
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/{id}/speakers": {
+      "put": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Say who a speaker of the transcript is",
+        "description": "Sets the person on every segment with this speaker name and adds them to the voices; `personId: null` forgets it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/media/{id}/voices": {
+      "post": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Mark a recording as someone's voice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/media/{id}/voices/{personID}": {
+      "delete": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Take a person off a recording's voices",
+        "description": "Their segments lose the link to them, not their text or speaker name.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "personID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "204": {
+            "description": "No content."
+          }
+        }
       }
     },
     "/api/onthisday": {
@@ -8701,6 +9119,17 @@
               "null"
             ],
             "description": "The Immich asset the photo came from, linked or copied."
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "description": "The people whose voice the recording keeps, apart from those it is linked to."
+          },
+          "segmentCount": {
+            "type": "integer",
+            "description": "Number of timed transcript segments."
           }
         }
       },
@@ -9722,6 +10151,34 @@
         ],
         "additionalProperties": false
       },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "startMs": {
+            "type": "integer"
+          },
+          "endMs": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "speaker": {
+            "type": "string",
+            "description": "The name the imported file gave the voice."
+          },
+          "speakerPerson": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "SetupInput": {
         "type": "object",
         "properties": {
@@ -9988,6 +10445,24 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "SpeakerInput": {
+        "type": "object",
+        "required": [
+          "speaker",
+          "personId"
+        ],
+        "properties": {
+          "speaker": {
+            "type": "string"
+          },
+          "personId": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         }
       },
@@ -10406,6 +10881,65 @@
           }
         }
       },
+      "Transcript": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "TranscriptSegmentsInput": {
+        "type": "object",
+        "required": [
+          "segments"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "startMs",
+                "endMs",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "startMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "endMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string"
+                },
+                "speaker": {
+                  "type": "string"
+                },
+                "speakerId": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "A person of the tree."
+                }
+              }
+            }
+          }
+        }
+      },
       "Transcription": {
         "type": "object",
         "properties": {
@@ -10679,6 +11213,17 @@
             "items": {
               "$ref": "#/components/schemas/TagStat"
             }
+          }
+        }
+      },
+      "VoiceInput": {
+        "type": "object",
+        "required": [
+          "personId"
+        ],
+        "properties": {
+          "personId": {
+            "type": "integer"
           }
         }
       }
