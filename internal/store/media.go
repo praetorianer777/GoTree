@@ -73,8 +73,13 @@ type Media struct {
 	Lng           *float64      `json:"lng"`
 	Links         []MediaLink   `json:"links"`
 	Regions       []MediaRegion `json:"regions"`
-	CreatedAt     string        `json:"createdAt"`
-	UpdatedAt     string        `json:"updatedAt"`
+	// Voices are the people whose voice the recording keeps; Links are
+	// what it belongs to or mentions.
+	Voices []PersonRef `json:"voices"`
+	// SegmentCount is the number of timed transcript segments.
+	SegmentCount int    `json:"segmentCount"`
+	CreatedAt    string `json:"createdAt"`
+	UpdatedAt    string `json:"updatedAt"`
 }
 
 // Linked tells whether the medium is only linked from Immich.
@@ -117,6 +122,8 @@ type NewMedia struct {
 	// Regions are face tags read from the file; they are imported only
 	// when the file is new to the tree.
 	Regions []RegionInput
+	// VoiceOf is a person whose voice the recording keeps.
+	VoiceOf *int64
 }
 
 // MediaUpdate is the editable part of a Media.
@@ -168,6 +175,18 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 			return err
 		}
 		created = isNew
+		if in.VoiceOf != nil {
+			var kind string
+			if err := tx.QueryRowContext(ctx, `SELECT kind FROM media WHERE id = ?`, id).Scan(&kind); err != nil {
+				return err
+			}
+			if err := s.checkVoice(ctx, tx, a, kind, *in.VoiceOf); err != nil {
+				return err
+			}
+			if err := insertVoice(ctx, tx, id, *in.VoiceOf); err != nil {
+				return err
+			}
+		}
 		if link != nil {
 			if err := insertMediaLink(ctx, tx, id, *link); err != nil {
 				return err
@@ -306,6 +325,12 @@ func (s *Store) getMedia(ctx context.Context, q queryer, a Actor, id int64) (Med
 	for i, pid := range regionPerson {
 		ref := refs[pid]
 		m.Regions[i].Person = &ref
+	}
+	if m.Voices, err = s.mediaVoices(ctx, q, a, id); err != nil {
+		return Media{}, err
+	}
+	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM media_segments WHERE media_id = ?`, id).Scan(&m.SegmentCount); err != nil {
+		return Media{}, err
 	}
 	return m, nil
 }

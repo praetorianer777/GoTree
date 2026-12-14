@@ -24,6 +24,7 @@ import { Avatar } from '../media/Avatar'
 import { Gallery } from '../media/Gallery'
 import { PersonImmich } from '../immich/PersonImmich'
 import { UploadButton } from '../media/UploadButton'
+import { PersonVoices } from '../media/PersonVoices'
 import { FindingList } from '../quality/FindingList'
 import { ResearchPanel } from '../research/ResearchPanel'
 import { PersonHeirlooms } from '../heirlooms/PersonHeirlooms'
@@ -251,6 +252,10 @@ export function PersonPage() {
           </Section>
 
           <PersonImmich personId={p.id} name={name} />
+
+          <Section title={t('voice.voices')}>
+            <PersonVoices personId={p.id} name={name} />
+          </Section>
 
           <Section title={t('story.forPerson')}>
             <PersonStories person={{ ...p, birthDate: '', deathDate: '' }} />

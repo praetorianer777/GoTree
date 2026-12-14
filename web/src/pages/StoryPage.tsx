@@ -8,10 +8,12 @@ import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Gallery } from '../media/Gallery'
 import { UploadButton } from '../media/UploadButton'
+import { VoiceRecorder } from '../media/VoiceRecorder'
 import { CitationText } from '../sources/CitationEditor'
 import { Recordings } from '../stories/Recordings'
 import { StoryDialog } from '../stories/StoryDialog'
 import { StorySection, StoryView } from '../stories/StoryView'
+import { fullName } from '../lib/people'
 import { NotFound } from './NotFound'
 
 export function StoryPage() {
@@ -52,6 +54,9 @@ export function StoryPage() {
         }
       >
         <Recordings storyId={s.id} />
+        <StorySection title={t('voice.recordForStory')}>
+          <VoiceRecorder owner={owner} voiceOf={s.author ? { id: s.author.id, name: fullName(s.author) ?? t('person.unknown') } : undefined} />
+        </StorySection>
         <StorySection title={t('story.media')} actions={<UploadButton owner={owner} />}>
           <Gallery owner={owner} />
         </StorySection>

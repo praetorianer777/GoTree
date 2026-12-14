@@ -84,6 +84,21 @@ address, so the limit then applies to all clients together.
 
 Behind a reverse proxy, allow request bodies as large as the upload limit.
 
+### Recording voices
+
+The story page, the person page (under **Voices**) and the media list can record a voice in the
+browser, on phones too. Browsers only offer the microphone to pages served over **HTTPS** (or as
+`http://localhost` on the same machine), so serve GoTree over HTTPS, e.g. behind the reverse
+proxy above, to record from other devices; over plain http the recorder says so and uploads of
+recordings made elsewhere still work.
+
+Recordings are kept exactly as recorded: Opus in WebM from Chrome, Firefox and Android, AAC in MP4
+(`.m4a`) from Safari and iOS. Both, like MP3, are fine for the archive; there is no need to convert
+to WAV, which only takes up more space. GoTree does not transcribe: run a tool such as Whisper
+wherever you like and upload its WebVTT, SRT or JSON on the recording's page or through the API
+([docs/api.md](docs/api.md#upload-a-transcript)). The timed transcript then follows playback and
+serves as the player's captions.
+
 The migration map loads its background tiles from openstreetmap.org in the browser; everything
 else GoTree shows comes from your own server.
 

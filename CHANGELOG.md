@@ -14,6 +14,19 @@ and the versioning [Semantic Versioning](https://semver.org/).
   of A, other parent unknown", and focusing one highlights its lines as hovering does. Arrow keys
   lead from a junction to the nearest person in that direction (#90).
 - The heirloom list now returns `photoStorage` alongside `photoId` (#90).
+- Voices: record in the browser on the story page, the person page (new **Voices** section) and the
+  media list, on phones too, with pause, a level meter and elapsed time, listening before saving,
+  record again and discard. Recordings are uploaded as recorded (Opus in WebM, or AAC in MP4 on
+  Safari and iOS) through the media upload; recording needs HTTPS (or localhost), and the recorder
+  says so when it is missing. A recording can be marked as the voice of one or more people
+  (`voiceOf` on upload, `/api/media/{id}/voices`), shown under Voices on their page apart from the
+  media that only mention them; on a story it defaults to the teller.
+- Timed transcripts: import WebVTT, SRT or Whisper JSON (also WhisperX and whisper.cpp) on the
+  recording's page or with `PUT /api/media/{id}/transcript`, so an external tool can transcribe and
+  upload; export as WebVTT. While playing, the current sentence is marked and kept in view,
+  clicking a sentence plays from there, and the transcript is the player's captions track. Speaker
+  names from the file can be matched to people of the tree. Transcripts are as visible as their
+  recording and need an edit token to change (#56)
 
 ### Changed
 

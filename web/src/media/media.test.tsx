@@ -23,6 +23,8 @@ const photo: Media = {
   lat: 51.34,
   lng: 12.375,
   links: [{ entityType: 'person', entityId: 1, label: 'Anna Müller', personId: 1 }],
+  voices: [],
+  segmentCount: 0,
   regions: [
     {
       id: 9,
@@ -74,7 +76,8 @@ describe('media page', () => {
     const { container } = renderApp('/media/5')
     await screen.findByRole('heading', { level: 1, name: 'Grandpa tells' })
     expect(container.querySelector('audio')).toHaveAttribute('src', '/api/media/5/file')
-    expect(within(screen.getByRole('region', { name: 'Transcript' })).getByText('We came in 1923.')).toBeInTheDocument()
+    expect(screen.getByText('We came in 1923.', { selector: 'p' })).toBeInTheDocument()
+    expect(container.querySelector('audio track[kind="captions"]')).toHaveAttribute('src', '/api/media/5/transcript.vtt?v=0')
   })
 
   it('lists media on the person page with an upload button', async () => {

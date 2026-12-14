@@ -17,14 +17,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, text = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined) headers['Content-Type'] = text ? 'text/plain; charset=utf-8' : 'application/json'
   const res = await fetch(`/api${path}`, {
     method,
     signal,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : text ? String(body) : JSON.stringify(body),
   })
   if (!res.ok) {
     let message = res.statusText
@@ -68,6 +68,8 @@ export const getJSON = <T>(path: string, signal?: AbortSignal) => request<T>('GE
 export const postJSON = <T>(path: string, body?: unknown) => request<T>('POST', path, body)
 export const putJSON = <T>(path: string, body: unknown) => request<T>('PUT', path, body)
 export const del = (path: string) => request<void>('DELETE', path)
+/** PUTs a text body as it is, e.g. a transcript file. */
+export const putText = <T>(path: string, text: string) => request<T>('PUT', path, text, undefined, true)
 
 export interface Health {
   status: 'ok' | 'degraded'

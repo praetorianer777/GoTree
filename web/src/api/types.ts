@@ -359,6 +359,24 @@ export interface Media extends MediaRef {
   lng: number | null
   links: MediaLink[]
   regions: MediaRegion[]
+  /** The people whose voice the recording keeps, apart from those it mentions (links). */
+  voices: PersonRef[]
+  /** The number of timed transcript segments. */
+  segmentCount: number
+}
+
+export interface Segment {
+  startMs: number
+  endMs: number
+  text: string
+  /** The name the imported file gave the voice. */
+  speaker: string
+  speakerPerson: PersonRef | null
+}
+
+export interface Transcript {
+  mediaId: number
+  segments: Segment[]
 }
 
 export interface RegionInput {
