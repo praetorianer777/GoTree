@@ -31,7 +31,7 @@ func TestHeirloomEndpoints(t *testing.T) {
 		t.Fatalf("upload: %d %s", status, out)
 	}
 	c.call("GET", "/api/heirlooms", nil, http.StatusOK, &list)
-	if list[0].PhotoID == nil {
+	if list[0].PhotoID == nil || list[0].PhotoStorage != "file" {
 		t.Errorf("photo: %+v", list[0])
 	}
 

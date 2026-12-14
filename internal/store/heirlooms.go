@@ -60,6 +60,9 @@ type HeirloomRef struct {
 	Holder *PersonRef `json:"holder"`
 	// PhotoID is the first photo linked to the heirloom.
 	PhotoID *int64 `json:"photoId"`
+	// PhotoStorage is where that photo lives, "file" or "immich"; empty
+	// without a photo.
+	PhotoStorage string `json:"photoStorage"`
 }
 
 // HeirloomInput is the editable part of an Heirloom. Custody replaces the
@@ -328,9 +331,11 @@ func (s *Store) ListHeirlooms(ctx context.Context, a Actor, query string, person
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT h.id, h.name, h.kind, h.made_date_raw,
 			(SELECT c.person_id FROM heirloom_custody c WHERE c.heirloom_id = h.id ORDER BY c.sort_order DESC, c.id DESC LIMIT 1),
-			(SELECT m.id FROM media_links l JOIN media m ON m.id = l.media_id
-				WHERE l.entity_type = 'heirloom' AND l.entity_id = h.id AND m.kind = 'image' ORDER BY l.sort_order LIMIT 1)
-		FROM heirlooms h WHERE `+strings.Join(where, " AND ")+` ORDER BY h.name COLLATE NOCASE, h.id LIMIT 500`, args...)
+			m.id, m.storage
+		FROM heirlooms h
+		LEFT JOIN media m ON m.id = (SELECT l.media_id FROM media_links l JOIN media lm ON lm.id = l.media_id
+			WHERE l.entity_type = 'heirloom' AND l.entity_id = h.id AND lm.kind = 'image' ORDER BY l.sort_order LIMIT 1)
+		WHERE `+strings.Join(where, " AND ")+` ORDER BY h.name COLLATE NOCASE, h.id LIMIT 500`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -340,11 +345,13 @@ func (s *Store) ListHeirlooms(ctx context.Context, a Actor, query string, person
 	for rows.Next() {
 		var h HeirloomRef
 		var holder, photo sql.NullInt64
-		if err := rows.Scan(&h.ID, &h.Name, &h.Kind, &h.MadeDate, &holder, &photo); err != nil {
+		var storage sql.NullString
+		if err := rows.Scan(&h.ID, &h.Name, &h.Kind, &h.MadeDate, &holder, &photo, &storage); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		h.PhotoID = ptrID(photo)
+		h.PhotoStorage = storage.String
 		list = append(list, h)
 		holders = append(holders, holder)
 		if holder.Valid {

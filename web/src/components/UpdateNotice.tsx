@@ -1,27 +1,96 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
+import { applyUpdate, checkForUpdate, onUpdateReady, updateReady } from '../lib/swUpdate'
 import { Button } from './Button'
 
-/** Offers a reload when a new version of GoTree has been installed. */
+const isSearch = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.matches('input[type=search]') || !!el.closest('search, [role=search]'))
+
+/**
+ * Offers a reload once a new version of GoTree is installed. It stays until
+ * acted on; "Later" shrinks it to a small button. Reloading only ever
+ * happens on request, and asks again while the page holds typed input that
+ * has not been sent.
+ */
 export function UpdateNotice() {
   const { t } = useTranslation()
-  const [ready, setReady] = useState(false)
+  const ready = useSyncExternalStore(onUpdateReady, updateReady)
+  const { pathname } = useLocation()
+  const [later, setLater] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [prevPath, setPrevPath] = useState(pathname)
+  const titleId = useId()
+
+  // Leaving a page leaves its input behind anyway.
+  if (prevPath !== pathname) {
+    setPrevPath(pathname)
+    setDirty(false)
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation
+  useEffect(() => checkForUpdate(), [pathname])
+
   useEffect(() => {
-    const onReady = () => setReady(true)
-    window.addEventListener('gotree:update-ready', onReady)
-    return () => window.removeEventListener('gotree:update-ready', onReady)
+    const onInput = (e: Event) => {
+      if (!isSearch(e.target)) setDirty(true)
+    }
+    const onSubmit = () => setDirty(false)
+    document.addEventListener('input', onInput, true)
+    document.addEventListener('submit', onSubmit, true)
+    return () => {
+      document.removeEventListener('input', onInput, true)
+      document.removeEventListener('submit', onSubmit, true)
+    }
   }, [])
 
-  return (
-    <div role="status" className={ready ? 'fixed inset-x-4 bottom-24 z-40 md:bottom-6 md:left-auto md:max-w-sm print:hidden' : 'sr-only'}>
-      {ready && (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
-          <span>{t('app.updateReady')}</span>
-          <Button variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent('gotree:apply-update'))}>
-            {t('app.reload')}
+  const reload = () => {
+    if (dirty && !confirming) setConfirming(true)
+    else applyUpdate()
+  }
+
+  let body = null
+  if (ready && later) {
+    body = (
+      <button
+        type="button"
+        onClick={() => setLater(false)}
+        className="fixed right-4 bottom-24 z-40 flex min-h-control items-center gap-2 rounded-full bg-brand-700 px-4 font-medium text-white shadow-lg hover:bg-brand-800 md:bottom-6 print:hidden"
+      >
+        <span aria-hidden="true">↻</span>
+        {t('app.updateAvailable')}
+      </button>
+    )
+  } else if (ready) {
+    body = (
+      <section
+        aria-labelledby={titleId}
+        className="fixed inset-x-4 top-4 z-50 mx-auto max-w-xl rounded-xl border-2 border-brand-700 bg-surface p-4 text-slate-900 shadow-xl dark:border-brand-100 dark:text-slate-100 print:hidden"
+      >
+        <h2 id={titleId} className="font-semibold">
+          <span aria-hidden="true">↻ </span>
+          {t('app.updateReady')}
+        </h2>
+        <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">
+          {confirming ? t('app.updateUnsaved') : t('app.updateHint')}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={reload}>{confirming ? t('app.reloadAnyway') : t('app.reload')}</Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setConfirming(false)
+              setLater(true)
+            }}
+          >
+            {t('app.later')}
           </Button>
         </div>
-      )}
-    </div>
-  )
+      </section>
+    )
+  }
+
+  // The live region is always in the page, so the notice is announced when it appears.
+  return <div role="status">{body}</div>
 }

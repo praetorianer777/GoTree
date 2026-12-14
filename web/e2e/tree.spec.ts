@@ -8,7 +8,9 @@ async function family(page: Page) {
   const create = async (givenNames: string, sex: string) =>
     (await (await api.post('/api/persons', { data: { givenNames, surname, sex } })).json()) as { id: number }
   const relative = async (id: number, relation: string, givenNames: string, sex: string) => {
-    const res = await api.post(`/api/persons/${id}/relatives`, { data: { relation, person: { givenNames, surname, sex } } })
+    const res = await api.post(`/api/persons/${id}/relatives`, {
+      data: { relation, person: { givenNames, surname, sex } },
+    })
     expect(res.ok()).toBe(true)
     return ((await res.json()) as { person: { id: number } }).person.id
   }
@@ -46,7 +48,10 @@ test('pedigree chart: keyboard navigation, selection and centering', async ({ pa
 
   // Centering on Hans shows his ancestors and moves the root.
   await page.goto(`/tree?root=${paul}&view=pedigree&gen=3&sel=${hans}`)
-  await page.getByRole('region', { name: `Hans ${surname}` }).getByRole('button', { name: 'Center tree here' }).click()
+  await page
+    .getByRole('region', { name: `Hans ${surname}` })
+    .getByRole('button', { name: 'Center tree here' })
+    .click()
   await expect(page).toHaveURL(new RegExp(`root=${hans}`))
   await expect(page.getByRole('heading', { level: 1, name: `Tree of Hans ${surname}` })).toBeVisible()
 })
@@ -64,8 +69,12 @@ test('family group and list view', async ({ page }) => {
 
   await page.getByText('List', { exact: true }).click()
   await expect(page).toHaveURL(/mode=list/)
-  await expect(page.getByRole('region', { name: 'Siblings' }).getByRole('link', { name: `Lena ${surname}` })).toBeVisible()
-  await expect(page.getByRole('list', { name: `Children of Paul ${surname}` }).getByRole('link', { name: `Mia ${surname}` })).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Siblings' }).getByRole('link', { name: `Lena ${surname}` }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('list', { name: `Children of Paul ${surname}` }).getByRole('link', { name: `Mia ${surname}` }),
+  ).toBeVisible()
   await expectAccessible(page)
 })
 
@@ -145,7 +154,10 @@ test('find a person from inside the chart, in both styles', async ({ page }) => 
   await box.press('ArrowDown')
   await box.press('Enter')
   await expect(page).toHaveURL(new RegExp(`sel=${hans}`))
-  await expect(chart.getByRole('button', { name: new RegExp(`^♂?Hans ${surname}`) })).toHaveAttribute('aria-pressed', 'true')
+  await expect(chart.getByRole('button', { name: new RegExp(`^♂?Hans ${surname}`) })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await expect(page.getByRole('region', { name: `Hans ${surname}` })).toBeVisible()
   await expect(box).toHaveValue('')
 
@@ -242,8 +254,35 @@ test('family lines: each family has its own junction and lines', async ({ page }
   await expect(hot).toHaveCount(4)
   await page.mouse.move(0, 0)
   await expect(hot).toHaveCount(0)
+  const junction = (id: number) => page.locator(`.react-flow__node[data-id="f${id}"] [data-tree-junction]`)
+  await junction(alone).hover()
+  await expect(hot).not.toHaveCount(0)
+  const hoverCount = await hot.count()
+  await page.mouse.move(0, 0)
+  await expect(hot).toHaveCount(0)
   await card('Anton').focus()
   await expect(hot).toHaveCount(6)
+
+  // Tab goes on from Anton to his families, which light up like on hover.
+  const families = [
+    { id: couple, name: `Family of Anton ${surname} and Berta ${surname}` },
+    { id: alone, name: `Family of Anton ${surname}, other parent unknown` },
+  ]
+  const reached: string[] = []
+  for (let i = 0; i < families.length; i++) {
+    await page.keyboard.press('Tab')
+    const focused = page.locator(':focus')
+    await expect(focused).toHaveAttribute('role', 'img')
+    reached.push((await focused.getAttribute('aria-label'))!)
+  }
+  expect(reached.sort()).toEqual(families.map((f) => f.name).sort())
+  await junction(alone).focus()
+  await expect(page.getByRole('img', { name: families[1]!.name })).toBeFocused()
+  await expect(hot).toHaveCount(hoverCount)
+  // The arrow keys lead from a family back to its people.
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator(':focus')).toHaveAttribute('data-tree-person')
+  await card('Anton').focus()
   await expectAccessible(page)
 
   await chooseTheme(page, 'Dark')

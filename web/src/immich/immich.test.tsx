@@ -65,7 +65,10 @@ describe('Immich settings', () => {
     let sent: unknown
     mockApi({
       'GET /api/tokens': [200, []],
-      'GET /api/immich/settings': () => [200, sent ? settings : { ...settings, configured: false, url: undefined, keyHint: undefined }],
+      'GET /api/immich/settings': () => [
+        200,
+        sent ? settings : { ...settings, configured: false, url: undefined, keyHint: undefined },
+      ],
       'PUT /api/immich/settings': (body) => {
         sent = body
         return [200, settings]
@@ -241,7 +244,9 @@ describe('Immich on the person page', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Keep a copy in GoTree' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 photo to this person' }))
-    expect(await screen.findByText(/^1 photo copied into GoTree, with its face tags\. Where the original/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/^1 photo copied into GoTree, with its face tags\. Where the original/),
+    ).toBeInTheDocument()
     expect(sent[1]).toEqual({ assetIds: ['a3'], copy: true })
   })
 
@@ -343,7 +348,10 @@ describe('Photos linked from Immich', () => {
   it('marks linked photos in galleries and replaces a missing thumbnail with a note', async () => {
     mockApi({
       'GET /api/persons/7': [200, anna],
-      'GET /api/media': [200, [{ id: 40, kind: 'image', mime: 'image/jpeg', title: 'beach', width: 400, height: 300, storage: 'immich' }]],
+      'GET /api/media': [
+        200,
+        [{ id: 40, kind: 'image', mime: 'image/jpeg', title: 'beach', width: 400, height: 300, storage: 'immich' }],
+      ],
     })
     const { container } = renderApp('/people/7')
     const tile = await screen.findByRole('link', { name: /beach/ })
@@ -352,8 +360,63 @@ describe('Photos linked from Immich', () => {
     expect(await within(tile).findByText('Not available in Immich right now')).toBeInTheDocument()
   })
 
+  it('replaces a missing face crop on the media page with a marked placeholder', async () => {
+    const region = { id: 3, person: null, name: 'Anna', x: 0.1, y: 0.1, w: 0.2, h: 0.2, source: 'immich' as const }
+    mockApi({ 'GET /api/media/40': [200, { ...linkedPhoto, regions: [region] }] })
+    const { container } = renderApp('/media/40')
+    const crop = await vi.waitFor(() => {
+      const img = container.querySelector('img[src="/api/media/40/thumb?size=128&region=3"]')
+      expect(img).not.toBeNull()
+      return img!
+    })
+    fireEvent.error(crop)
+    const mark = await vi.waitFor(() => {
+      const el = container.querySelector('[data-thumb-unavailable]')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
+    expect(mark).toHaveAttribute('title', 'Not available in Immich right now')
+    expect(within(mark).getByText('Not available in Immich right now')).toHaveClass('sr-only')
+    expect(container.querySelector('img[src*="region=3"]')).toBeNull()
+    expect(await axeViolations(container)).toEqual([])
+  })
+
+  it('replaces a missing heirloom thumbnail in the list with a marked placeholder', async () => {
+    mockApi({
+      'GET /api/heirlooms': [
+        200,
+        [
+          {
+            id: 1,
+            name: 'Pocket watch',
+            kind: 'other',
+            madeDate: '',
+            holder: null,
+            photoId: 40,
+            photoStorage: 'immich',
+          },
+          { id: 2, name: 'Quilt', kind: 'textile', madeDate: '', holder: null, photoId: 41, photoStorage: 'file' },
+        ],
+      ],
+    })
+    const { container } = renderApp('/heirlooms')
+    const watch = await screen.findByRole('link', { name: /Pocket watch/ })
+    const quilt = screen.getByRole('link', { name: /Quilt/ })
+    fireEvent.error(watch.querySelector('img')!)
+    fireEvent.error(quilt.querySelector('img')!)
+    expect(await within(watch).findByTitle('Not available in Immich right now')).toBeInTheDocument()
+    expect(within(quilt).getByTitle('Preview not available')).toBeInTheDocument()
+    expect(container.querySelectorAll('img[src^="/api/media/"]')).toHaveLength(0)
+  })
+
   it('falls back to initials when a portrait cannot be loaded, and loads it from the share link there', async () => {
-    const person = { id: 7, givenNames: 'Anna', surname: 'Müller', sex: 'F' as const, portrait: { mediaId: 40, regionId: 3 } }
+    const person = {
+      id: 7,
+      givenNames: 'Anna',
+      surname: 'Müller',
+      sex: 'F' as const,
+      portrait: { mediaId: 40, regionId: 3 },
+    }
     const { container, rerender } = render(<Avatar person={person} size={40} />)
     const img = container.querySelector('img')!
     expect(img).toHaveAttribute('src', '/api/media/40/thumb?size=128&region=3')

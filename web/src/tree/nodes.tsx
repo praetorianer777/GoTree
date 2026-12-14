@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { PersonRef } from '../api/types'
 import { fullName, lifespan } from '../lib/people'
 import { Avatar } from '../media/Avatar'
-import { hotHandlers } from './hot'
+import { hotHandlers, junctionProps } from './hot'
 
 export interface PersonNodeData extends Record<string, unknown> {
   person: PersonRef
@@ -18,10 +18,13 @@ export interface PersonNodeData extends Record<string, unknown> {
 }
 
 export interface JunctionNodeData extends Record<string, unknown> {
-  /** "Family of A and B", for the pointer's tooltip. */
+  /** "Family of A and B": the tooltip and the accessible name. */
   label: string
   hot: boolean
+  /** In the tab order: the family belongs to the person in focus. */
+  tabbable: boolean
   onHot: (id: string | null) => void
+  onKey: (id: string, e: React.KeyboardEvent<Element>) => void
 }
 
 export interface RouteEdgeData extends Record<string, unknown> {
@@ -121,13 +124,10 @@ export function JunctionNode({ id, data }: NodeProps<Node<JunctionNodeData>>) {
     <>
       <Handles />
       <div
-        aria-hidden="true"
         title={data.label}
-        onMouseEnter={() => data.onHot(id)}
-        onMouseLeave={() => data.onHot(null)}
-        style={interactive}
+        {...junctionProps(id, data)}
         className={[
-          'size-3 rounded-full border-[3px] bg-white motion-safe:transition-colors dark:bg-slate-950',
+          'size-3 rounded-full border-[3px] bg-white outline-offset-4 motion-safe:transition-colors dark:bg-slate-950',
           data.hot ? 'border-brand-600 dark:border-brand-500' : 'border-slate-500 dark:border-slate-400',
         ].join(' ')}
       />

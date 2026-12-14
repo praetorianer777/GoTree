@@ -2,13 +2,13 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import { registerSW } from 'virtual:pwa-register'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/fraunces'
 import { ApiError } from './api/client'
 import { App } from './App'
 import './i18n'
 import './index.css'
+import { startServiceWorker } from './lib/swUpdate'
 
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
@@ -27,11 +27,7 @@ const queryClient: QueryClient = new QueryClient({
 })
 
 // A new version waits until the user chooses to reload; see UpdateNotice.
-const updateSW = registerSW({
-  immediate: true,
-  onNeedRefresh: () => window.dispatchEvent(new CustomEvent('gotree:update-ready')),
-})
-window.addEventListener('gotree:apply-update', () => void updateSW(true))
+startServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

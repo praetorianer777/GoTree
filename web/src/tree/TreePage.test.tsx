@@ -75,6 +75,33 @@ describe('tree page', () => {
     expect(within(panel).getByRole('link', { name: 'Open page' })).toHaveAttribute('href', '/people/4')
   })
 
+  it('puts the families of the person in focus in the tab order, named and highlighted', async () => {
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    const paul = await within(chart).findByRole('button', { name: /^Paul Weber/ })
+    const parents = within(chart).getByRole('img', { name: 'Family of Hans Weber and Maria Weber' })
+    const own = within(chart).getByRole('img', { name: 'Family of Paul Weber and Eva Weber' })
+    expect(parents).toHaveAttribute('tabindex', '0')
+    expect(own).toHaveAttribute('tabindex', '0')
+    // After the card in the page, so Tab goes from Paul on to his families.
+    for (const j of [parents, own]) {
+      expect(paul.compareDocumentPosition(j) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+
+    fireEvent.focus(own)
+    await waitFor(() => expect(own).toHaveClass('border-brand-600'))
+    fireEvent.blur(own)
+    await waitFor(() => expect(own).not.toHaveClass('border-brand-600'))
+
+    fireEvent.keyDown(own, { key: 'ArrowDown' })
+    const mia = within(chart).getByRole('button', { name: /^Mia Weber/ })
+    await waitFor(() => expect(mia).toHaveAttribute('tabindex', '0'))
+    // Mia's only family in view is her parents'; the grandparents' leaves the tab order.
+    await waitFor(() => expect(parents).toHaveAttribute('tabindex', '-1'))
+    expect(own).toHaveAttribute('tabindex', '0')
+  })
+
   it('finds a person in the chart and selects them', async () => {
     mockApi({
       'GET /api/tree/1': [200, graph],
@@ -91,10 +118,18 @@ describe('tree page', () => {
 
     const list = await within(chart).findByRole('listbox', { name: 'People found' })
     const inChart = within(list).getByRole('group', { name: 'In the chart' })
-    expect(within(inChart).getAllByRole('option').map((o) => o.textContent)).toEqual(['Eva Weber'])
+    expect(
+      within(inChart)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Eva Weber'])
     // Eva Weber comes back from the server too, but is listed once.
     const others = await within(list).findByRole('group', { name: 'Elsewhere in the tree' })
-    expect(within(others).getAllByRole('option').map((o) => o.textContent)).toEqual(['Eva Otto'])
+    expect(
+      within(others)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Eva Otto'])
     expect(await screen.findByText('1 in the chart, 1 elsewhere in the tree.')).toHaveAttribute('role', 'status')
 
     fireEvent.keyDown(box, { key: 'ArrowDown' })
