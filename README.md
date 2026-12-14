@@ -84,6 +84,31 @@ address, so the limit then applies to all clients together.
 
 Behind a reverse proxy, allow request bodies as large as the upload limit.
 
+### Lost password
+
+GoTree has no "forgot password" e-mail. Whoever runs the server resets a password with the binary
+itself, while GoTree keeps running:
+
+```bash
+docker compose exec gotree /gotree reset-password admin   # Docker Compose
+./gotree reset-password admin                              # binary, same -data-dir as the server
+```
+
+It asks for the new password twice without showing it; scripts pipe it in with `--stdin` instead
+(`--stdin` reads the first line). The password is never taken as an argument, where it would land
+in the shell history. The same rules as at setup apply (at least 10 characters). The user is
+signed out everywhere; their API tokens keep working. `--admin` also makes them an administrator,
+for when no administrator is left.
+
+`gotree users` lists the usernames with their role and last sign-in, to find the right name:
+
+```bash
+docker compose exec gotree /gotree users
+```
+
+Both read the data directory like the server (`-data-dir` or `GOTREE_DATA_DIR`) and refuse one
+that has no database yet.
+
 ### Recording voices
 
 The story page, the person page (under **Voices**) and the media list can record a voice in the
