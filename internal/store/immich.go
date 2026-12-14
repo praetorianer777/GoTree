@@ -308,7 +308,9 @@ func (s *Store) AddImmichMedia(ctx context.Context, a Actor, in NewMedia, assetI
 				return err
 			}
 			before = b
-			if err := s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
+			// The API converts through CopyLinkedMedia, which frees the
+			// files a link leaves; this is the rare race with it.
+			if _, err := s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
 				return err
 			}
 		default:
@@ -382,30 +384,60 @@ func (s *Store) AddImmichMedia(ctx context.Context, a Actor, in NewMedia, assetI
 	return m, created, err
 }
 
-// storeLinkedCopy turns a linked medium into a stored copy of in.
-func (s *Store) storeLinkedCopy(ctx context.Context, tx *sql.Tx, a Actor, id int64, in NewMedia) error {
+// storeLinkedCopy turns a linked medium into a stored copy of in. It
+// returns the files the medium no longer needs: the key its thumbnails
+// were cached under while linked, and the face crops kept for portraits,
+// which the copy can render itself.
+func (s *Store) storeLinkedCopy(ctx context.Context, tx *sql.Tx, a Actor, id int64, in NewMedia) ([]string, error) {
 	var other int64
 	err := tx.QueryRowContext(ctx, `SELECT id FROM media WHERE tree_id = ? AND sha256 = ? AND id <> ?`, a.TreeID, in.SHA256, id).Scan(&other)
 	if err == nil {
-		return ErrSameFileInTree
+		return nil, ErrSameFileInTree
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return err
+		return nil, err
 	}
-	_, err = tx.ExecContext(ctx, `
+	var oldKey string
+	if err := tx.QueryRowContext(ctx, `SELECT sha256 FROM media WHERE id = ? AND tree_id = ? AND storage = 'immich'`, id, a.TreeID).Scan(&oldKey); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	files := []string{oldKey}
+	rows, err := tx.QueryContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE media_id = ? AND crop_sha256 IS NOT NULL`, id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var sha string
+		if err := rows.Scan(&sha); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		files = append(files, sha)
+	}
+	rows.Close()
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE media SET sha256 = ?, storage = 'file', mime = ?, size = ?, width = coalesce(?, width), height = coalesce(?, height),
 			orientation = ?, taken_at = CASE WHEN taken_at = '' THEN ? ELSE taken_at END,
 			gps_lat = coalesce(gps_lat, ?), gps_lng = coalesce(gps_lng, ?), updated_at = ?, updated_by = ?
-		WHERE id = ? AND tree_id = ? AND storage = 'immich'`,
+		WHERE id = ? AND tree_id = ?`,
 		in.SHA256, in.Mime, in.Size, in.Width, in.Height, max(in.Orientation, 1), in.TakenAt, in.Lat, in.Lng,
-		s.now(), nullID(a.UserID), id, a.TreeID)
-	return err
+		s.now(), nullID(a.UserID), id, a.TreeID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE media_regions SET crop_sha256 = NULL WHERE media_id = ?`, id); err != nil {
+		return nil, err
+	}
+	return unusedFiles(ctx, tx, files)
 }
 
 // CopyLinkedMedia turns a linked photo into a copy kept in GoTree: in is
-// the stored file. It returns the hash the photo had while linked, whose
-// cached thumbnails the caller may delete.
-func (s *Store) CopyLinkedMedia(ctx context.Context, a Actor, id int64, in NewMedia) (m Media, oldKey string, err error) {
+// the stored file. It returns the files the photo no longer needs (its
+// cached thumbnails while linked, its face crops) for the caller to
+// delete.
+func (s *Store) CopyLinkedMedia(ctx context.Context, a Actor, id int64, in NewMedia) (m Media, unused []string, err error) {
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getMedia(ctx, tx, a, id)
 		if err != nil {
@@ -414,16 +446,15 @@ func (s *Store) CopyLinkedMedia(ctx context.Context, a Actor, id int64, in NewMe
 		if !before.Linked() {
 			return &ValidationError{Fields: map[string]string{"id": "this photo is already kept in GoTree"}}
 		}
-		if err := s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
+		if unused, err = s.storeLinkedCopy(ctx, tx, a, id, in); err != nil {
 			return err
 		}
-		oldKey = before.SHA256
 		if m, err = s.getMedia(ctx, tx, a, id); err != nil {
 			return err
 		}
 		return s.logChange(ctx, tx, a, "media", id, "update", before, m)
 	})
-	return m, oldKey, err
+	return m, unused, err
 }
 
 // SetRegionCrop records the stored face crop of a region on a linked

@@ -727,6 +727,17 @@ func (s *Server) addImmichAsset(ctx context.Context, a store.Actor, c immich.Cli
 		if nm, preview, err = s.fetchImmichFile(ctx, c, as); err != nil {
 			return immichAddResult{}, err
 		}
+		in, err := s.Store.ImmichAssetsInTree(ctx, a, []string{id})
+		if err != nil {
+			return immichAddResult{}, err
+		}
+		if e, ok := in[id]; ok && e.Linked {
+			_, unused, err := s.Store.CopyLinkedMedia(ctx, a, e.MediaID, nm)
+			s.removeFiles(unused...)
+			if err != nil {
+				return immichAddResult{}, err
+			}
+		}
 	}
 	m, created, err := s.Store.AddImmichMedia(ctx, a, nm, id, personID, faces)
 	if err != nil {
@@ -911,7 +922,7 @@ func (s *Server) copyLinkedMedia(w http.ResponseWriter, r *http.Request) {
 		s.writeImmichError(w, err)
 		return
 	}
-	copied, oldKey, err := s.Store.CopyLinkedMedia(r.Context(), a, id, nm)
+	copied, unused, err := s.Store.CopyLinkedMedia(r.Context(), a, id, nm)
 	if errors.Is(err, store.ErrSameFileInTree) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
@@ -920,7 +931,7 @@ func (s *Server) copyLinkedMedia(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	s.removeFiles(oldKey)
+	s.removeFiles(unused...)
 	writeJSON(w, http.StatusOK, copyLinkedResult{Media: copied, Preview: preview})
 }
 

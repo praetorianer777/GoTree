@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -221,9 +222,15 @@ func TestLinkImmichMediaWithoutAFile(t *testing.T) {
 	if _, _, err := s.CopyLinkedMedia(ctx, a, other.ID, newMedia(5)); !errors.Is(err, ErrSameFileInTree) {
 		t.Errorf("same file: %v", err)
 	}
-	conv, oldKey, err := s.CopyLinkedMedia(ctx, a, other.ID, newMedia(7))
-	if err != nil || conv.Linked() || oldKey != other.SHA256 {
-		t.Errorf("convert: %+v %q %v", conv, oldKey, err)
+	if _, err := s.SetRegionCrop(ctx, a, other.ID, 0, crop); !errors.Is(err, ErrNotFound) {
+		t.Errorf("crop of a missing region: %v", err)
+	}
+	conv, unused, err := s.CopyLinkedMedia(ctx, a, other.ID, newMedia(7))
+	if err != nil || conv.Linked() || !slices.Equal(unused, []string{other.SHA256}) {
+		t.Errorf("convert: %+v %q %v", conv, unused, err)
+	}
+	if r, _ := s.Region(ctx, a, m.ID, m.Regions[0].ID); r.CropSHA256 != "" {
+		t.Errorf("a copy keeps the face crop of its link: %+v", r)
 	}
 
 	// Deleting a linked photo frees its key (thumbnails) and its face crop.
@@ -234,9 +241,30 @@ func TestLinkImmichMediaWithoutAFile(t *testing.T) {
 	if _, err := s.SetRegionCrop(ctx, a, third.ID, third.Regions[0].ID, crop); err != nil {
 		t.Fatal(err)
 	}
-	unused, err := s.DeleteMedia(ctx, a, third.ID)
-	if err != nil || len(unused) != 1 || unused[0] != third.SHA256 {
-		t.Errorf("delete keeps the crop the first photo still uses: %v %v", unused, err)
+	r := third.Regions[0]
+	same := RegionInput{PersonID: &anna.ID, Name: r.Name, X: r.X, Y: r.Y, W: r.W, H: r.H}
+	if _, unused, err := s.UpdateRegion(ctx, a, r.ID, same); err != nil || len(unused) != 0 {
+		t.Errorf("an unmoved box keeps its crop: %v %v", unused, err)
+	}
+	unused, err = s.DeleteMedia(ctx, a, third.ID)
+	if err != nil || !slices.Equal(unused, []string{third.SHA256, crop}) {
+		t.Errorf("delete frees the key and the crop: %v %v", unused, err)
+	}
+
+	fourth, _, err := s.AddImmichMedia(ctx, a, link, "asset-4", anna.ID, faces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = fourth.Regions[0]
+	if _, err := s.SetRegionCrop(ctx, a, fourth.ID, r.ID, crop); err != nil {
+		t.Fatal(err)
+	}
+	moved := RegionInput{PersonID: &anna.ID, X: r.X / 2, Y: r.Y, W: r.W, H: r.H}
+	if _, unused, err := s.UpdateRegion(ctx, a, r.ID, moved); err != nil || !slices.Equal(unused, []string{crop}) {
+		t.Errorf("a moved box frees its crop: %v %v", unused, err)
+	}
+	if got, _ := s.Region(ctx, a, fourth.ID, r.ID); got.CropSHA256 != "" {
+		t.Errorf("moved region keeps its crop: %+v", got)
 	}
 }
 

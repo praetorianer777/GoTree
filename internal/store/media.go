@@ -597,11 +597,12 @@ func (s *Store) regionMedia(ctx context.Context, q queryer, a Actor, regionID in
 	return mediaID, err
 }
 
-// UpdateRegion moves a face tag or changes who it shows.
-func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in RegionInput) (Media, error) {
+// UpdateRegion moves a face tag or changes who it shows. unused is the
+// stored face crop a moved box no longer fits, when no one else uses that
+// file.
+func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in RegionInput) (m Media, unused []string, err error) {
 	in.Name = collapse(in.Name)
-	var m Media
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		mediaID, err := s.regionMedia(ctx, tx, a, regionID)
 		if err != nil {
 			return err
@@ -613,6 +614,10 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 		if err := s.validateRegion(ctx, tx, a, in); err != nil {
 			return err
 		}
+		var oldCrop sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE id = ?`, regionID).Scan(&oldCrop); err != nil {
+			return err
+		}
 		// A stored face crop no longer fits a moved box.
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE media_regions SET person_id = ?, name = ?, x = ?, y = ?, w = ?, h = ?,
@@ -620,6 +625,11 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 			WHERE id = ?`,
 			nullIDPtr(in.PersonID), in.Name, in.X, in.Y, in.W, in.H, in.X, in.Y, in.W, in.H, regionID); err != nil {
 			return err
+		}
+		if oldCrop.Valid {
+			if unused, err = unusedFiles(ctx, tx, []string{oldCrop.String}); err != nil {
+				return err
+			}
 		}
 		if in.PersonID != nil {
 			if err := insertMediaLink(ctx, tx, mediaID, MediaLinkInput{EntityType: "person", EntityID: *in.PersonID}); err != nil {
@@ -631,7 +641,7 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 		}
 		return s.logChange(ctx, tx, a, "media", mediaID, "update", before, m)
 	})
-	return m, err
+	return m, unused, err
 }
 
 // DeleteRegion removes a face tag. unused is its stored face crop when no

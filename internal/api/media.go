@@ -294,7 +294,8 @@ func (s *Server) updateRegion(w http.ResponseWriter, r *http.Request) {
 	var in store.RegionInput
 	if ok && decode(w, r, &in) {
 		a := actorFrom(r)
-		m, err := s.Store.UpdateRegion(r.Context(), a, id, in)
+		m, unused, err := s.Store.UpdateRegion(r.Context(), a, id, in)
+		s.removeFiles(unused...)
 		if err == nil && m.Linked() {
 			if portrait, perr := s.Store.IsPortraitRegion(r.Context(), a, id); perr == nil && portrait {
 				s.keepFaceCrop(r.Context(), a, m.ID, id)

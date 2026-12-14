@@ -56,7 +56,7 @@ func TestMedia(t *testing.T) {
 	// which puts the photo into Hans' gallery.
 	hans := mustPerson(t, s, a, "Hans", "Müller")
 	rid := m.Regions[0].ID
-	m, err = s.UpdateRegion(ctx, a, rid, RegionInput{PersonID: &anna.ID, Name: "Anna Müller", X: 0.1, Y: 0.1, W: 0.2, H: 0.2})
+	m, _, err = s.UpdateRegion(ctx, a, rid, RegionInput{PersonID: &anna.ID, Name: "Anna Müller", X: 0.1, Y: 0.1, W: 0.2, H: 0.2})
 	if err != nil || m.Regions[0].Person == nil || m.Regions[0].Person.ID != anna.ID {
 		t.Fatalf("match region: %+v %v", m.Regions, err)
 	}

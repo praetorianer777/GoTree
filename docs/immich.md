@@ -96,7 +96,11 @@ from Immich on the server and passes it on; the browser never sees Immich's addr
 - **Thumbnails** up to 512 pixels (lists, tree cards, avatars) are rendered from Immich's preview
   and cached on disk next to the other thumbnails, so lists stay fast and keep working while Immich
   is briefly away. The large view on a photo's page and the original are fetched each time. The
-  cache is regenerable, not part of backups, and goes with the photo when it is unlinked.
+  cache is bounded: at most the three small sizes per linked photo (plus small face crops for the
+  face tag list), under `media/thumbs/` with the thumbnails of uploads. It is regenerable, not part
+  of backups, and goes with the photo when it is unlinked or turned into a copy. A photo edited in
+  Immich afterwards (rotated, say) keeps its cached thumbnails; delete `media/thumbs/` to have them
+  made again.
 - **Original**: "Open original" and "Download" stream the original from Immich; files browsers cannot
   show, such as HEIC or RAW, come as Immich's JPEG preview.
 - **Portraits**: when a person's portrait is a face on a linked photo, GoTree keeps that face as a
@@ -128,4 +132,5 @@ in Immich. After a restore they show again once the Immich settings work.
 
 A GEDCOM archive (`.gdz` / `.zip`) contains the files of photos kept in GoTree only. A linked photo
 is still an `OBJE` record, with `FILE immich/<asset id><ext>` and the extension tag `_IMMICH <asset
-id>` (see [GEDCOM extensions](gedcom-extensions.md#_immich)), but no file in the archive.
+id>` (see [GEDCOM extensions](gedcom-extensions.md#_immich)), but no file in the archive. GoTree's
+GEDCOM import leaves out media records, linked or not, so it does not link these photos again.

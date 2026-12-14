@@ -478,11 +478,19 @@ func storedFiles(t *testing.T, srv *Server) []string {
 
 func TestImmichConvertLinkedPhotoToCopy(t *testing.T) {
 	c, fake, anna, _ := setUpImmich(t)
+	srv := testServers[httptestServerOf(c)]
 	m := linkBeach(t, c, anna)
+	c.call("GET", fmt.Sprintf("/api/media/%d/thumb?size=256", m.ID), nil, http.StatusOK, nil)
+	linkKey := linkKeyOf(t, srv, m.ID)
 	var res copyLinkedResult
 	c.call("POST", fmt.Sprintf("/api/immich/media/%d/copy", m.ID), nil, http.StatusOK, &res)
 	if res.Media.ID != m.ID || res.Media.Linked() || res.Preview || len(res.Media.Regions) != len(m.Regions) || res.Media.Mime != "image/jpeg" {
 		t.Fatalf("copy: %+v", res)
+	}
+	for _, f := range storedFiles(t, srv) {
+		if strings.Contains(f, linkKey) {
+			t.Errorf("thumbnail cached while linked is left: %s", f)
+		}
 	}
 	c.call("POST", fmt.Sprintf("/api/immich/media/%d/copy", m.ID), nil, http.StatusUnprocessableEntity, nil)
 
@@ -501,6 +509,40 @@ func TestImmichConvertLinkedPhotoToCopy(t *testing.T) {
 	for _, p := range page.Photos {
 		if p.ID == immichBeach && (p.MediaID == nil || p.Linked) {
 			t.Errorf("grid after the copy: %+v", p)
+		}
+	}
+}
+
+func linkKeyOf(t *testing.T, srv *Server, id int64) string {
+	t.Helper()
+	var key string
+	if err := srv.Store.DB.QueryRow(`SELECT sha256 FROM media WHERE id = ?`, id).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+// Adding a linked photo again with "keep a copy" turns the link into the
+// copy rather than adding the photo twice.
+func TestImmichAddCopyOfLinkedPhoto(t *testing.T) {
+	c, _, anna, _ := setUpImmich(t)
+	srv := testServers[httptestServerOf(c)]
+	m := linkBeach(t, c, anna)
+	c.call("GET", fmt.Sprintf("/api/media/%d/thumb?size=256", m.ID), nil, http.StatusOK, nil)
+	linkKey := linkKeyOf(t, srv, m.ID)
+	var res addResults
+	c.call("POST", fmt.Sprintf("/api/persons/%d/immich/add", anna.ID), map[string]any{"assetIds": []string{immichBeach}, "copy": true}, http.StatusOK, &res)
+	if len(res.Results) != 1 || res.Results[0].MediaID != m.ID || res.Results[0].Linked || res.Results[0].Created {
+		t.Fatalf("copy of a linked photo: %+v", res)
+	}
+	var list []store.MediaRef
+	c.call("GET", "/api/media", nil, http.StatusOK, &list)
+	if len(list) != 1 || list[0].Storage != store.StorageFile {
+		t.Errorf("library: %+v", list)
+	}
+	for _, f := range storedFiles(t, srv) {
+		if strings.Contains(f, linkKey) {
+			t.Errorf("thumbnail cached while linked is left: %s", f)
 		}
 	}
 }
