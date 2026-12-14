@@ -2,7 +2,7 @@ import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react'
 import { useTranslation } from 'react-i18next'
 import { fullName, lifespan } from '../lib/people'
 import type { Point } from './lineage'
-import { hotHandlers } from './hot'
+import { hotHandlers, junctionProps } from './hot'
 import { Handles, type JunctionNodeData, type PersonNodeData, type RepeatNodeData } from './nodes'
 
 export interface LineagePersonData extends PersonNodeData {
@@ -103,20 +103,24 @@ export function LineageRings({ id, width, data }: NodeProps<Node<JunctionNodeDat
       <Handles />
       {width && width > 2 ? (
         <svg
-          aria-hidden="true"
           width="34"
           height="20"
           viewBox="0 0 34 20"
-          onMouseEnter={() => data.onHot(id)}
-          onMouseLeave={() => data.onHot(null)}
-          style={interactive}
+          {...junctionProps(id, data)}
           className={`overflow-visible stroke-2 ${data.hot ? hotStroke : 'stroke-[#C9A24A] dark:stroke-[#d6b25c]'}`}
         >
           <title>{data.label}</title>
           <circle cx="11" cy="10" r="8" className="fill-[#FAF6EC] dark:fill-[#16140e]" />
           <circle cx="23" cy="10" r="8" fill="none" />
         </svg>
-      ) : null}
+      ) : (
+        // A bare point has nothing to draw, but stays reachable by keyboard and shows where it is when focused.
+        <span
+          title={data.label}
+          {...junctionProps(id, data)}
+          className="absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full focus-visible:bg-[#C9A24A]"
+        />
+      )}
     </>
   )
 }

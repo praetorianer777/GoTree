@@ -9,6 +9,11 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Tree chart: family junctions can be reached by keyboard. Tab goes from the person in focus on
+  to their families (their own and their parents'), each named like "Family of A and B" or "Family
+  of A, other parent unknown", and focusing one highlights its lines as hovering does. Arrow keys
+  lead from a junction to the nearest person in that direction (#90).
+- The heirloom list now returns `photoStorage` alongside `photoId` (#90).
 - Voices: record in the browser on the story page, the person page (new **Voices** section) and the
   media list, on phones too, with pause, a level meter and elapsed time, listening before saving,
   record again and discard. Recordings are uploaded as recorded (Opus in WebM, or AAC in MP4 on
@@ -22,6 +27,20 @@ and the versioning [Semantic Versioning](https://semver.org/).
   clicking a sentence plays from there, and the transcript is the player's captions track. Speaker
   names from the file can be matched to people of the tree. Transcripts are as visible as their
   recording and need an edit token to change (#56)
+
+### Changed
+
+- A new version of GoTree is announced by a banner at the top that stays until you choose Reload
+  or Later; Later leaves a small "Update available" button. GoTree never reloads on its own, and
+  asks again before reloading over typed input that has not been saved. New builds are found on
+  in-app navigation, when the tab becomes visible again and hourly, without a manual hard
+  reload (#90).
+
+### Fixed
+
+- While Immich is unreachable, linked photos in the heirloom list and the face-tag list on a
+  photo's page show the "Not available in Immich right now" placeholder instead of a broken
+  image (#90).
 
 ## [0.2.0] - 2026-12-14
 

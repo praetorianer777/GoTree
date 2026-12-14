@@ -27,6 +27,7 @@ import { ImmichUnavailable, LinkedMediaNote } from '../immich/LinkedMedia'
 import { formErrors } from '../lib/errors'
 import { fullName } from '../lib/people'
 import { FaceTagger, type Box } from '../media/FaceTagger'
+import { MediaThumb } from '../media/MediaThumb'
 import { RecordingPlayer } from '../media/RecordingPlayer'
 import { Speakers, TranscriptImport, Voices } from '../media/TranscriptTools'
 import { DateField } from '../people/DateField'
@@ -419,7 +420,7 @@ function RegionItem({
       ].join(' ')}
     >
       <div className="flex items-center gap-2">
-        <img src={thumbUrl(m.id, 128, r.id)} alt="" className="size-12 rounded object-cover" />
+        <MediaThumb media={m} size={128} regionId={r.id} compact className="size-12 shrink-0 rounded object-cover" />
         <div className="min-w-0">
           {r.person ? (
             <Link

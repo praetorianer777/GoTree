@@ -175,6 +175,14 @@ test('linked photos while Immich is down: placeholder, unlink, and the portrait 
   expect(
     (await api.post(`/api/persons/${anna.id}/immich/portrait`, { data: { assetId: geburtstag.id } })).status(),
   ).toBe(200)
+  const mediaId = added.results[0].mediaId
+  const heirloomName = unique('Brooch', page)
+  const heirloom = (await (
+    await api.post('/api/heirlooms', {
+      data: { name: heirloomName, kind: 'jewellery', description: '', madeDate: '', originPlaceId: null, currentLocation: '', notes: '', custody: [] },
+    })
+  ).json()) as { id: number }
+  expect((await api.post(`/api/media/${mediaId}/links`, { data: { entityType: 'heirloom', entityId: heirloom.id } })).ok()).toBe(true)
 
   await immichOutage(api, true)
   try {
@@ -185,15 +193,23 @@ test('linked photos while Immich is down: placeholder, unlink, and the portrait 
     await expect(page.getByRole('region', { name: 'Photos in Immich' }).getByText(/Immich reported an error/)).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: /Anna Müller/ })).toBeVisible()
 
-    await page.goto(`/media/${added.results[0].mediaId}`)
-    await expect(page.getByText('Not available in Immich right now')).toBeVisible()
+    // The heirloom list and the face tags show the placeholder too, never a broken image.
+    await page.goto(`/heirlooms`)
+    const item = page.getByRole('link', { name: new RegExp(heirloomName) })
+    await expect(item.getByTitle('Not available in Immich right now')).toBeVisible()
+    await expect(item.locator('img')).toHaveCount(0)
+
+    await page.goto(`/media/${mediaId}`)
+    await expect(page.getByText('Not available in Immich right now').first()).toBeVisible()
+    await expect(page.locator('img[src*="region="]')).toHaveCount(0)
+    await expect(page.getByTitle('Not available in Immich right now').first()).toBeVisible()
     await expectAccessible(page)
     await page.getByRole('button', { name: 'Unlink photo' }).last().click()
     const dialog = page.getByRole('dialog', { name: 'Unlink photo' })
     await expect(dialog.getByText(/Nothing is deleted in Immich\./)).toBeVisible()
     await dialog.getByRole('button', { name: 'Unlink photo' }).click()
     await expect(dialog).toBeHidden()
-    expect((await api.get(`/api/media/${added.results[0].mediaId}`)).status()).toBe(404)
+    expect((await api.get(`/api/media/${mediaId}`)).status()).toBe(404)
   } finally {
     await immichOutage(api, false)
   }

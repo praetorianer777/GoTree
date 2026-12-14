@@ -157,6 +157,32 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     if (to) reveal(to.personId!, true)
   }
 
+  const onJunctionKey = (id: string, e: KeyboardEvent<Element>) => {
+    if (!e.key.startsWith('Arrow')) return
+    const from = layout.nodes.find((n) => n.id === id)
+    const to = from && neighbour(layout.nodes, from, e.key)
+    e.preventDefault()
+    if (to) reveal(to.personId!, true)
+  }
+
+  // Each person's families: those they are a partner in and the one they are a child of.
+  const junctionsOf = useMemo(() => {
+    const kinds = new Map(layout.nodes.map((n) => [n.id, n]))
+    const out = new Map<number, Set<string>>()
+    for (const e of layout.edges) {
+      for (const [a, b] of [
+        [e.source, e.target],
+        [e.target, e.source],
+      ] as const) {
+        const p = kinds.get(a)
+        if (p?.kind === 'person' && kinds.get(b)?.kind === 'junction') {
+          out.set(p.personId!, (out.get(p.personId!) ?? new Set()).add(b))
+        }
+      }
+    }
+    return out
+  }, [layout])
+
   const lineage = useMemo(() => (lineageStyle ? lineageChart(layout) : null), [layout, lineageStyle])
   const routes = useMemo(
     () => lineage?.edges ?? routeEdges(layout.nodes, layout.edges, layout.sizes),
@@ -213,11 +239,20 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
           return { ...base, data }
         }
         if (n.kind === 'junction') {
-          const data: JunctionNodeData = { label: familyLabels.get(n.id) ?? '', hot: hotFamilies.has(n.id), onHot: setHot }
+          const data: JunctionNodeData = {
+            label: familyLabels.get(n.id) ?? '',
+            hot: hotFamilies.has(n.id),
+            tabbable: !!junctionsOf.get(focusId)?.has(n.id),
+            onHot: setHot,
+            onKey: onJunctionKey,
+          }
           return { ...base, data }
         }
         return { ...base, data: {} }
       })
+      // React Flow keeps the order of the nodes in the page, so with the
+      // junctions last, Tab goes from the card in focus on to its families.
+      cards.sort((a, b) => Number(a.type?.endsWith('junction')) - Number(b.type?.endsWith('junction')))
       if (!lineage) return cards
       const { frame, rows } = lineage
       const root = index.persons.get(rootId)
@@ -249,7 +284,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     },
     // onKey and reveal only read layout-derived values that are deps here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t, familyLabels, hotFamilies],
+    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t, familyLabels, hotFamilies, junctionsOf],
   )
   const edges: Edge[] = useMemo(() => {
     const state = (id: string) => ({ hot: !!hotLines?.has(id), dim: !!hotLines && hotLines.size > 0 && !hotLines.has(id) })

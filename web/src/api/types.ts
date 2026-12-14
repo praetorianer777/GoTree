@@ -770,6 +770,8 @@ export interface HeirloomRef {
   madeDate: string
   holder: PersonRef | null
   photoId: number | null
+  /** Where that photo lives; empty without a photo. */
+  photoStorage: '' | 'file' | 'immich'
 }
 
 export interface HeirloomInput {
