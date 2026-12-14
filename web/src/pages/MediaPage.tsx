@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ApiError } from '../api/client'
+import { ApiError, getAuthState } from '../api/client'
 import {
   addRegion,
   deleteMedia,
@@ -22,6 +22,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { TextAreaField } from '../components/Field'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
+import { ImmichUnavailable, LinkedMediaNote } from '../immich/LinkedMedia'
 import { formErrors } from '../lib/errors'
 import { fullName } from '../lib/people'
 import { FaceTagger, type Box } from '../media/FaceTagger'
@@ -57,6 +58,11 @@ function MediaView({ media: m }: { media: Media }) {
   const [selected, setSelected] = useState<number | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [eventFor, setEventFor] = useState<number | null>(null)
+  const linked = m.storage === 'immich'
+  const [imageFailed, setImageFailed] = useState(false)
+  const [retries, setRetries] = useState(0)
+  const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
+  const canEdit = auth.data?.tree?.role === 'owner' || auth.data?.tree?.role === 'editor'
 
   const refresh = (updated?: Media) => {
     if (updated) queryClient.setQueryData(['media', 'item', m.id], updated)
@@ -87,7 +93,7 @@ function MediaView({ media: m }: { media: Media }) {
             {t('media.download')}
           </a>
           <Button variant="ghost" onClick={() => setDeleting(true)}>
-            {t('media.delete')}
+            {linked ? t('immich.media.unlink') : t('media.delete')}
           </Button>
         </div>
       </div>
@@ -96,19 +102,32 @@ function MediaView({ media: m }: { media: Media }) {
         <div className="space-y-3">
           {m.kind === 'image' && (
             <>
-              <FaceTagger
-                media={m}
-                src={thumbUrl(m.id, 1024)}
-                alt={m.description || title}
-                drawing={drawing}
-                pending={pending}
-                onDrawn={(box) => {
-                  setPending(box)
-                  setDrawing(false)
-                }}
-                selectedRegion={selected}
-                onSelectRegion={setSelected}
-              />
+              {linked && imageFailed ? (
+                <ImmichUnavailable
+                  canEdit={canEdit}
+                  onRetry={() => {
+                    setRetries((n) => n + 1)
+                    setImageFailed(false)
+                  }}
+                  onUnlink={() => setDeleting(true)}
+                />
+              ) : (
+                <FaceTagger
+                  media={m}
+                  src={thumbUrl(m.id, 1024) + (retries ? `&retry=${retries}` : '')}
+                  onImageError={() => setImageFailed(true)}
+                  alt={m.description || title}
+                  drawing={drawing}
+                  pending={pending}
+                  onDrawn={(box) => {
+                    setPending(box)
+                    setDrawing(false)
+                  }}
+                  selectedRegion={selected}
+                  onSelectRegion={setSelected}
+                />
+              )}
+              <LinkedMediaNote media={m} canEdit={canEdit} onCopied={refresh} />
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant={drawing ? 'primary' : 'secondary'}
@@ -202,9 +221,9 @@ function MediaView({ media: m }: { media: Media }) {
 
       <ConfirmDialog
         open={deleting}
-        title={t('media.delete')}
-        message={t('media.deleteConfirm', { title })}
-        confirmLabel={t('common.delete')}
+        title={linked ? t('immich.media.unlink') : t('media.delete')}
+        message={linked ? t('immich.media.unlinkConfirm', { title }) : t('media.deleteConfirm', { title })}
+        confirmLabel={linked ? t('immich.media.unlink') : t('common.delete')}
         busy={remove.isPending}
         error={remove.error ? t('common.deleteFailed', { message: remove.error.message }) : null}
         onConfirm={() => remove.mutate()}
@@ -384,8 +403,10 @@ function RegionItem({
           ) : (
             <span className="italic">{r.name || t('media.unnamedFace')}</span>
           )}
-          {r.source === 'xmp' && (
-            <span className="block text-sm text-slate-600 dark:text-slate-400">{t('media.imported')}</span>
+          {r.source !== 'manual' && (
+            <span className="block text-sm text-slate-600 dark:text-slate-400">
+              {t(r.source === 'immich' ? 'media.importedImmich' : 'media.imported')}
+            </span>
           )}
         </div>
       </div>

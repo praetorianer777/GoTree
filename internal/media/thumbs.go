@@ -1,10 +1,12 @@
 package media
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -29,30 +31,66 @@ type Crop struct {
 // caching it on first use. The image is rotated by its EXIF orientation
 // and optionally cropped first.
 func (f Files) Thumb(sha string, size, orientation int, crop *Crop) (string, error) {
-	if !validSize(size) {
-		return "", fmt.Errorf("unsupported size %d", size)
-	}
 	src, err := f.Path(sha)
 	if err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("%s-%d-o%d", sha, size, orientation)
+	return f.ThumbFrom(sha, size, orientation, crop, func() (io.ReadCloser, error) { return os.Open(src) })
+}
+
+// ThumbFrom is Thumb for an image that open reads, cached under the hash
+// key like the thumbnails of a stored file, and removed with it by Remove.
+// open is called only when the thumbnail is not cached yet.
+func (f Files) ThumbFrom(key string, size, orientation int, crop *Crop, open func() (io.ReadCloser, error)) (string, error) {
+	if !ValidSize(size) {
+		return "", fmt.Errorf("unsupported size %d", size)
+	}
+	if !shaPattern.MatchString(key) {
+		return "", fmt.Errorf("invalid hash %q", key)
+	}
+	name := fmt.Sprintf("%s-%d-o%d", key, size, orientation)
 	if crop != nil {
 		name += fmt.Sprintf("-r%d-%.4f-%.4f-%.4f-%.4f", crop.ID, crop.X, crop.Y, crop.W, crop.H)
 	}
-	dst := filepath.Join(f.Root, "thumbs", sha[:2], name+".jpg")
+	dst := filepath.Join(f.Root, "thumbs", key[:2], name+".jpg")
 	if _, err := os.Stat(dst); err == nil {
 		return dst, nil
 	}
-
-	in, err := os.Open(src)
+	in, err := open()
 	if err != nil {
 		return "", err
 	}
-	img, _, err := image.Decode(in)
+	data, err := RenderJPEG(in, size, orientation, crop)
 	in.Close()
 	if err != nil {
-		return "", fmt.Errorf("decode: %w", err)
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dst), "thumb-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	// Two requests may render the same thumbnail at once; rename makes the
+	// last one win without either reading a half-written file.
+	return dst, os.Rename(tmp.Name(), dst)
+}
+
+// RenderJPEG decodes an image, applies its orientation and the optional
+// crop, scales it to fit size × size and encodes it as JPEG.
+func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) {
+	img, _, err := image.Decode(r)
+	if err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
 	}
 	img = Orient(img, orientation)
 	if crop != nil {
@@ -62,7 +100,7 @@ func (f Files) Thumb(sha string, size, orientation int, crop *Crop) (string, err
 			b.Min.X+int((crop.X+crop.W)*float64(b.Dx())), b.Min.Y+int((crop.Y+crop.H)*float64(b.Dy())),
 		).Intersect(b)
 		if r.Empty() {
-			return "", errors.New("empty crop")
+			return nil, errors.New("empty crop")
 		}
 		img = subImage(img, r)
 	}
@@ -78,28 +116,15 @@ func (f Files) Thumb(sha string, size, orientation int, crop *Crop) (string, err
 	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(out, out.Bounds(), img, b, draw.Src, nil)
-
-	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
-		return "", err
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: 82}); err != nil {
+		return nil, err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), "thumb-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(tmp.Name())
-	if err := jpeg.Encode(tmp, out, &jpeg.Options{Quality: 82}); err != nil {
-		tmp.Close()
-		return "", err
-	}
-	if err := tmp.Close(); err != nil {
-		return "", err
-	}
-	// Two requests may render the same thumbnail at once; rename makes the
-	// last one win without either reading a half-written file.
-	return dst, os.Rename(tmp.Name(), dst)
+	return buf.Bytes(), nil
 }
 
-func validSize(size int) bool {
+// ValidSize tells whether thumbnails are rendered in this size.
+func ValidSize(size int) bool {
 	for _, s := range ThumbSizes {
 		if s == size {
 			return true

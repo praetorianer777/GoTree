@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import type { PersonRef } from '../api/types'
-import { thumbUrl } from '../api/endpoints'
+import { usePortraitSrc } from './portraitSrc'
 
 interface Props {
-  person: Pick<PersonRef, 'givenNames' | 'surname' | 'portrait'> & Partial<Pick<PersonRef, 'sex'>>
+  person: Pick<PersonRef, 'givenNames' | 'surname' | 'portrait'> & Partial<Pick<PersonRef, 'id' | 'sex'>>
   size: 32 | 40 | 64 | 96
 }
 
@@ -11,15 +12,23 @@ const tint: Record<string, string> = {
   M: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-100',
 }
 
-/** The person's portrait, or their initials. Decorative: the name is always next to it. */
+/**
+ * The person's portrait, or their initials, also when the portrait cannot be
+ * loaded (a photo linked from Immich while Immich is offline, say).
+ * Decorative: the name is always next to it.
+ */
 export function Avatar({ person, size }: Props) {
+  const portraitSrc = usePortraitSrc()
+  const [failed, setFailed] = useState<string | null>(null)
   const px = { 32: 'size-8', 40: 'size-10', 64: 'size-16', 96: 'size-24' }[size]
-  if (person.portrait) {
+  const src = (person.portrait && portraitSrc(person.id, person.portrait, size > 64 ? 256 : 128)) || null
+  if (src && src !== failed) {
     return (
       <img
-        src={thumbUrl(person.portrait.mediaId, size > 64 ? 256 : 128, person.portrait.regionId)}
+        src={src}
         alt=""
         loading="lazy"
+        onError={() => setFailed(src)}
         className={`${px} shrink-0 rounded-full object-cover`}
       />
     )

@@ -47,7 +47,7 @@ type Export struct {
 }
 
 // extensionTags are GoTree's own tags, declared in a GEDCOM 7 header.
-var extensionTags = []string{"_AUTH", "_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_LOC", "_MILT", "_MOOD", "_MREL", "_PRIV", "_STAT", "_STORY", "_TO"}
+var extensionTags = []string{"_AUTH", "_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_IMMICH", "_LOC", "_MILT", "_MOOD", "_MREL", "_PRIV", "_STAT", "_STORY", "_TO"}
 
 const extensionDocs = "https://github.com/praetorianer777/GoTree/blob/main/docs/gedcom-extensions.md#"
 
@@ -870,7 +870,7 @@ var mediaExt = map[string]string{
 
 func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 	rows, err := ex.s.DB.QueryContext(ctx, `
-		SELECT id, sha256, mime, kind, title FROM media WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
+		SELECT id, sha256, mime, kind, title, storage, coalesce(immich_asset_id, '') FROM media WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
 	if err != nil {
 		return nil, err
 	}
@@ -878,14 +878,19 @@ func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 	var out []*gedcom.Node
 	for rows.Next() {
 		var id int64
-		var sha, mime, kind, title string
-		if err := rows.Scan(&id, &sha, &mime, &kind, &title); err != nil {
+		var sha, mime, kind, title, storage, asset string
+		if err := rows.Scan(&id, &sha, &mime, &kind, &title, &storage, &asset); err != nil {
 			return nil, err
 		}
 		if ex.hiddenMedia[id] {
 			continue
 		}
+		linked := storage == StorageImmich
 		path := "media/" + sha + mediaExt[mime]
+		if linked {
+			// GoTree has no file of a linked photo; the path only names it.
+			path = "immich/" + asset + mediaExt[mime]
+		}
 		file := node("FILE", path)
 		if ex.opt.Version7 {
 			form := node("FORM", mime)
@@ -902,8 +907,13 @@ func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 			file.Children = append(file.Children, form)
 			add(file, "TITL", title)
 		}
-		out = append(out, &gedcom.Node{Xref: fmt.Sprintf("O%d", id), Tag: "OBJE", Children: []*gedcom.Node{file}})
-		ex.out.Media = append(ex.out.Media, MediaFile{SHA256: sha, Path: path})
+		obje := &gedcom.Node{Xref: fmt.Sprintf("O%d", id), Tag: "OBJE", Children: []*gedcom.Node{file}}
+		if linked {
+			obje.Children = append(obje.Children, node("_IMMICH", asset))
+		} else {
+			ex.out.Media = append(ex.out.Media, MediaFile{SHA256: sha, Path: path})
+		}
+		out = append(out, obje)
 		ex.out.Counts["media"]++
 	}
 	return out, rows.Err()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -27,6 +28,8 @@ type MediaRegion struct {
 	W      float64 `json:"w"`
 	H      float64 `json:"h"`
 	Source string  `json:"source"`
+	// CropSHA256 is the stored JPEG of this face on a linked photo.
+	CropSHA256 string `json:"-"`
 }
 
 // MediaLink is a record a medium belongs to.
@@ -39,38 +42,53 @@ type MediaLink struct {
 	PersonID *int64 `json:"personId"`
 }
 
+// Storage values: a file GoTree keeps, or a photo only linked from Immich.
+const (
+	StorageFile   = "file"
+	StorageImmich = "immich"
+)
+
 // Media is an uploaded file with what is known about it.
 type Media struct {
-	ID           int64         `json:"id"`
-	SHA256       string        `json:"-"`
-	Orientation  int           `json:"-"`
-	Mime         string        `json:"mime"`
-	Kind         string        `json:"kind"`
-	Size         int64         `json:"size"`
-	OriginalName string        `json:"originalName"`
-	Width        *int          `json:"width"`
-	Height       *int          `json:"height"`
-	Title        string        `json:"title"`
-	DateRaw      string        `json:"date"`
-	Description  string        `json:"description"`
-	Transcript   string        `json:"transcript"`
-	TakenAt      string        `json:"takenAt"`
-	Lat          *float64      `json:"lat"`
-	Lng          *float64      `json:"lng"`
-	Links        []MediaLink   `json:"links"`
-	Regions      []MediaRegion `json:"regions"`
-	CreatedAt    string        `json:"createdAt"`
-	UpdatedAt    string        `json:"updatedAt"`
+	ID          int64  `json:"id"`
+	SHA256      string `json:"-"`
+	Orientation int    `json:"-"`
+	// Storage is StorageFile or StorageImmich; a linked photo has no file in
+	// GoTree and is shown through Immich.
+	Storage string `json:"storage"`
+	// ImmichAssetID is the Immich asset the medium came from.
+	ImmichAssetID *string       `json:"immichAssetId"`
+	Mime          string        `json:"mime"`
+	Kind          string        `json:"kind"`
+	Size          int64         `json:"size"`
+	OriginalName  string        `json:"originalName"`
+	Width         *int          `json:"width"`
+	Height        *int          `json:"height"`
+	Title         string        `json:"title"`
+	DateRaw       string        `json:"date"`
+	Description   string        `json:"description"`
+	Transcript    string        `json:"transcript"`
+	TakenAt       string        `json:"takenAt"`
+	Lat           *float64      `json:"lat"`
+	Lng           *float64      `json:"lng"`
+	Links         []MediaLink   `json:"links"`
+	Regions       []MediaRegion `json:"regions"`
+	CreatedAt     string        `json:"createdAt"`
+	UpdatedAt     string        `json:"updatedAt"`
 }
+
+// Linked tells whether the medium is only linked from Immich.
+func (m Media) Linked() bool { return m.Storage == StorageImmich }
 
 // MediaRef is the short form used in galleries and lists.
 type MediaRef struct {
-	ID     int64  `json:"id"`
-	Kind   string `json:"kind"`
-	Mime   string `json:"mime"`
-	Title  string `json:"title"`
-	Width  *int   `json:"width"`
-	Height *int   `json:"height"`
+	ID      int64  `json:"id"`
+	Kind    string `json:"kind"`
+	Mime    string `json:"mime"`
+	Title   string `json:"title"`
+	Width   *int   `json:"width"`
+	Height  *int   `json:"height"`
+	Storage string `json:"storage"`
 }
 
 // RegionInput places a face tag; coordinates are relative 0-1.
@@ -232,12 +250,13 @@ func (s *Store) getMedia(ctx context.Context, q queryer, a Actor, id int64) (Med
 	var m Media
 	var w, h sql.NullInt64
 	var lat, lng sql.NullFloat64
+	var asset sql.NullString
 	err := q.QueryRowContext(ctx, `
-		SELECT id, sha256, orientation, mime, kind, size, original_name, width, height, title, date_raw, description,
-			transcript, taken_at, gps_lat, gps_lng, created_at, updated_at
+		SELECT id, sha256, orientation, storage, immich_asset_id, mime, kind, size, original_name, width, height, title,
+			date_raw, description, transcript, taken_at, gps_lat, gps_lng, created_at, updated_at
 		FROM media m WHERE id = ? AND tree_id = ?`+hiddenMedia(a), id, a.TreeID).Scan(
-		&m.ID, &m.SHA256, &m.Orientation, &m.Mime, &m.Kind, &m.Size, &m.OriginalName, &w, &h, &m.Title, &m.DateRaw,
-		&m.Description, &m.Transcript, &m.TakenAt, &lat, &lng, &m.CreatedAt, &m.UpdatedAt)
+		&m.ID, &m.SHA256, &m.Orientation, &m.Storage, &asset, &m.Mime, &m.Kind, &m.Size, &m.OriginalName, &w, &h, &m.Title,
+		&m.DateRaw, &m.Description, &m.Transcript, &m.TakenAt, &lat, &lng, &m.CreatedAt, &m.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Media{}, ErrNotFound
 	}
@@ -245,6 +264,9 @@ func (s *Store) getMedia(ctx context.Context, q queryer, a Actor, id int64) (Med
 		return Media{}, err
 	}
 	m.Width, m.Height = intPtr(w), intPtr(h)
+	if asset.Valid {
+		m.ImmichAssetID = &asset.String
+	}
 	if lat.Valid && lng.Valid {
 		m.Lat, m.Lng = &lat.Float64, &lng.Float64
 	}
@@ -371,11 +393,11 @@ func (s *Store) ListMedia(ctx context.Context, a Actor, entityType string, entit
 	var err error
 	if entityType == "" {
 		rows, err = s.DB.QueryContext(ctx, `
-			SELECT id, kind, mime, title, width, height FROM media m WHERE tree_id = ?`+hiddenMedia(a)+`
+			SELECT id, kind, mime, title, width, height, storage FROM media m WHERE tree_id = ?`+hiddenMedia(a)+`
 			ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, a.TreeID, limit, max(offset, 0))
 	} else {
 		rows, err = s.DB.QueryContext(ctx, `
-			SELECT m.id, m.kind, m.mime, m.title, m.width, m.height
+			SELECT m.id, m.kind, m.mime, m.title, m.width, m.height, m.storage
 			FROM media_links l JOIN media m ON m.id = l.media_id
 			WHERE m.tree_id = ? AND l.entity_type = ? AND l.entity_id = ?`+hiddenMedia(a)+`
 			ORDER BY l.sort_order, m.id LIMIT ? OFFSET ?`, a.TreeID, entityType, entityID, limit, max(offset, 0))
@@ -388,7 +410,7 @@ func (s *Store) ListMedia(ctx context.Context, a Actor, entityType string, entit
 	for rows.Next() {
 		var r MediaRef
 		var w, h sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Kind, &r.Mime, &r.Title, &w, &h); err != nil {
+		if err := rows.Scan(&r.ID, &r.Kind, &r.Mime, &r.Title, &w, &h, &r.Storage); err != nil {
 			return nil, err
 		}
 		r.Width, r.Height = intPtr(w), intPtr(h)
@@ -428,25 +450,56 @@ func (s *Store) UpdateMedia(ctx context.Context, a Actor, id int64, in MediaUpda
 	return m, err
 }
 
-// DeleteMedia removes a medium. orphaned reports that no tree uses the
-// file any more, so the caller may delete it from disk.
-func (s *Store) DeleteMedia(ctx context.Context, a Actor, id int64) (sha string, orphaned bool, err error) {
+// DeleteMedia removes a medium and returns the stored files no medium
+// uses any more, for the caller to delete from disk with their
+// thumbnails. A linked photo has no file in GoTree; its hash only names
+// its cached thumbnails, and nothing is ever deleted in Immich.
+func (s *Store) DeleteMedia(ctx context.Context, a Actor, id int64) (unused []string, err error) {
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getMedia(ctx, tx, a, id)
 		if err != nil {
 			return err
 		}
+		files := []string{before.SHA256}
+		rows, err := tx.QueryContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE media_id = ? AND crop_sha256 IS NOT NULL`, id)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var sha string
+			if err := rows.Scan(&sha); err != nil {
+				rows.Close()
+				return err
+			}
+			files = append(files, sha)
+		}
+		rows.Close()
 		if _, err := tx.ExecContext(ctx, `DELETE FROM media WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
 			return err
 		}
-		var others int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM media WHERE sha256 = ?`, before.SHA256).Scan(&others); err != nil {
+		if unused, err = unusedFiles(ctx, tx, files); err != nil {
 			return err
 		}
-		sha, orphaned = before.SHA256, others == 0
 		return s.logChange(ctx, tx, a, "media", id, "delete", before, nil)
 	})
-	return sha, orphaned, err
+	return unused, err
+}
+
+// unusedFiles returns those of the hashes that no medium of any tree and
+// no face crop refers to.
+func unusedFiles(ctx context.Context, q queryer, shas []string) ([]string, error) {
+	var out []string
+	for _, sha := range shas {
+		var used bool
+		if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM media WHERE sha256 = ?) OR EXISTS (SELECT 1 FROM media_regions WHERE crop_sha256 = ?)`,
+			sha, sha).Scan(&used); err != nil {
+			return nil, err
+		}
+		if !used && !slices.Contains(out, sha) {
+			out = append(out, sha)
+		}
+	}
+	return out, nil
 }
 
 // LinkMedia attaches a medium to a record.
@@ -544,11 +597,12 @@ func (s *Store) regionMedia(ctx context.Context, q queryer, a Actor, regionID in
 	return mediaID, err
 }
 
-// UpdateRegion moves a face tag or changes who it shows.
-func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in RegionInput) (Media, error) {
+// UpdateRegion moves a face tag or changes who it shows. unused is the
+// stored face crop a moved box no longer fits, when no one else uses that
+// file.
+func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in RegionInput) (m Media, unused []string, err error) {
 	in.Name = collapse(in.Name)
-	var m Media
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		mediaID, err := s.regionMedia(ctx, tx, a, regionID)
 		if err != nil {
 			return err
@@ -560,9 +614,22 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 		if err := s.validateRegion(ctx, tx, a, in); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE media_regions SET person_id = ?, name = ?, x = ?, y = ?, w = ?, h = ? WHERE id = ?`,
-			nullIDPtr(in.PersonID), in.Name, in.X, in.Y, in.W, in.H, regionID); err != nil {
+		var oldCrop sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE id = ?`, regionID).Scan(&oldCrop); err != nil {
 			return err
+		}
+		// A stored face crop no longer fits a moved box.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE media_regions SET person_id = ?, name = ?, x = ?, y = ?, w = ?, h = ?,
+				crop_sha256 = CASE WHEN x = ? AND y = ? AND w = ? AND h = ? THEN crop_sha256 END
+			WHERE id = ?`,
+			nullIDPtr(in.PersonID), in.Name, in.X, in.Y, in.W, in.H, in.X, in.Y, in.W, in.H, regionID); err != nil {
+			return err
+		}
+		if oldCrop.Valid {
+			if unused, err = unusedFiles(ctx, tx, []string{oldCrop.String}); err != nil {
+				return err
+			}
 		}
 		if in.PersonID != nil {
 			if err := insertMediaLink(ctx, tx, mediaID, MediaLinkInput{EntityType: "person", EntityID: *in.PersonID}); err != nil {
@@ -574,13 +641,13 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 		}
 		return s.logChange(ctx, tx, a, "media", mediaID, "update", before, m)
 	})
-	return m, err
+	return m, unused, err
 }
 
-// DeleteRegion removes a face tag.
-func (s *Store) DeleteRegion(ctx context.Context, a Actor, regionID int64) (Media, error) {
-	var m Media
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+// DeleteRegion removes a face tag. unused is its stored face crop when no
+// one else uses that file.
+func (s *Store) DeleteRegion(ctx context.Context, a Actor, regionID int64) (m Media, unused []string, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		mediaID, err := s.regionMedia(ctx, tx, a, regionID)
 		if err != nil {
 			return err
@@ -589,15 +656,24 @@ func (s *Store) DeleteRegion(ctx context.Context, a Actor, regionID int64) (Medi
 		if err != nil {
 			return err
 		}
+		var crop sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE id = ?`, regionID).Scan(&crop); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM media_regions WHERE id = ?`, regionID); err != nil {
 			return err
+		}
+		if crop.Valid {
+			if unused, err = unusedFiles(ctx, tx, []string{crop.String}); err != nil {
+				return err
+			}
 		}
 		if m, err = s.getMedia(ctx, tx, a, mediaID); err != nil {
 			return err
 		}
 		return s.logChange(ctx, tx, a, "media", mediaID, "update", before, m)
 	})
-	return m, err
+	return m, unused, err
 }
 
 // SetPortrait chooses the photo (and optionally the face tag on it) shown
@@ -649,9 +725,11 @@ func (s *Store) SetPortrait(ctx context.Context, a Actor, personID int64, in Por
 // Region returns a face tag of a medium, for cropping thumbnails.
 func (s *Store) Region(ctx context.Context, a Actor, mediaID, regionID int64) (MediaRegion, error) {
 	var r MediaRegion
+	var crop sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT r.id, r.x, r.y, r.w, r.h FROM media_regions r JOIN media m ON m.id = r.media_id
-		WHERE r.id = ? AND r.media_id = ? AND m.tree_id = ?`, regionID, mediaID, a.TreeID).Scan(&r.ID, &r.X, &r.Y, &r.W, &r.H)
+		SELECT r.id, r.x, r.y, r.w, r.h, r.crop_sha256 FROM media_regions r JOIN media m ON m.id = r.media_id
+		WHERE r.id = ? AND r.media_id = ? AND m.tree_id = ?`, regionID, mediaID, a.TreeID).Scan(&r.ID, &r.X, &r.Y, &r.W, &r.H, &crop)
+	r.CropSHA256 = crop.String
 	if errors.Is(err, sql.ErrNoRows) {
 		return MediaRegion{}, ErrNotFound
 	}
@@ -666,4 +744,12 @@ func hiddenMedia(a Actor) string {
 	}
 	return ` AND NOT EXISTS (SELECT 1 FROM media_links pl JOIN stories ps ON ps.id = pl.entity_id
 		WHERE pl.media_id = m.id AND pl.entity_type = 'story' AND ps.privacy = 'private')`
+}
+
+// IsPortraitRegion tells whether someone's portrait is cropped to a face
+// tag.
+func (s *Store) IsPortraitRegion(ctx context.Context, a Actor, regionID int64) (bool, error) {
+	var ok bool
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM persons WHERE tree_id = ? AND portrait_region_id = ?)`, a.TreeID, regionID).Scan(&ok)
+	return ok, err
 }

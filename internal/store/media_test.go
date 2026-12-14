@@ -56,7 +56,7 @@ func TestMedia(t *testing.T) {
 	// which puts the photo into Hans' gallery.
 	hans := mustPerson(t, s, a, "Hans", "Müller")
 	rid := m.Regions[0].ID
-	m, err = s.UpdateRegion(ctx, a, rid, RegionInput{PersonID: &anna.ID, Name: "Anna Müller", X: 0.1, Y: 0.1, W: 0.2, H: 0.2})
+	m, _, err = s.UpdateRegion(ctx, a, rid, RegionInput{PersonID: &anna.ID, Name: "Anna Müller", X: 0.1, Y: 0.1, W: 0.2, H: 0.2})
 	if err != nil || m.Regions[0].Person == nil || m.Regions[0].Person.ID != anna.ID {
 		t.Fatalf("match region: %+v %v", m.Regions, err)
 	}
@@ -93,7 +93,7 @@ func TestMedia(t *testing.T) {
 	validationField(t, err, "mediaId")
 
 	// Deleting the region clears the portrait crop but keeps the photo.
-	if _, err := s.DeleteRegion(ctx, a, rid); err != nil {
+	if _, _, err := s.DeleteRegion(ctx, a, rid); err != nil {
 		t.Fatal(err)
 	}
 	p, _ = s.GetPerson(ctx, a, anna.ID)
@@ -102,16 +102,16 @@ func TestMedia(t *testing.T) {
 	}
 
 	// Delete: the other tree still uses the file, so it is not orphaned.
-	sha, orphaned, err := s.DeleteMedia(ctx, a, m.ID)
-	if err != nil || orphaned || sha != m.SHA256 {
-		t.Errorf("delete shared: %q %v %v", sha, orphaned, err)
+	unused, err := s.DeleteMedia(ctx, a, m.ID)
+	if err != nil || len(unused) != 0 {
+		t.Errorf("delete shared: %v %v", unused, err)
 	}
 	p, _ = s.GetPerson(ctx, a, anna.ID)
 	if p.Portrait != nil {
 		t.Errorf("portrait must go with the photo: %+v", p.Portrait)
 	}
-	if _, orphaned, err = s.DeleteMedia(ctx, b, other.ID); err != nil || !orphaned {
-		t.Errorf("delete last use: %v %v", orphaned, err)
+	if unused, err = s.DeleteMedia(ctx, b, other.ID); err != nil || len(unused) != 1 || unused[0] != m.SHA256 {
+		t.Errorf("delete last use: %v %v", unused, err)
 	}
 
 	// Links go when the record goes.

@@ -25,6 +25,7 @@ func (s *Server) shareRoutes(r chi.Router) {
 		r.Get("/persons", s.sharePersons)
 		r.Get("/persons/{id}", s.sharePerson)
 		r.Get("/persons/{id}/stories", s.shareStories)
+		r.Get("/persons/{id}/portrait", s.sharePortrait)
 		r.Get("/stories/{id}", s.shareStory)
 		r.Get("/tree/{id}", s.shareTree)
 		r.Get("/onthisday", s.shareOnThisDay)
@@ -111,4 +112,25 @@ func (s *Server) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		s.noContent(w, s.Store.RevokeShareLink(r.Context(), actorFrom(r), id))
 	}
+}
+
+// sharePortrait shows the portrait of someone the link shows in full, in
+// the sizes avatars use. A linked photo is fetched from Immich by GoTree;
+// the visitor never learns of Immich, its address or its key.
+func (s *Server) sharePortrait(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	sh := shareFrom(r.Context())
+	m, region, err := s.Store.SharePortrait(r.Context(), sh, id)
+	if err != nil {
+		writeStoreError(w, s.Log, err)
+		return
+	}
+	size := queryInt(r, "size", 256)
+	if size != 128 && size != 256 {
+		size = 256
+	}
+	s.serveThumb(w, r, sh.Actor, m, region, size, true)
 }
