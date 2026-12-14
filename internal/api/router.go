@@ -47,6 +47,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	r := chi.NewRouter()
+	r.Use(bodyDeadline)
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
 

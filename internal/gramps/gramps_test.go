@@ -4,8 +4,10 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -34,7 +36,7 @@ func gzipped(t *testing.T, data []byte) []byte {
 func TestParse(t *testing.T) {
 	plain := readFixture(t)
 	for name, data := range map[string][]byte{"plain": plain, "gzip": gzipped(t, plain)} {
-		db, err := Parse(bytes.NewReader(data))
+		db, err := Parse(bytes.NewReader(data), 1<<30)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -74,23 +76,30 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseRejectsOtherXML(t *testing.T) {
-	if _, err := Parse(bytes.NewReader([]byte(`<html><body/></html>`))); err == nil {
+	if _, err := Parse(bytes.NewReader([]byte(`<html><body/></html>`)), 1<<20); err == nil {
 		t.Error("HTML accepted")
 	}
-	if _, err := Parse(bytes.NewReader([]byte(`<database xmlns="http://example.org/"/>`))); err == nil {
+	if _, err := Parse(bytes.NewReader([]byte(`<database xmlns="http://example.org/"/>`)), 1<<20); err == nil {
 		t.Error("another namespace accepted")
 	}
 }
 
-func TestReadPackage(t *testing.T) {
+type tarEntry struct {
+	name string
+	data io.Reader
+	size int64
+}
+
+func writePackage(t *testing.T, entries ...tarEntry) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	for name, data := range map[string][]byte{"data.gramps": gzipped(t, readFixture(t)), "photos/karl.jpg": []byte("jpeg")} {
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
+	for _, e := range entries {
+		if err := tw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o644, Size: e.size, Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tw.Write(data); err != nil {
+		if _, err := io.CopyN(tw, e.data, e.size); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,11 +109,33 @@ func TestReadPackage(t *testing.T) {
 	if err := gz.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !IsPackage(buf.Bytes()) || IsPackage(gzipped(t, readFixture(t))) {
+	return buf.Bytes()
+}
+
+func bytesEntry(name string, data []byte) tarEntry {
+	return tarEntry{name, bytes.NewReader(data), int64(len(data))}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+var noLimits = Limits{XML: 1 << 30, Total: 1 << 30}
+
+func TestReadPackage(t *testing.T) {
+	pkg := writePackage(t, bytesEntry("photos/karl.jpg", []byte("jpeg")), bytesEntry("data.gramps", gzipped(t, readFixture(t))))
+	if !IsPackage(pkg) || IsPackage(gzipped(t, readFixture(t))) {
 		t.Error("IsPackage")
 	}
+	db, err := ReadPackage(bytes.NewReader(pkg), noLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
 	files := map[string]string{}
-	db, err := ReadPackage(bytes.NewReader(buf.Bytes()), func(name string, r io.Reader) error {
+	err = PackageFiles(bytes.NewReader(pkg), noLimits.Total, func(name string, size int64, r io.Reader) error {
 		data, err := io.ReadAll(r)
 		files[name] = string(data)
 		return err
@@ -114,6 +145,49 @@ func TestReadPackage(t *testing.T) {
 	}
 	if len(db.People) != 4 || len(files) != 1 || files["photos/karl.jpg"] != "jpeg" {
 		t.Errorf("package: %d people, files %v", len(db.People), files)
+	}
+}
+
+func TestPackageBombStopsAtTotal(t *testing.T) {
+	const total = 1 << 20
+	pkg := writePackage(t, tarEntry{"../../etc/x.jpg", zeros{}, 64 << 20}, bytesEntry("data.gramps", gzipped(t, readFixture(t))))
+	if len(pkg) > 1<<20 {
+		t.Fatalf("test package is %d bytes", len(pkg))
+	}
+	var read int64
+	err := PackageFiles(bytes.NewReader(pkg), total, func(name string, size int64, r io.Reader) error {
+		n, err := io.Copy(io.Discard, r)
+		read += n
+		return err
+	})
+	if !errors.Is(err, ErrTooLarge) || read > total {
+		t.Errorf("files: err %v after %d bytes", err, read)
+	}
+	if _, err := ReadPackage(bytes.NewReader(pkg), Limits{XML: total, Total: total}); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("skipping the files: err %v", err)
+	}
+}
+
+func TestXMLBombStopsAtLimit(t *testing.T) {
+	var xml bytes.Buffer
+	gz := gzip.NewWriter(&xml)
+	gz.Write([]byte(`<database><people>`))
+	person := []byte(strings.Repeat(`<person handle="a"><name><first>x</first></name></person>`, 1000))
+	for range 100 {
+		gz.Write(person)
+	}
+	gz.Write([]byte(`</people></database>`))
+	gz.Close()
+	if _, err := Parse(bytes.NewReader(xml.Bytes()), 64<<10); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("gzipped: err %v", err)
+	}
+	db, err := Parse(bytes.NewReader(xml.Bytes()), 8<<20)
+	if err != nil || len(db.People) != 100_000 {
+		t.Errorf("within the limit: err %v", err)
+	}
+	pkg := writePackage(t, bytesEntry("data.gramps", xml.Bytes()))
+	if _, err := ReadPackage(bytes.NewReader(pkg), Limits{XML: 64 << 10, Total: 1 << 30}); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("in a package: err %v", err)
 	}
 }
 

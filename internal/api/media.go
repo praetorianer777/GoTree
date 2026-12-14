@@ -123,7 +123,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnsupportedMediaType, "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM")
 		return
 	}
-	stored, err := s.Files.Save(buffered, s.MaxUpload)
+	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)
 	if errors.Is(err, media.ErrTooLarge) {
 		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the file is larger than %d MB", s.MaxUpload>>20))
 		return
@@ -140,11 +140,17 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	if kind == media.KindImage {
 		s.readImageMeta(&in)
+		if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
+			release()
+			s.removeUnusedFiles(stored.SHA256)
+			writeError(w, http.StatusUnprocessableEntity, media.ErrTooManyPixels.Error())
+			return
+		}
 	}
 	m, created, err := s.Store.CreateMedia(r.Context(), actorFrom(r), in, link)
+	release()
 	if err != nil {
-		// The file may now be unused; it is small to keep and removing it
-		// here could race with an identical upload, so it stays.
+		s.removeUnusedFiles(stored.SHA256)
 		writeStoreError(w, s.Log, err)
 		return
 	}
