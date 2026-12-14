@@ -55,5 +55,20 @@ export function onUpdateReady(listener: () => void) {
 
 /** Activates the waiting version and reloads the page. */
 export function applyUpdate() {
-  void apply?.(true)
+  if (!registration) {
+    void apply?.(true)
+    return
+  }
+  const waiting = registration.waiting
+  // A page the old version never controlled lets the new one take over at
+  // once, so there is nothing left to wait for.
+  if (!waiting) {
+    window.location.reload()
+    return
+  }
+  // A build found by checkForUpdate counts as "external" to workbox-window,
+  // which then skips its own reload, so the page reloads here once the new
+  // version has taken over.
+  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
+  waiting.postMessage({ type: 'SKIP_WAITING' })
 }
