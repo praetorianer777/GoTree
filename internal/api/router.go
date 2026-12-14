@@ -62,8 +62,23 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/auth/setup", s.setup)
 		r.Post("/auth/login", s.login)
 		r.Post("/auth/logout", s.logout)
+		r.Get("/auth/links/{token}", s.accountLink)
+		r.Post("/auth/links/{token}", s.useAccountLink)
 		r.Get("/openapi.json", s.openAPI)
 		s.shareRoutes(r)
+
+		// Accounts and members are managed in the browser only, and work for
+		// users who belong to no tree yet.
+		r.Group(func(r chi.Router) {
+			r.Use(s.authenticate)
+			r.Use(requireBrowserSession)
+			s.accountRoutes(r)
+			s.memberRoutes(r)
+			r.Group(func(r chi.Router) {
+				r.Use(requireAdmin)
+				s.userRoutes(r)
+			})
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireSession)

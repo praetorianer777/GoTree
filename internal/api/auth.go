@@ -37,6 +37,9 @@ type authState struct {
 	SetupRequired bool        `json:"setupRequired"`
 	User          *store.User `json:"user"`
 	Tree          *treeInfo   `json:"tree"`
+	// PasswordChangeRequired is set while the user signs in with a password
+	// an administrator chose; the app asks for a new one first.
+	PasswordChangeRequired bool `json:"passwordChangeRequired"`
 }
 
 func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +52,7 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		if sess, err := s.Store.SessionByToken(r.Context(), c.Value); err == nil {
 			state.User = &sess.User
+			state.PasswordChangeRequired = sess.MustChangePassword
 			if sess.TreeID != 0 {
 				name, err := s.Store.TreeName(r.Context(), sess.TreeID)
 				if err != nil {
@@ -106,6 +110,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
+	if errors.Is(err, store.ErrAccountDisabled) {
+		s.Log.Warn("login to a disabled account", "user", in.Username, "ip", ip)
+		writeError(w, http.StatusForbidden, err.Error())
+		return
+	}
 	if err != nil {
 		writeStoreError(w, s.Log, err)
 		return
@@ -157,10 +166,26 @@ func (s *Server) cookie(r *http.Request, value string, maxAge int) *http.Cookie 
 	}
 }
 
-// requireSession rejects requests without a valid session in a tree. A
-// bearer token stands in for the cookie; failed tokens count against the
-// client address like failed logins.
+// requireSession rejects requests without a valid session in a tree.
 func (s *Server) requireSession(next http.Handler) http.Handler {
+	return s.authenticate(requireTree(next))
+}
+
+// requireTree rejects sessions of users who belong to no tree.
+func requireTree(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sessionFrom(r.Context()).TreeID == 0 {
+			writeError(w, http.StatusForbidden, "you are not a member of any tree")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// authenticate rejects requests without a valid session, with or without a
+// tree. A bearer token stands in for the cookie; failed tokens count
+// against the client address like failed logins.
+func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var sess store.Session
 		var err error
@@ -193,10 +218,6 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 		}
 		if err != nil {
 			writeStoreError(w, s.Log, err)
-			return
-		}
-		if sess.TreeID == 0 {
-			writeError(w, http.StatusForbidden, "you are not a member of any tree")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, sess)))

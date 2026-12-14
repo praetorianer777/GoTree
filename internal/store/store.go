@@ -149,7 +149,7 @@ func (s *Store) logChange(ctx context.Context, q queryer, a Actor, entity string
 	_, err = q.ExecContext(ctx, `
 		INSERT INTO change_log (tree_id, user_id, token_name, entity_type, entity_id, action, before_json, after_json, at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.TreeID, nullID(a.UserID), a.tokenName(), entity, id, action, b, aj, s.now())
+		nullID(a.TreeID), nullID(a.UserID), a.tokenName(), entity, id, action, b, aj, s.now())
 	return err
 }
 

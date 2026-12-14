@@ -434,3 +434,50 @@ func TestLastLoginMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Migration 16 adds account kinds, disabling and account links, and lets
+// change log entries go without a tree; going down drops those entries.
+func TestUserManagementMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO users (id, username, password_hash, kind, created_at, updated_at) VALUES (1, 'app', '', 'service', '', '')`,
+		`INSERT INTO account_links (user_id, token_hash, purpose, created_at, expires_at) VALUES (1, x'01', 'invite', '', '')`,
+		`INSERT INTO change_log (tree_id, entity_type, entity_id, action, at) VALUES (1, 'person', 1, 'create', ''), (NULL, 'user', 1, 'create', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for _, q := range []string{
+		`UPDATE users SET kind = 'robot'`,
+		`INSERT INTO account_links (user_id, token_hash, purpose, created_at, expires_at) VALUES (1, x'02', 'invite', '', '')`,
+		`UPDATE account_links SET purpose = 'other'`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err == nil {
+			t.Errorf("accepted: %s", q)
+		}
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 15); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM change_log`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("change log after down: %d, %v", n, err)
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM change_log WHERE tree_id = 1`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("change log after up: %d, %v", n, err)
+	}
+}

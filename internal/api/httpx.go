@@ -34,7 +34,10 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 // is logged and reported as a 500 without details.
 func writeStoreError(w http.ResponseWriter, log *slog.Logger, err error) {
 	var ve *store.ValidationError
+	var re *store.RuleError
 	switch {
+	case errors.As(err, &re):
+		writeError(w, http.StatusConflict, re.Error())
 	case errors.As(err, &ve):
 		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: ve.Fields})
 	case errors.Is(err, store.ErrNotFound):

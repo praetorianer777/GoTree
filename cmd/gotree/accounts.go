@@ -66,6 +66,9 @@ func (c cli) runResetPassword(args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
+	if u.Kind != store.UserKindPerson {
+		return c.fail(fmt.Errorf("%s is a service account, which has no password; it works only with API tokens", u.Username))
+	}
 
 	password, err := c.newPassword(u.Username, *fromStdin)
 	if err != nil {
@@ -75,6 +78,9 @@ func (c cli) runResetPassword(args []string) int {
 		return c.fail(err)
 	}
 	fmt.Fprintf(c.stdout, "Changed the password of %s and signed them out everywhere.\n", u.Username)
+	if full, err := st.GetUser(ctx, u.ID); err == nil && full.DisabledAt != nil {
+		fmt.Fprintf(c.stdout, "Note: the account is disabled; an administrator can enable it under Settings → Users.\n")
+	}
 	if *admin && u.Role != store.UserRoleAdmin {
 		if err := st.SetUserRole(ctx, u.ID, store.UserRoleAdmin); err != nil {
 			return c.fail(err)
@@ -146,9 +152,9 @@ func (c cli) runUsers(args []string) int {
 		return c.fail(err)
 	}
 	w := tabwriter.NewWriter(c.stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "USERNAME\tNAME\tROLE\tLAST SIGN-IN")
+	fmt.Fprintln(w, "USERNAME\tNAME\tKIND\tROLE\tSTATUS\tLAST SIGN-IN")
 	for _, u := range users {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", u.Username, orDash(u.DisplayName), u.Role, signInTime(u.LastLoginAt))
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", u.Username, orDash(u.DisplayName), u.Kind, u.Role, status(u), signInTime(u.LastLoginAt))
 	}
 	if err := w.Flush(); err != nil {
 		return c.fail(err)
@@ -211,6 +217,19 @@ func openStore(ctx context.Context, dataDir string) (*store.Store, func(), error
 		return nil, nil, err
 	}
 	return store.New(conn), func() { _ = conn.Close() }, nil
+}
+
+func status(u store.UserSummary) string {
+	switch {
+	case u.DisabledAt != nil:
+		return "disabled"
+	case u.PendingLink != nil && u.PendingLink.Purpose == store.LinkInvite:
+		return "invited"
+	case u.PendingLink != nil:
+		return "reset pending"
+	default:
+		return "active"
+	}
 }
 
 func signInTime(at *string) string {
