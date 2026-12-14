@@ -7,6 +7,7 @@ import { ApiError } from '../api/client'
 import { shareApi } from '../api/endpoints'
 import type { Family, PersonRef, ShareInfo } from '../api/types'
 import { SelectField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { ModeSwitch } from '../components/Appearance'
 import { LanguageLinks } from '../components/Language'
@@ -151,7 +152,7 @@ function ShareHome({ info, token }: { info: ShareInfo; token: string }) {
   const api = shareApi(token)
   const startName = info.root ? fullName(info.root) : null
   return (
-    <div className="max-w-3xl space-y-6">
+    <Page width="text" className="space-y-6">
       <PageHeading title={info.treeName}>{info.treeName}</PageHeading>
       <PrivacyNote info={info} />
       {info.startId !== null && (
@@ -162,7 +163,7 @@ function ShareHome({ info, token }: { info: ShareInfo; token: string }) {
         </p>
       )}
       <OnThisDay queryKey={['share', token]} load={api.onThisDay} />
-    </div>
+    </Page>
   )
 }
 
@@ -177,7 +178,7 @@ function SharePeople({ token }: { token: string }) {
   })
   const items = list.data?.items ?? []
   return (
-    <div className="max-w-3xl space-y-5">
+    <Page width="text" className="space-y-5">
       <PageHeading title={t('share.people')}>{t('share.people')}</PageHeading>
       <search>
         <label htmlFor="share-search" className="block text-sm font-medium">
@@ -216,7 +217,7 @@ function SharePeople({ token }: { token: string }) {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   )
 }
 
@@ -260,7 +261,7 @@ function SharePerson({ token }: { token: string }) {
   const others = (f: Family) => (f.partner1?.id === p.id ? f.partner2 : f.partner1)
 
   return (
-    <article className="max-w-3xl space-y-8">
+    <Page width="text" as="article" className="space-y-8">
       <header className="space-y-2">
         <PageHeading title={name}>{name}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">
@@ -351,7 +352,7 @@ function SharePerson({ token }: { token: string }) {
           <p className="whitespace-pre-line">{p.notes}</p>
         </section>
       )}
-    </article>
+    </Page>
   )
 }
 
@@ -421,7 +422,7 @@ function ShareTree({ token, startId }: { token: string; startId: number | null }
   const title = root ? t('tree.titleFor', { name: fullName(root) ?? t('person.unknown') }) : t('share.tree')
 
   return (
-    <div className="space-y-4">
+    <Page width="full" className="space-y-4">
       <PageHeading title={title}>{title}</PageHeading>
       <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
         <SelectField label={t('tree.view')} value={view} onChange={(e) => set('view', e.target.value)}>
@@ -460,6 +461,6 @@ function ShareTree({ token, startId }: { token: string; startId: number | null }
         ) : (
           <TreeList index={index} view={view} generations={generations} bloodOnly={false} />
         ))}
-    </div>
+    </Page>
   )
 }

@@ -10,6 +10,7 @@ import { Choice } from '../components/Choice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
 import { Form } from '../components/Form'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
 import { fullName } from '../lib/people'
@@ -36,7 +37,7 @@ export function SharingPage() {
   const ownerOnly = links.error instanceof ApiError && links.error.status === 403
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <Page width="text" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.sharing')}>{t('nav.sharing')}</PageHeading>
         {!ownerOnly && <Button onClick={() => setCreating(true)}>+ {t('sharing.new')}</Button>}
@@ -102,7 +103,7 @@ export function SharingPage() {
         onConfirm={() => revoking && revoke.mutate(revoking.id)}
         onClose={() => setRevoking(null)}
       />
-    </div>
+    </Page>
   )
 }
 

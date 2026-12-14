@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { getPerson, getRelationship } from '../api/endpoints'
 import type { PersonDetail, PersonRef, RelationshipReport } from '../api/types'
 import { Button } from '../components/Button'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { fullName, lifespan } from '../lib/people'
 import { PersonPicker } from '../people/PersonPicker'
@@ -55,7 +56,7 @@ export function RelationshipPage() {
   })
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <Page width="text" className="space-y-6">
       <div className="space-y-3">
         <PageHeading title={t('relationship.title')}>{t('relationship.title')}</PageHeading>
         <p className="text-slate-700 dark:text-slate-300">{t('relationship.intro')}</p>
@@ -77,7 +78,7 @@ export function RelationshipPage() {
         {rel.data && !rel.isFetching && <Sentence rep={rel.data} />}
       </div>
       {rel.data && !rel.isFetching && <Details rep={rel.data} />}
-    </div>
+    </Page>
   )
 }
 

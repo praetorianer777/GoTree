@@ -20,6 +20,7 @@ import type { Media, MediaLink, MediaRegion, PersonRef } from '../api/types'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { TextAreaField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
 import { ImmichUnavailable, LinkedMediaNote } from '../immich/LinkedMedia'
@@ -82,7 +83,7 @@ function MediaView({ media: m }: { media: Media }) {
   const people = m.links.filter((l) => l.entityType === 'person' && l.personId !== null)
 
   return (
-    <article className="max-w-5xl space-y-6">
+    <Page width="media" as="article" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeading title={title}>{title}</PageHeading>
         <div className="flex flex-wrap gap-2">
@@ -239,7 +240,7 @@ function MediaView({ media: m }: { media: Media }) {
           defaultDescription={title}
         />
       )}
-    </article>
+    </Page>
   )
 }
 

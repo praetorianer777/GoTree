@@ -6,6 +6,7 @@ import { getAuthState } from '../api/client'
 import { getTree, listPersons } from '../api/endpoints'
 import type { PersonRef } from '../api/types'
 import { SelectField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { fullName } from '../lib/people'
 import { PersonPicker } from '../people/PersonPicker'
@@ -120,15 +121,15 @@ export function TreePage() {
 
   if (rootId === null && !fallback.isPending) {
     return (
-      <div className="max-w-3xl space-y-4">
+      <Page width="text" className="space-y-4">
         <PageHeading title={t('nav.tree')}>{t('nav.tree')}</PageHeading>
         <p>{t('tree.empty')}</p>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="space-y-4">
+    <Page width="full" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={title}>{title}</PageHeading>
         {rootId !== null && (
@@ -229,7 +230,9 @@ export function TreePage() {
       </p>
 
       {index && layout && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+        // The side column is there only while a person is open, so the canvas
+        // fills the width otherwise.
+        <div className={['grid gap-4', selected ? 'lg:grid-cols-[1fr_20rem]' : ''].join(' ')}>
           {mode === 'chart' ? (
             <div className="h-[65dvh] min-h-[420px] overflow-hidden rounded-xl bg-surface shadow-sm border border-slate-200 md:h-[calc(100dvh-20rem)] dark:border-slate-800">
               <TreeCanvas
@@ -250,6 +253,6 @@ export function TreePage() {
           )}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

@@ -7,6 +7,7 @@ import { deleteSource, getSource } from '../api/endpoints'
 import type { CitationLink } from '../api/types'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { qualityKey } from '../sources/quality'
 import { SourceDialog } from '../sources/SourceDialog'
@@ -46,7 +47,7 @@ export function SourcePage() {
   ).filter(([, v]) => v)
 
   return (
-    <article className="max-w-3xl space-y-6">
+    <Page width="text" as="article" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeading title={s.title}>{s.title}</PageHeading>
         <div className="flex gap-2">
@@ -113,7 +114,7 @@ export function SourcePage() {
         onConfirm={() => remove.mutate()}
         onClose={() => setDeleting(false)}
       />
-    </article>
+    </Page>
   )
 }
 

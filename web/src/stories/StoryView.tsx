@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Story } from '../api/types'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { fullName } from '../lib/people'
 import { usePersonHref } from '../lib/personHref'
@@ -21,7 +22,7 @@ export function StoryView({ story: s, actions, children }: Props) {
   const { t } = useTranslation()
   const href = usePersonHref()
   return (
-    <article className="max-w-3xl space-y-8">
+    <Page width="text" as="article" className="space-y-8">
       <header className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -68,7 +69,7 @@ export function StoryView({ story: s, actions, children }: Props) {
           </ul>
         </StorySection>
       )}
-    </article>
+    </Page>
   )
 }
 

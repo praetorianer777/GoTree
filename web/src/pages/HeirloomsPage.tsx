@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { listHeirlooms, thumbUrl } from '../api/endpoints'
 import { Button } from '../components/Button'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { HeirloomDialog } from '../heirlooms/HeirloomDialog'
 import { useDebounced } from '../hooks/useDebounced'
@@ -20,7 +21,7 @@ export function HeirloomsPage() {
   const items = list.data ?? []
 
   return (
-    <div className="@container max-w-3xl space-y-5 xl:max-w-[100rem]">
+    <Page width="list" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title={t('nav.heirlooms')}>{t('nav.heirlooms')}</PageHeading>
         <Button onClick={() => setCreating(true)}>+ {t('heirloom.new')}</Button>
@@ -78,6 +79,6 @@ export function HeirloomsPage() {
         </ul>
       )}
       {creating && <HeirloomDialog onClose={() => setCreating(false)} onSaved={(h) => navigate(`/heirlooms/${h.id}`)} />}
-    </div>
+    </Page>
   )
 }

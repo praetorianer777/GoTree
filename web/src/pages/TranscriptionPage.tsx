@@ -26,6 +26,7 @@ import type {
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SelectField, TextAreaField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
 import { fullName, lifespan } from '../lib/people'
@@ -140,7 +141,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
 
   if (applied) {
     return (
-      <div className="max-w-3xl space-y-4">
+      <Page width="text" className="space-y-4">
         <PageHeading title={heading}>{heading}</PageHeading>
         <p role="status" className="font-medium text-green-800 dark:text-green-300">
           {t('transcribe.appliedMessage', {
@@ -168,12 +169,12 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
         <Link to="/transcribe" className="inline-flex min-h-control items-center underline">
           {t('transcribe.list')}
         </Link>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <Page width="text" className="space-y-8">
       <PageHeading title={heading}>{heading}</PageHeading>
       <form
         onSubmit={(e) => {
@@ -325,7 +326,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
         onConfirm={() => remove.mutate()}
         onClose={() => setConfirmDelete(false)}
       />
-    </div>
+    </Page>
   )
 }
 

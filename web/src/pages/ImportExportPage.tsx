@@ -5,6 +5,7 @@ import { ApiError, getAuthState } from '../api/client'
 import { importGedcom, importGramps, listPersons } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { ExportSection } from '../transfer/ExportSection'
 import { ImportReportView } from '../transfer/ImportReportView'
@@ -12,12 +13,12 @@ import { ImportReportView } from '../transfer/ImportReportView'
 export function ImportExportPage() {
   const { t } = useTranslation()
   return (
-    <div className="max-w-3xl space-y-8">
+    <Page width="text" className="space-y-8">
       <PageHeading title={t('nav.importExport')}>{t('nav.importExport')}</PageHeading>
       <ExportSection />
       <ImportSection />
       <BackupSection />
-    </div>
+    </Page>
   )
 }
 

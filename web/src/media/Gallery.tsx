@@ -21,7 +21,7 @@ export function Gallery({ owner }: { owner: MediaOwner | null }) {
   // person page.
   return (
     <div className="@container">
-      <ul className="grid grid-cols-3 gap-2 @sm:grid-cols-4 @2xl:grid-cols-6 @5xl:grid-cols-8 @7xl:grid-cols-10">
+      <ul className="grid grid-cols-3 gap-2 @sm:grid-cols-4 @2xl:grid-cols-6 @5xl:grid-cols-8 @7xl:grid-cols-10 @[112rem]:grid-cols-12">
         {media.data.map((m) => (
           <li key={m.id}>
             <MediaTile media={m} />

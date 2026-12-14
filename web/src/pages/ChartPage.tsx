@@ -10,6 +10,7 @@ import { chartThemes, type ChartThemeName } from '../chart/themes'
 import { fitChart, MIN_READABLE_PT, type Orientation, type PaperName, papers } from '../chart/paper'
 import { Button } from '../components/Button'
 import { SelectField } from '../components/Field'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { TextField } from '../components/TextField'
 import { fullName } from '../lib/people'
@@ -105,7 +106,7 @@ export function ChartPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <Page width="full" className="space-y-6">
       {fit && <style>{`@page { size: ${fit.paperW}mm ${fit.paperH}mm; margin: 0 }`}</style>}
       <div className="max-w-4xl space-y-4 print:hidden">
         <PageHeading title={t('chart.title')}>{t('chart.title')}</PageHeading>
@@ -260,6 +261,6 @@ export function ChartPage() {
           />
         </div>
       )}
-    </div>
+    </Page>
   )
 }

@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { deleteHeirloom, getHeirloom } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { custodyPeriod } from '../heirlooms/custodyText'
 import { HeirloomDialog } from '../heirlooms/HeirloomDialog'
@@ -43,7 +44,7 @@ export function HeirloomPage() {
   ].filter(([, v]) => v)
 
   return (
-    <article className="max-w-3xl space-y-8">
+    <Page width="text" as="article" className="space-y-8">
       <header className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -135,7 +136,7 @@ export function HeirloomPage() {
         onConfirm={() => remove.mutate()}
         onClose={() => setConfirmDelete(false)}
       />
-    </article>
+    </Page>
   )
 }
 

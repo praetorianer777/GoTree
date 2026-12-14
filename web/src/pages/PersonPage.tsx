@@ -7,6 +7,7 @@ import { deletePerson, getChecks, getPerson } from '../api/endpoints'
 import type { ChildRelation, Family, PersonDetail, PersonRef, Relation } from '../api/types'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
 import { useShortcuts } from '../hooks/useShortcuts'
 import { fullName, lifespan } from '../lib/people'
@@ -81,7 +82,7 @@ export function PersonPage() {
   return (
     // Two columns from xl up, facts on the left and media and notes on the
     // right; below that the columns stack in the same order as before.
-    <article className="max-w-4xl space-y-8 xl:max-w-[88rem]">
+    <Page width="person" as="article" className="space-y-8">
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-4">
@@ -290,7 +291,7 @@ export function PersonPage() {
         <EventDialog open onClose={close} owner={open.owner} event={open.item?.event} />
       )}
       {open?.kind === 'family' && <FamilyDialog open onClose={close} family={open.family} />}
-    </article>
+    </Page>
   )
 }
 
