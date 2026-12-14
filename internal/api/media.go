@@ -31,6 +31,7 @@ func (s *Server) mediaRoutes(r chi.Router) {
 		r.Post("/{id}/regions", s.addRegion)
 		r.Put("/regions/{regionID}", s.updateRegion)
 		r.Delete("/regions/{regionID}", s.deleteRegion)
+		s.segmentRoutes(r)
 	})
 	r.Put("/persons/{id}/portrait", s.setPortrait)
 }
@@ -45,14 +46,34 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if v := q.Get("voiceOf"); v != "" {
+		personID, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "voiceOf must be a person id")
+			return
+		}
+		list, err := s.Store.ListVoices(r.Context(), actorFrom(r), personID)
+		s.respond(w, http.StatusOK, list, err)
+		return
+	}
 	list, err := s.Store.ListMedia(r.Context(), actorFrom(r), q.Get("entityType"), entityID, queryInt(r, "limit", 100), queryInt(r, "offset", 0))
 	s.respond(w, http.StatusOK, list, err)
 }
 
 // uploadMedia streams one file ("file" part of a multipart form) to disk,
 // identifies it from its content and reads its photo metadata. An
-// optional ?entityType=&entityId= links it in the same step.
+// optional ?entityType=&entityId= links it in the same step, ?voiceOf=
+// records whose voice a recording keeps.
 func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
+	var voiceOf *int64
+	if v := r.URL.Query().Get("voiceOf"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "voiceOf must be a person id")
+			return
+		}
+		voiceOf = &id
+	}
 	var link *store.MediaLinkInput
 	if t := r.URL.Query().Get("entityType"); t != "" {
 		id, err := strconv.ParseInt(r.URL.Query().Get("entityId"), 10, 64)
@@ -107,7 +128,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 
 	in := store.NewMedia{
 		SHA256: stored.SHA256, Mime: mimeType, Kind: string(kind), Size: stored.Size,
-		OriginalName: filepath.Base(part.FileName()), Orientation: 1,
+		OriginalName: filepath.Base(part.FileName()), Orientation: 1, VoiceOf: voiceOf,
 	}
 	if kind == media.KindImage {
 		s.readImageMeta(&in)

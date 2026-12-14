@@ -336,3 +336,59 @@ func TestStoryExternalIDMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Migration 14 adds the timed transcript and voices of recordings; going
+// down drops them and keeps the recordings.
+func TestMediaSegmentsMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for _, q := range []string{
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO persons (id, tree_id, created_at, updated_at) VALUES (1, 1, '', '')`,
+		`INSERT INTO media (id, tree_id, sha256, mime, kind, size, created_at, updated_at) VALUES (1, 1, printf('%064d', 0), 'audio/webm', 'audio', 1, '', '')`,
+		`INSERT INTO media_segments (media_id, idx, start_ms, end_ms, text, speaker_person_id) VALUES (1, 0, 0, 1000, 'Hello', 1)`,
+		`INSERT INTO media_voices (media_id, person_id) VALUES (1, 1)`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for _, q := range []string{
+		`INSERT INTO media_segments (media_id, idx, start_ms, end_ms, text) VALUES (1, 1, 2000, 1000, 'backwards')`,
+		`INSERT INTO media_segments (media_id, idx, start_ms, end_ms, text) VALUES (1, 2, 0, 1000, '')`,
+		`INSERT INTO media_segments (media_id, idx, start_ms, end_ms, text) VALUES (1, 0, 0, 1000, 'same index')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err == nil {
+			t.Errorf("accepted: %s", q)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, `DELETE FROM persons WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var speaker sql.NullInt64
+	var voices int
+	if err := conn.QueryRowContext(ctx, `SELECT speaker_person_id, (SELECT count(*) FROM media_voices) FROM media_segments`).Scan(&speaker, &voices); err != nil || speaker.Valid || voices != 0 {
+		t.Errorf("after deleting the speaker: %v, %d voices, %v", speaker, voices, err)
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 13); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(ctx, `SELECT 1 FROM media_segments`); err == nil {
+		t.Error("media_segments survived the down migration")
+	}
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM media`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("media after down: %d, %v", n, err)
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+}
