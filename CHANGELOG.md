@@ -7,6 +7,28 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Tree chart: family junctions can be reached by keyboard. Tab goes from the person in focus on
+  to their families (their own and their parents'), each named like "Family of A and B" or "Family
+  of A, other parent unknown", and focusing one highlights its lines as hovering does. Arrow keys
+  lead from a junction to the nearest person in that direction (#90).
+- The heirloom list now returns `photoStorage` alongside `photoId` (#90).
+
+### Changed
+
+- A new version of GoTree is announced by a banner at the top that stays until you choose Reload
+  or Later; Later leaves a small "Update available" button. GoTree never reloads on its own, and
+  asks again before reloading over typed input that has not been saved. New builds are found on
+  in-app navigation, when the tab becomes visible again and hourly, without a manual hard
+  reload (#90).
+
+### Fixed
+
+- While Immich is unreachable, linked photos in the heirloom list and the face-tag list on a
+  photo's page show the "Not available in Immich right now" placeholder instead of a broken
+  image (#90).
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
