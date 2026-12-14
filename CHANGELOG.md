@@ -68,6 +68,27 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Place names on the migration map are shown as text: markup in a name (from an editor, an API
+  token or an imported GEDCOM or Gramps file) ran as script for whoever hovered the marker (#99).
+- The app is served with a Content-Security-Policy that allows scripts only from GoTree itself,
+  map tiles from OpenStreetMap and nothing in frames (#99).
+- Over HTTPS, directly or behind a proxy that sends `X-Forwarded-Proto: https`, responses carry
+  `Strict-Transport-Security` for a year (#99).
+- Logging out clears the browser's cache for GoTree (`Clear-Site-Data: "cache"`), so photos and
+  documents cannot be reopened from it at a shared computer (#99).
+- Images over 150 megapixels are refused on upload and never decoded for thumbnails, so a small
+  file claiming a huge size cannot exhaust the memory; concurrent requests for the same thumbnail
+  share one render (#100).
+- Gramps imports have a budget for what they unpack: twice the upload limit of Gramps XML, and the
+  whole package and media archive to twice the import upload limit, skipped files included. Only
+  media files the XML refers to are written to disk, each at most the upload limit (#100).
+- A GEDCOM file inside a zip larger than the upload limit is refused with 413 instead of being read
+  up to 1 GB and silently cut off (#100).
+- Rejected uploads and failed imports no longer leave their files behind in the media store (#100).
+- A lone carriage return in a value can no longer start a new line in a GEDCOM export and so inject
+  records (#100).
+- Request bodies get a read deadline that moves with their progress (a minute, plus a second per KiB
+  received), and idle keep-alive connections close after two minutes (#100).
 - The login throttle counts failures per client address and per username, and a successful sign-in
   clears only that username's failures from that address; before, signing in to any account reset
   the address and allowed unlimited guessing against others. Attempts are reserved before the

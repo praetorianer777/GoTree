@@ -107,3 +107,29 @@ func TestEscapeKeepsCalendars(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestWriteCarriageReturnsCannotInjectRecords(t *testing.T) {
+	for _, v7 := range []bool{false, true} {
+		recs := []*Node{{Tag: "HEAD"}, {Xref: "I1", Tag: "INDI", Children: []*Node{
+			{Tag: "NAME", Value: "Anna /X/\r0 @I99@ INDI\r1 NAME Injected /Person/"},
+			{Tag: "NOTE", Value: "a\r\nb"},
+		}}}
+		out := write(t, recs, v7)
+		if strings.Contains(out, "\r") {
+			t.Fatalf("v7=%v: output keeps a CR: %q", v7, out)
+		}
+		d, err := Parse([]byte(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Records) != 1 || d.Records[0].Xref != "I1" {
+			t.Fatalf("v7=%v: records = %v, want only I1", v7, d.Records)
+		}
+		if got := d.Records[0].Text("NAME"); got != "Anna /X/\n0 @I99@ INDI\n1 NAME Injected /Person/" {
+			t.Errorf("v7=%v: NAME = %q", v7, got)
+		}
+		if got := d.Records[0].Text("NOTE"); got != "a\nb" {
+			t.Errorf("v7=%v: NOTE = %q", v7, got)
+		}
+	}
+}

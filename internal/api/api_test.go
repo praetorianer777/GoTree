@@ -133,6 +133,51 @@ func TestSPA(t *testing.T) {
 	}
 }
 
+func TestContentSecurityPolicy(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	for _, path := range []string{"/", "/map", "/share/abc"} {
+		resp, _ := get(t, ts.URL+path)
+		csp := resp.Header.Get("Content-Security-Policy")
+		for _, want := range []string{"script-src 'self';", "https://tile.openstreetmap.org", "media-src 'self' blob:", "frame-ancestors 'none'", "object-src 'none'"} {
+			if !strings.Contains(csp, want) {
+				t.Errorf("%s: Content-Security-Policy %q lacks %q", path, csp, want)
+			}
+		}
+		if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
+			t.Errorf("%s: scripts must not be allowed inline: %q", path, csp)
+		}
+	}
+}
+
+func TestStrictTransportSecurity(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	resp, _ := get(t, ts.URL+"/")
+	if hsts := resp.Header.Get("Strict-Transport-Security"); hsts != "" {
+		t.Errorf("plain HTTP must not pin HTTPS, got %q", hsts)
+	}
+	req, err := http.NewRequest("GET", ts.URL+"/api/health", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Forwarded-Proto", "https")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if hsts := resp.Header.Get("Strict-Transport-Security"); !strings.Contains(hsts, "max-age=") {
+		t.Errorf("behind a TLS proxy, got Strict-Transport-Security %q", hsts)
+	}
+}
+
+func TestLogoutClearsCache(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	resp := newClient(t, ts).raw("POST", "/api/auth/logout")
+	if got := resp.Header.Get("Clear-Site-Data"); got != `"cache"` {
+		t.Errorf("Clear-Site-Data %q, want \"cache\"", got)
+	}
+}
+
 func TestManifestContentType(t *testing.T) {
 	ts := newServer(t, builtFrontend)
 	resp, _ := get(t, ts.URL+"/manifest.webmanifest")

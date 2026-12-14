@@ -51,6 +51,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	r := chi.NewRouter()
+	r.Use(bodyDeadline)
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
 
@@ -156,6 +157,11 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			// No includeSubDomains: other services on sibling hosts of a
+			// self-hosted instance may still need plain HTTP.
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

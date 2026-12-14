@@ -16,7 +16,7 @@ func grampsFixture(t *testing.T) *gramps.Database {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	db, err := gramps.Parse(f)
+	db, err := gramps.Parse(f, 1<<30)
 	if err != nil {
 		t.Fatal(err)
 	}

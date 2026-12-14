@@ -99,7 +99,11 @@ func run(log *slog.Logger) error {
 			Log:            log,
 			TrustedProxies: cfg.TrustedProxies,
 		}).Handler(),
+		// No ReadTimeout or WriteTimeout: they would cut off large uploads,
+		// imports, backups and streamed audio. Request bodies get a deadline
+		// that moves with their progress instead (see the api package).
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	errc := make(chan error, 1)
