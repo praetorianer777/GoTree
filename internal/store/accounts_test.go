@@ -176,9 +176,9 @@ func TestResetUserPassword(t *testing.T) {
 	ada := mustCreateUser(t, s, admin, NewUserInput{Username: "ada", Password: password, TreeRole: RoleEditor}).User
 	token := login(t, s, "ada", password)
 
-	link, err := s.ResetUserPassword(ctx, admin, ada.ID, ResetInput{Link: true})
-	if err != nil || link == nil || link.Purpose != LinkReset {
-		t.Fatalf("link %+v, %v", link, err)
+	out, err := s.ResetUserPassword(ctx, admin, ada.ID, ResetInput{Link: true})
+	if err != nil || out.Link == nil || out.Link.Purpose != LinkReset {
+		t.Fatalf("link %+v, %v", out, err)
 	}
 	if _, err := s.SessionByToken(ctx, token); !errors.Is(err, ErrNotFound) {
 		t.Error("session survived the reset")
@@ -188,8 +188,8 @@ func TestResetUserPassword(t *testing.T) {
 	}
 
 	temp := newPassword(t)
-	if link, err := s.ResetUserPassword(ctx, admin, ada.ID, ResetInput{Password: temp}); err != nil || link != nil {
-		t.Fatalf("temporary: %v, %v", link, err)
+	if out, err := s.ResetUserPassword(ctx, admin, ada.ID, ResetInput{Password: temp}); err != nil || out.Link != nil {
+		t.Fatalf("temporary: %v, %v", out, err)
 	}
 	if _, err := s.AccountLinkInfo(ctx, "anything"); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
@@ -381,7 +381,7 @@ func TestServiceAccount(t *testing.T) {
 	if _, err := s.ResetUserPassword(ctx, admin, svc.ID, ResetInput{Link: true}); !errors.Is(err, ErrServiceAccount) {
 		t.Errorf("reset link: %v", err)
 	}
-	if err := s.SetPassword(ctx, svc.ID, newPassword(t)); !errors.Is(err, ErrServiceAccount) {
+	if _, err := s.SetPassword(ctx, svc.ID, newPassword(t)); !errors.Is(err, ErrServiceAccount) {
 		t.Errorf("set password: %v", err)
 	}
 	if _, err := s.UpdateUser(ctx, admin, svc.ID, UserPatch{Role: ptr(UserRoleAdmin)}); err == nil {
@@ -489,7 +489,7 @@ func TestAccount(t *testing.T) {
 	}
 
 	newPw := newPassword(t)
-	if err := s.SetPassword(ctx, ada.ID, newPw); err != nil {
+	if _, err := s.SetPassword(ctx, ada.ID, newPw); err != nil {
 		t.Fatal(err)
 	}
 	here = login(t, s, "ada", newPw)

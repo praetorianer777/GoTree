@@ -17,10 +17,16 @@ Create a token under **Settings → API tokens** in the web app:
 - **Permissions**: the scopes the token has, whether it sees private data, and whether it may change
   only what it created itself; see [Scopes](#scopes). The presets cover the common cases.
 - **Works until** (optional): the token stops working after that day (UTC).
+- **Your password**: asked again, because a token outlives the session it was made in.
 
 A token is bound to the tree it was created in. It is shown once, right after creation; GoTree keeps
 only a SHA-256 hash of it. Tokens start with `gotree_`, so they are easy to spot if one ends up in a
 log or a repository. Revoke a token in the same place; it stops working immediately.
+
+Changing your own password keeps your tokens working; **Settings → Account** offers to revoke
+them all. When an administrator resets your password, or it is reset with `gotree reset-password`,
+all your tokens are revoked. Administrators see everyone's tokens under **Settings → Users** and can
+revoke them there.
 
 Send the token in the `Authorization` header:
 

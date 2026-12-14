@@ -1282,7 +1282,9 @@
     "expires": "works until {{date}}",
     "noExpiry": "no end date",
     "lastUsed": "last used {{date}}",
-    "neverUsed": "not used yet"
+    "neverUsed": "not used yet",
+    "password": "Your password",
+    "passwordHint": "A token keeps working after you sign out, so GoTree asks for your password once more."
   },
   "tokenScopes": {
     "legend": "Permissions",
@@ -1460,7 +1462,16 @@
     "otherSessions_other": "You are also signed in on {{count}} other browsers or devices.",
     "signOutOthers": "Sign out everywhere else",
     "signedOut_one": "Signed out of {{count}} other session.",
-    "signedOut_other": "Signed out of {{count}} other sessions."
+    "signedOut_other": "Signed out of {{count}} other sessions.",
+    "passwordChangedTokens": "Your password was changed. Your API tokens still work; revoke them below if someone else may know your old password.",
+    "activeTokens_zero": "You have no API tokens that still work.",
+    "activeTokens_one": "{{count}} of your API tokens still works, in this or another tree.",
+    "activeTokens_other": "{{count}} of your API tokens still work, in this or another tree.",
+    "revokeTokens": "Revoke all my API tokens",
+    "revokeTokensTitle": "Revoke all API tokens",
+    "revokeTokensConfirm": "Revoke all your API tokens in every tree? Scripts and apps using them lose access immediately. This cannot be undone.",
+    "revokedTokens_one": "Revoked {{count}} API token.",
+    "revokedTokens_other": "Revoked {{count}} API tokens."
   },
   "setPassword": {
     "inviteTitle": "Welcome to GoTree",
@@ -1535,7 +1546,7 @@
     "howLink": "Send a reset link",
     "howLinkHint": "Their old password stops working now; they choose a new one with the link, which works once and for 72 hours.",
     "howPassword": "Set a temporary password",
-    "howPasswordHint": "Tell it to them in person. They choose their own after signing in.",
+    "howPasswordHint": "Tell it to them in person. They have to choose their own after signing in; it stops working after 72 hours.",
     "temporaryPassword": "Temporary password",
     "accessTo": "Access to {{tree}}",
     "noAccess": "None",
@@ -1544,7 +1555,7 @@
     "selfAdminHint": "If you give this up, another administrator has to give it back.",
     "editTitle": "Edit {{name}}",
     "resetTitle": "Reset the password of {{name}}",
-    "resetIntro": "They are signed out everywhere. Their API tokens keep working.",
+    "resetIntro": "They are signed out everywhere, and their API tokens are revoked.",
     "inviteReady": "Invitation for {{name}}",
     "resetReady": "Reset link for {{name}}",
     "linkHint": "Send this link to them, e.g. by message. It works once, until {{date}}. GoTree keeps only a fingerprint of it, so it cannot be shown again; you can create a new one at any time.",
@@ -1554,7 +1565,11 @@
     "tokensIntro": "The app uses one of these tokens. A token works in one tree and never does more than the account's role there allows.",
     "tokensNeedTree": "Add the account to a tree first; a token works in one tree.",
     "tokenNameHint": "Where it is used, e.g. “Phone”. Changes made with it show the account and this name.",
-    "tokenTree": "Tree"
+    "tokenTree": "Tree",
+    "personTokensIntro": "Tokens {{name}} created for scripts and apps. Only they can create new ones; you can revoke them. Resetting the password revokes all of them.",
+    "noTokens": "No API tokens.",
+    "resetDone_one": "The password was reset and {{count}} API token revoked.",
+    "resetDone_other": "The password was reset and {{count}} API tokens revoked."
   },
   "serverError": {
     "required": "is required",
@@ -1685,7 +1700,9 @@
     "currentPassword": "is not your current password",
     "samePassword": "must differ from the current password",
     "accountNotMember": "the account is not a member of this tree",
-    "accountViewOnly": "the account can only view this tree, so the token can only read"
+    "accountViewOnly": "the account can only view this tree, so the token can only read",
+    "passwordChangeRequired": "choose a new password first",
+    "passwordExpired": "this temporary password has expired; ask an administrator for a new one"
   },
   "voice": {
     "voices": "Voices",

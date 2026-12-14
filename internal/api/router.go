@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -28,6 +29,9 @@ type Server struct {
 	Log      *slog.Logger
 	// Immich makes the Immich client; nil means the real one.
 	Immich ImmichFactory
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
+	// names the client; see clientIP.
+	TrustedProxies []netip.Prefix
 
 	throttle      *loginThrottle
 	tokenThrottle *loginThrottle

@@ -22,12 +22,36 @@ func (s *Server) listAPITokens(w http.ResponseWriter, r *http.Request) {
 	s.respond(w, http.StatusOK, list, err)
 }
 
+// newAPIToken is a token request with the user's password: a token
+// outlives the session, so a hijacked session must not be able to mint one.
+type newAPIToken struct {
+	store.APITokenInput
+	CurrentPassword string `json:"currentPassword"`
+}
+
 func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
-	var in store.APITokenInput
+	var in newAPIToken
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := s.Store.CreateAPIToken(r.Context(), actorFrom(r), in)
+	user := sessionFrom(r.Context()).User
+	try, ok := s.throttle.reserve(s.clientIP(r), user.Username)
+	if !ok {
+		tooManyAttempts(w)
+		return
+	}
+	match, err := s.Store.CheckPassword(r.Context(), user.ID, in.CurrentPassword)
+	if err != nil {
+		try.release()
+		writeStoreError(w, s.Log, err)
+		return
+	}
+	if !match {
+		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: map[string]string{"currentPassword": "is not your current password"}})
+		return
+	}
+	try.succeed()
+	t, err := s.Store.CreateAPIToken(r.Context(), actorFrom(r), in.APITokenInput)
 	if err == nil {
 		s.Log.Info("API token created", "user", sessionFrom(r.Context()).User.Username, "token", t.Name, "scopes", t.Scopes.String(), "private", t.Private)
 	}

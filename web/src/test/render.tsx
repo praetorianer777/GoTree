@@ -1,12 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import type { AuthState } from '../api/client'
 import { App } from '../App'
+import { createQueryClient } from '../lib/queryClient'
 
 export function renderApp(path = '/') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = createQueryClient({ retry: false })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>

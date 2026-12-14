@@ -21,6 +21,9 @@ type errorBody struct {
 	// MissingScopes names what an API token lacks for the request: scopes,
 	// and "private" for the private flag.
 	MissingScopes []string `json:"missingScopes,omitempty"`
+	// Code is a machine-readable reason the app reacts to, such as
+	// codePasswordChange.
+	Code string `json:"code,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

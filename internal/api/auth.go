@@ -3,10 +3,8 @@ package api
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/praetorianer777/gotree/internal/store"
@@ -93,36 +91,46 @@ type loginInput struct {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
-	if !s.throttle.allow(ip) {
-		w.Header().Set("Retry-After", "900")
-		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
-		return
-	}
 	var in loginInput
 	if !decode(w, r, &in) {
 		return
 	}
+	ip := s.clientIP(r)
+	try, ok := s.throttle.reserve(ip, in.Username)
+	if !ok {
+		tooManyAttempts(w)
+		return
+	}
 	u, err := s.Store.Authenticate(r.Context(), in.Username, in.Password)
-	if errors.Is(err, store.ErrBadCredentials) {
-		s.throttle.fail(ip)
+	switch {
+	case errors.Is(err, store.ErrBadCredentials):
 		s.Log.Warn("failed login", "user", in.Username, "ip", ip)
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
-	}
-	if errors.Is(err, store.ErrAccountDisabled) {
+	case errors.Is(err, store.ErrAccountDisabled):
+		try.release()
 		s.Log.Warn("login to a disabled account", "user", in.Username, "ip", ip)
 		writeError(w, http.StatusForbidden, err.Error())
 		return
-	}
-	if err != nil {
+	case errors.Is(err, store.ErrPasswordExpired):
+		try.release()
+		s.Log.Warn("login with an expired temporary password", "user", in.Username, "ip", ip)
+		writeJSON(w, http.StatusUnauthorized, errorBody{Error: err.Error(), Code: codePasswordExpired})
+		return
+	case err != nil:
+		try.release()
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	s.throttle.reset(ip)
+	try.succeed()
 	if s.startSession(w, r, u.ID) {
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func tooManyAttempts(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "900")
+	writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -190,20 +198,21 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		var sess store.Session
 		var err error
 		if token, ok := bearerToken(r); ok {
-			ip := clientIP(r)
-			if !s.tokenThrottle.allow(ip) {
+			ip := s.clientIP(r)
+			try, ok := s.tokenThrottle.reserve(ip, "")
+			if !ok {
 				w.Header().Set("Retry-After", "900")
 				writeError(w, http.StatusTooManyRequests, "too many failed token attempts, try again later")
 				return
 			}
 			sess, err = s.Store.SessionByAPIToken(r.Context(), token)
 			if errors.Is(err, store.ErrNotFound) {
-				s.tokenThrottle.fail(ip)
 				s.Log.Warn("failed API token", "ip", ip)
 				w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 				writeError(w, http.StatusUnauthorized, "invalid, expired or revoked API token")
 				return
 			}
+			try.release()
 		} else {
 			c, cerr := r.Cookie(sessionCookie)
 			if cerr != nil {
@@ -220,8 +229,33 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			writeStoreError(w, s.Log, err)
 			return
 		}
+		if sess.MustChangePassword && !passwordChangeAllows(r) {
+			writeJSON(w, http.StatusForbidden, errorBody{Error: "choose a new password first", Code: codePasswordChange})
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, sess)))
 	})
+}
+
+// codePasswordChange marks the error for a user who signed in with a
+// temporary password; the app then asks for a new one.
+const codePasswordChange = "password_change_required"
+
+// codePasswordExpired marks a login with the right temporary password after
+// it expired.
+const codePasswordExpired = "password_expired"
+
+// passwordChangeAllows lists what a user may do before replacing a
+// temporary password: read and name their account and change the password.
+// The /api/auth routes do not pass through authenticate at all.
+func passwordChangeAllows(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/api/account":
+		return r.Method == http.MethodGet || r.Method == http.MethodPatch
+	case "/api/account/password":
+		return r.Method == http.MethodPost
+	}
+	return false
 }
 
 // requireBrowserSession refuses API tokens, so a leaked token can neither
@@ -277,62 +311,4 @@ func requireEditor(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// clientIP is the TCP peer. X-Forwarded-For is deliberately ignored: it is
-// client-controlled unless a trusted proxy is configured, and trusting it
-// would let anyone dodge the login throttle.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
-
-// loginThrottle limits failed logins per client address.
-type loginThrottle struct {
-	mu       sync.Mutex
-	failures map[string][]time.Time
-	max      int
-	window   time.Duration
-	now      func() time.Time
-}
-
-func newLoginThrottle() *loginThrottle {
-	return &loginThrottle{failures: map[string][]time.Time{}, max: 10, window: 15 * time.Minute, now: time.Now}
-}
-
-func (t *loginThrottle) recent(ip string) []time.Time {
-	cutoff := t.now().Add(-t.window)
-	kept := t.failures[ip][:0]
-	for _, at := range t.failures[ip] {
-		if at.After(cutoff) {
-			kept = append(kept, at)
-		}
-	}
-	if len(kept) == 0 {
-		delete(t.failures, ip)
-		return nil
-	}
-	t.failures[ip] = kept
-	return kept
-}
-
-func (t *loginThrottle) allow(ip string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return len(t.recent(ip)) < t.max
-}
-
-func (t *loginThrottle) fail(ip string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.failures[ip] = append(t.recent(ip), t.now())
-}
-
-func (t *loginThrottle) reset(ip string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(t.failures, ip)
 }
