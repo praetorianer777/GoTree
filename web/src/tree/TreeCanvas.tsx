@@ -163,6 +163,10 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     [layout, lineage],
   )
   const hotLines = useMemo(() => (hot ? connectedLines(routes, hot) : null), [routes, hot])
+  const hotFamilies = useMemo(
+    () => new Set(hotLines ? routes.filter((r) => hotLines.has(r.id)).map((r) => r.family) : []),
+    [routes, hotLines],
+  )
 
   const familyLabels = useMemo(() => {
     const name = (id: number | null) => {
@@ -209,7 +213,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
           return { ...base, data }
         }
         if (n.kind === 'junction') {
-          const data: JunctionNodeData = { label: familyLabels.get(n.id) ?? '', hot: n.id === hot, onHot: setHot }
+          const data: JunctionNodeData = { label: familyLabels.get(n.id) ?? '', hot: hotFamilies.has(n.id), onHot: setHot }
           return { ...base, data }
         }
         return { ...base, data: {} }
@@ -245,7 +249,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     },
     // onKey and reveal only read layout-derived values that are deps here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t, familyLabels, hot],
+    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t, familyLabels, hotFamilies],
   )
   const edges: Edge[] = useMemo(() => {
     const state = (id: string) => ({ hot: !!hotLines?.has(id), dim: !!hotLines && hotLines.size > 0 && !hotLines.has(id) })
