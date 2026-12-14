@@ -38,6 +38,15 @@ and the versioning [Semantic Versioning](https://semver.org/).
   research, relationships, data quality, sharing, import & export and settings) with the sidebar's
   icons and labels. The sheet closes with Escape, a tap outside or on navigation and gives focus
   back to the tab; More shows as active on those pages. The desktop sidebar is unchanged (#81)
+- Docker Compose: `compose.yaml` runs `ghcr.io/praetorianer777/gotree` with a named volume for
+  `/data`, `restart: unless-stopped` and a health check; `GOTREE_TAG` and `GOTREE_PORT` choose the
+  image tag and host port, and the optional settings are listed commented out (#86)
+- `gotree healthcheck` requests `/api/health` on the configured listen address and exits 0 when it
+  answers 200, 1 otherwise, so the shell-less image can check itself; the image declares it as its
+  `HEALTHCHECK` (#86)
+- Edge image: every push to `main` that passes CI publishes `ghcr.io/praetorianer777/gotree:edge`
+  and `:sha-<commit>` for amd64 and arm64, reporting a version like `0.1.0-dev+3c7d404`. Releases
+  and edge images are built by the same shared workflow (#86)
 
 ### Changed
 

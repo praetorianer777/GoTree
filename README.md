@@ -34,6 +34,40 @@ docker run -d -p 8080:8080 -v gotree-data:/data ghcr.io/praetorianer777/gotree
 
 or download a binary from the releases page and run `./gotree`. Open http://localhost:8080.
 
+Image tags: `latest` and `X.Y.Z` / `X.Y` are releases; `edge` is the newest commit on `main` that
+passed CI (also as `sha-<commit>`), reporting a version like `0.1.0-dev+3c7d404`. Use `edge` to try
+what is coming, not for the tree you rely on.
+
+### Docker Compose
+
+[`compose.yaml`](compose.yaml) runs the image with a named volume, a restart policy and a health
+check:
+
+```bash
+curl -O https://raw.githubusercontent.com/praetorianer777/GoTree/main/compose.yaml
+docker compose up -d
+```
+
+`GOTREE_TAG` picks the image tag (default `latest`) and `GOTREE_PORT` the host port (default
+`8080`); set them in the shell or in a `.env` file next to `compose.yaml`. The settings below go
+under `environment:`, where the file lists them commented out.
+
+To update, pull the new image and recreate the container; the data stays in the volume:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+The data lives in the Docker volume `gotree_gotree-data` (`docker volume inspect
+gotree_gotree-data` shows where on disk); `docker compose down` keeps it, `docker compose down -v`
+deletes it. To use a host directory instead, replace `gotree-data:/data` with a path such as
+`./data:/data` and make it writable for UID 65532, the image's nonroot user.
+
+The image's health check runs `gotree healthcheck`, which requests `/api/health` on the address
+from `GOTREE_LISTEN_ADDR` and exits non-zero unless it answers 200; the binary offers the same
+command outside Docker. It reads the settings the same way as the server, so pass it the same
+`-listen` flag if you start the server with one.
+
 | Setting | Flag | Environment | Default |
 |---|---|---|---|
 | Data directory (database, media) | `-data-dir` | `GOTREE_DATA_DIR` | `./data` (`/data` in Docker) |

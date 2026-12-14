@@ -36,4 +36,6 @@ ENV GOTREE_DATA_DIR=/data GOTREE_LISTEN_ADDR=:8080
 VOLUME /data
 EXPOSE 8080
 USER nonroot
+# There is no shell or curl in the image; the binary probes /api/health itself.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["/gotree", "healthcheck"]
 ENTRYPOINT ["/gotree"]

@@ -1,0 +1,80 @@
+# Builds and pushes the multi-arch Docker image. Release tags and the edge
+# image from main both come through here, so the two can only differ in the
+# commit, the version string and the tags.
+#
+# A reusable workflow rather than a composite action: GitHub resolves it from
+# the caller's own commit, while a local composite action would be read from
+# the checkout. A dispatched release of an older tag checks out code that
+# predates any such action.
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit, branch or tag to build
+        type: string
+        required: true
+      version:
+        description: >-
+          The version the binary reports (a leading v is dropped). Empty for a
+          development build, which reports <VERSION>-dev+<short sha>.
+        type: string
+        default: ""
+      tags:
+        description: Tag rules for docker/metadata-action, one per line
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/gotree
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      # The same -dev suffix as `make build`, plus the commit, so a build
+      # from main never reports a release number.
+      - name: Resolve the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -z "$VERSION" ]]; then
+            VERSION="$(tr -d '[:space:]' < VERSION)-dev+$(git rev-parse --short=7 HEAD)"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version: \`$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: ${{ inputs.tags }}
+
+      # Pushing the same tags again simply overwrites them, which keeps a
+      # re-run of the workflow harmless.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ env.VERSION }}
