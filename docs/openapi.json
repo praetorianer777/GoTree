@@ -2282,7 +2282,7 @@
           "Import/Export"
         ],
         "summary": "Import a GEDCOM file",
-        "description": "multipart/form-data with the file in the part named `file`: a .ged file, or a zip/GEDZIP containing one.",
+        "description": "multipart/form-data with the file in the part named `file`: a .ged file, or a zip/GEDZIP containing one. The GEDCOM file, also inside a zip, may not be larger than the upload limit (413).",
         "parameters": [
           {
             "name": "mode",
@@ -2396,7 +2396,7 @@
           "Import/Export"
         ],
         "summary": "Import a Gramps XML file or package",
-        "description": "multipart/form-data with the file in the part named `file`: a Gramps XML file (.gramps, gzipped or plain) or a Gramps package (.gpkg); optionally a zip of the media folder in the part named `media`. Uploads may be up to 20 times the single-upload limit.",
+        "description": "multipart/form-data with the file in the part named `file`: a Gramps XML file (.gramps, gzipped or plain) or a Gramps package (.gpkg); optionally a zip of the media folder in the part named `media`. Uploads may be up to 20 times the single-upload limit and unpack to at most twice that; the Gramps XML itself to at most twice the single-upload limit. Only media files the XML refers to are kept; files larger than the single-upload limit or images over 150 megapixels are reported as missing.",
         "parameters": [
           {
             "name": "mode",
@@ -2664,7 +2664,7 @@
           "Media"
         ],
         "summary": "Upload a file",
-        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201.",
+        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201. Images larger than 150 megapixels are refused with 422.",
         "parameters": [
           {
             "name": "entityType",

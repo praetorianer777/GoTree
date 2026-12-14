@@ -510,6 +510,13 @@ func (s *Store) DeleteMedia(ctx context.Context, a Actor, id int64) (unused []st
 	return unused, err
 }
 
+// FileInUse reports whether a medium of any tree or a face crop refers to
+// the stored file.
+func (s *Store) FileInUse(ctx context.Context, sha string) (bool, error) {
+	unused, err := unusedFiles(ctx, s.DB, []string{sha})
+	return len(unused) == 0, err
+}
+
 // unusedFiles returns those of the hashes that no medium of any tree and
 // no face crop refers to.
 func unusedFiles(ctx context.Context, q queryer, shas []string) ([]string, error) {

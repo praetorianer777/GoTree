@@ -88,6 +88,11 @@ GoTree sets a Content-Security-Policy on its pages (scripts only from itself, ma
 `tile.openstreetmap.org`) and, over HTTPS or with `X-Forwarded-Proto: https`, HSTS for a year. A
 proxy should pass these headers through rather than replace them.
 
+The upload limit also bounds imports: a GEDCOM file, zipped or not, may be as large as the limit; a
+Gramps upload 20 times the limit, unpacking to at most twice that, with at most twice the limit of
+Gramps XML. Images may have up to 150 megapixels. A request body that stops arriving is cut off
+after a minute, or later the more it has already sent.
+
 ### Users and members
 
 Administrators manage accounts under **Settings → Users**: create a user with a temporary password
