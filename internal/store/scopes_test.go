@@ -164,3 +164,19 @@ func TestOwnContentOnly(t *testing.T) {
 		t.Errorf("another token of the service account: %v", err)
 	}
 }
+
+func TestNameMatchesOnlyTheNameShown(t *testing.T) {
+	r := PersonRef{GivenNames: "Anna-Lena", Surname: "Müller"}
+	for query, want := range map[string]bool{
+		"muller":         true,
+		"MÜL ann":        true,
+		"lena":           true,
+		"anna schmidt":   false,
+		"":               true,
+		"Müller, Anna-L": true,
+	} {
+		if got := nameMatches(query, r); got != want {
+			t.Errorf("nameMatches(%q) = %v, want %v", query, got, want)
+		}
+	}
+}

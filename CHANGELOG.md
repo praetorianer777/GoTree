@@ -109,6 +109,20 @@ and the versioning [Semantic Versioning](https://semver.org/).
 - The admin created from `GOTREE_ADMIN_PASSWORD` must choose a new password after signing in, so
   the one in the environment stops working. `GOTREE_ADMIN_PASSWORD_FILE` reads it from a file such
   as a Docker secret instead (#102).
+- API tokens without the private flag no longer read living people's details through side doors:
+  the answers to their changes (people, families, events, children, relatives), face tags, voices
+  and transcript speakers keep living people to name and sex; a source lists no citations; a GEDCOM
+  export leaves out heirlooms; and a name search, also on a share link with living people by name
+  only, no longer finds a living person by a nickname or other name it does not show (#101).
+- Such a token can no longer change what it cannot see of a living person: editing, deleting or
+  setting the portrait of a living person, changing their events and changing a family with a
+  living partner give 403 with `missingScopes: ["private"]`. This closes declaring someone dead
+  (death event, birth date moved back, `isLiving: false`) to read their details (#101).
+- Stories about or by living people are hidden from such a token, as on a share link with living
+  people by name only, except the stories it created itself (#101).
+- A 409 for a taken external id no longer names the id of a story the caller may not see (#101).
+- A token limited to its own content can no longer link someone else's medium, or record a voice on
+  it, by uploading the same file again (#101).
 
 ## [0.3.0] - 2026-12-14
 

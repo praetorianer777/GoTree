@@ -443,10 +443,12 @@ func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Sto
 	var st Story
 	var place, author sql.NullInt64
 	var externalID sql.NullString
+	var own bool
 	err := q.QueryRowContext(ctx, `
-		SELECT id, title, body, date_raw, place_id, kind, mood, author_person_id, privacy, external_id, created_at, updated_at
+		SELECT id, title, body, date_raw, place_id, kind, mood, author_person_id, privacy, external_id, created_at, updated_at,
+			`+a.ownedBy("st.created_by_token")+`
 		FROM stories st WHERE id = ? AND tree_id = ?`+storyVisible(a), id, a.TreeID).Scan(
-		&st.ID, &st.Title, &st.Text, &st.Date, &place, &st.Kind, &st.Mood, &author, &st.Privacy, &externalID, &st.CreatedAt, &st.UpdatedAt)
+		&st.ID, &st.Title, &st.Text, &st.Date, &place, &st.Kind, &st.Mood, &author, &st.Privacy, &externalID, &st.CreatedAt, &st.UpdatedAt, &own)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Story{}, ErrNotFound
 	}
@@ -481,6 +483,9 @@ func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Sto
 		if r, ok := refs[author.Int64]; ok {
 			st.Author = &r
 		}
+	}
+	if !own && hidesStory(a, st.Links, st.Author) {
+		return Story{}, ErrNotFound
 	}
 	cits, err := citationRefs(ctx, q, a, "story", []int64{id})
 	if err != nil {
@@ -592,7 +597,8 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT st.id, st.title, st.date_raw, st.kind, st.mood, st.privacy, st.external_id, st.author_person_id, substr(st.body, 1, 400),
 			EXISTS (SELECT 1 FROM media_links l JOIN media m ON m.id = l.media_id
-				WHERE l.entity_type = 'story' AND l.entity_id = st.id AND m.kind = 'audio')
+				WHERE l.entity_type = 'story' AND l.entity_id = st.id AND m.kind = 'audio'),
+			`+a.ownedBy("st.created_by_token")+`
 		FROM stories st WHERE `+strings.Join(where, " AND ")+storyVisible(a)+`
 		ORDER BY st.date_sort IS NULL, st.date_sort, st.id LIMIT 1000`, args...)
 	if err != nil {
@@ -600,12 +606,13 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 	}
 	list := []StoryRef{}
 	var authors []sql.NullInt64
-	var ids []int64
+	var ids, foreign []int64
 	for rows.Next() {
 		var r StoryRef
 		var author sql.NullInt64
 		var externalID sql.NullString
-		if err := rows.Scan(&r.ID, &r.Title, &r.Date, &r.Kind, &r.Mood, &r.Privacy, &externalID, &author, &r.Excerpt, &r.HasRecording); err != nil {
+		var own bool
+		if err := rows.Scan(&r.ID, &r.Title, &r.Date, &r.Kind, &r.Mood, &r.Privacy, &externalID, &author, &r.Excerpt, &r.HasRecording, &own); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -613,6 +620,9 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 			r.ExternalID = &externalID.String
 		}
 		r.Excerpt = excerpt(r.Excerpt, 200)
+		if !own {
+			foreign = append(foreign, r.ID)
+		}
 		list = append(list, r)
 		authors = append(authors, author)
 		if author.Valid {
@@ -634,7 +644,24 @@ func (s *Store) ListStories(ctx context.Context, a Actor, f StoryFilter) ([]Stor
 			}
 		}
 	}
-	return list, nil
+	if !a.HidesLiving() || len(foreign) == 0 {
+		return list, nil
+	}
+	links, err := s.storyLinks(ctx, s.DB, a, foreign)
+	if err != nil {
+		return nil, err
+	}
+	isForeign := map[int64]bool{}
+	for _, id := range foreign {
+		isForeign[id] = true
+	}
+	shown := []StoryRef{}
+	for _, r := range list {
+		if !isForeign[r.ID] || !hidesStory(a, links[r.ID], r.Author) {
+			shown = append(shown, r)
+		}
+	}
+	return shown, nil
 }
 
 // excerpt is the start of a Markdown text as plain words, cut at a word
@@ -702,6 +729,27 @@ func (s *Store) storiesOnDay(ctx context.Context, a Actor, month, day int, show 
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Year < out[j].Year })
 	return out, nil
+}
+
+// hidesStory reports whether a story is hidden from the actor because it is
+// about, or by, a living person: for a token without the private flag, as
+// for a share link with living_names. A token still sees the stories it
+// created itself.
+func hidesStory(a Actor, links []StoryLink, author *PersonRef) bool {
+	if !a.HidesLiving() {
+		return false
+	}
+	if author != nil && author.Living {
+		return true
+	}
+	for _, l := range links {
+		for _, p := range l.Persons {
+			if p.Living {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // storyShown reports whether show accepts everyone a story is about and

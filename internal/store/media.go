@@ -175,6 +175,17 @@ func (s *Store) CreateMedia(ctx context.Context, a Actor, in NewMedia, link *Med
 			return err
 		}
 		created = isNew
+		// The same file uploaded again is the medium that is already there;
+		// a token limited to its own content must not link someone else's.
+		if !isNew && (link != nil || in.VoiceOf != nil) && a.Token != nil && a.Token.OwnContentOnly {
+			var own bool
+			if err := tx.QueryRowContext(ctx, `SELECT `+a.ownedBy("created_by_token")+` FROM media WHERE id = ?`, id).Scan(&own); err != nil {
+				return err
+			}
+			if !own {
+				return ErrNotOwnContent
+			}
+		}
 		if in.VoiceOf != nil {
 			var kind string
 			if err := tx.QueryRowContext(ctx, `SELECT kind FROM media WHERE id = ?`, id).Scan(&kind); err != nil {
@@ -715,6 +726,9 @@ func (s *Store) SetPortrait(ctx context.Context, a Actor, personID int64, in Por
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getPerson(ctx, tx, a, personID)
 		if err != nil {
+			return err
+		}
+		if err := s.checkLivingWrite(ctx, tx, a, personID); err != nil {
 			return err
 		}
 		if in.MediaID != nil {

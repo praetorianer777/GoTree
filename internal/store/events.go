@@ -190,6 +190,9 @@ func (s *Store) validateEvent(ctx context.Context, q queryer, a Actor, in EventI
 func (s *Store) CreateEvent(ctx context.Context, a Actor, in EventInput) (Event, error) {
 	var e Event
 	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		if err := s.checkLivingEvent(ctx, tx, a, in.PersonID, in.FamilyID); err != nil {
+			return err
+		}
 		e, err = s.createEvent(ctx, tx, a, in)
 		return err
 	})
@@ -243,6 +246,12 @@ func (s *Store) UpdateEvent(ctx context.Context, a Actor, id int64, in EventInpu
 		if err := s.validateEvent(ctx, tx, a, in); err != nil {
 			return err
 		}
+		if err := s.checkLivingEvent(ctx, tx, a, before.PersonID, before.FamilyID); err != nil {
+			return err
+		}
+		if err := s.checkLivingEvent(ctx, tx, a, in.PersonID, in.FamilyID); err != nil {
+			return err
+		}
 		date, key, keyEnd, qual := parseDate(in.Date)
 		_, err = tx.ExecContext(ctx, `
 			UPDATE events SET person_id = ?, family_id = ?, type = ?, custom_label = ?, date_raw = ?, date = ?,
@@ -280,6 +289,9 @@ func (s *Store) DeleteEvent(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getEvent(ctx, tx, a, id)
 		if err != nil {
+			return err
+		}
+		if err := s.checkLivingEvent(ctx, tx, a, before.PersonID, before.FamilyID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {

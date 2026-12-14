@@ -199,7 +199,7 @@ func (s *Store) SharePersons(ctx context.Context, sh Share, query string) (Perso
 			return PersonList{}, err
 		}
 		for _, p := range page.Items {
-			if !sc.sees(p.ID) {
+			if !sc.sees(p.ID) || (query != "" && sc.reduced(p.ID) && !nameMatches(query, p)) {
 				continue
 			}
 			out.Total++
@@ -339,7 +339,7 @@ func (s *Store) OnThisDay(ctx context.Context, a Actor, month, day int) (DayRepo
 	if err != nil {
 		return rep, err
 	}
-	rep.Stories, err = s.storiesOnDay(ctx, a, month, day, func(int64) bool { return true })
+	rep.Stories, err = s.storiesOnDay(ctx, a, month, day, func(id int64) bool { return !a.HidesLiving() || !living[id] })
 	return rep, err
 }
 
