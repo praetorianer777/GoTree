@@ -21,7 +21,8 @@ import { earliestYear, lineageChart, roman } from './lineage'
 import type { FrameData, GenerationData, LineageEdgeData, LineagePersonData } from './lineageNodes'
 import type { TreeIndex } from './model'
 import { edgeTypes, nodeTypes } from './nodeTypes'
-import type { PersonNodeData, RepeatNodeData } from './nodes'
+import type { JunctionNodeData, PersonNodeData, RepeatNodeData, RouteEdgeData } from './nodes'
+import { connectedLines, roundedPath, routeEdges } from './routes'
 import { TreeSearch } from './TreeSearch'
 
 interface Props {
@@ -106,6 +107,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
   const helpId = useId()
   const rootId = index.rootId
   const [focusId, setFocusId] = useState<number>(rootId)
+  const [hot, setHot] = useState<string | null>(null)
   const [prevRoot, setPrevRoot] = useState(rootId)
   // A new root moves the single tab stop back to it.
   if (prevRoot !== rootId) {
@@ -156,6 +158,25 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
   }
 
   const lineage = useMemo(() => (lineageStyle ? lineageChart(layout) : null), [layout, lineageStyle])
+  const routes = useMemo(
+    () => lineage?.edges ?? routeEdges(layout.nodes, layout.edges, layout.sizes),
+    [layout, lineage],
+  )
+  const hotLines = useMemo(() => (hot ? connectedLines(routes, hot) : null), [routes, hot])
+
+  const familyLabels = useMemo(() => {
+    const name = (id: number | null) => {
+      const p = id === null ? undefined : index.persons.get(id)
+      return p ? (fullName(p) ?? t('person.unknown')) : null
+    }
+    return new Map(
+      [...index.families.values()].map((f) => {
+        const [a, b] = [name(f.partner1Id), name(f.partner2Id)].sort((x, y) => (x === null ? 1 : 0) - (y === null ? 1 : 0))
+        const label = !a ? '' : b ? t('tree.family', { a, b }) : t('tree.familyOfOne', { name: a })
+        return [`f${f.id}`, label]
+      }),
+    )
+  }, [index, t])
   const kin = useMemo(() => (lineageStyle ? kinWords(index, t) : null), [index, lineageStyle, t])
 
   const nodes: Node[] = useMemo(
@@ -175,6 +196,7 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
             },
             onCenter,
             onKey,
+            onHot: setHot,
             kin: capitalize(n.personId === rootId ? t('tree.rootPerson') : (kin?.get(n.personId!) ?? '')),
           }
           return { ...base, data }
@@ -184,6 +206,10 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
             person: index.persons.get(n.personId!)!,
             onJump: (id) => reveal(id, true),
           }
+          return { ...base, data }
+        }
+        if (n.kind === 'junction') {
+          const data: JunctionNodeData = { label: familyLabels.get(n.id) ?? '', hot: n.id === hot, onHot: setHot }
           return { ...base, data }
         }
         return { ...base, data: {} }
@@ -219,23 +245,27 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     },
     // onKey and reveal only read layout-derived values that are deps here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t],
+    [layout, lineage, kin, index, selectedId, focusId, rootId, onSelect, onCenter, title, t, familyLabels, hot],
   )
   const edges: Edge[] = useMemo(() => {
+    const state = (id: string) => ({ hot: !!hotLines?.has(id), dim: !!hotLines && hotLines.size > 0 && !hotLines.has(id) })
+    // Emphasised lines come last so they are drawn over the ones they cross.
+    const order = (a: Edge, b: Edge) => Number(!!a.data?.hot) - Number(!!b.data?.hot)
     if (lineage) {
-      return lineage.edges.map((e) => {
-        const data: LineageEdgeData = { path: e.path, dot: e.dot }
-        return { id: e.id, source: e.source, target: e.target, type: 'lineage', focusable: false, data }
-      })
+      return lineage.edges
+        .map((e): Edge => {
+          const data: LineageEdgeData = { path: e.path, dot: e.dot, ...state(e.id) }
+          return { id: e.id, source: e.source, target: e.target, type: 'lineage', focusable: false, data }
+        })
+        .sort(order)
     }
-    return layout.edges.map((e) => ({
-      ...e,
-      type: 'smoothstep',
-      pathOptions: { borderRadius: 14 },
-      focusable: false,
-      style: { strokeWidth: 2, stroke: dark ? 'var(--gt-n-400)' : 'var(--gt-n-500)' },
-    }))
-  }, [layout, lineage, dark])
+    return routes
+      .map((r): Edge => {
+        const data: RouteEdgeData = { path: roundedPath(r.points), ...state(r.id) }
+        return { id: r.id, source: r.source, target: r.target, type: 'route', focusable: false, data }
+      })
+      .sort(order)
+  }, [routes, lineage, hotLines])
   const ground = grounds[lineage ? 'lineage' : 'classic'][dark ? 1 : 0]
 
   // Re-frame the chart whenever a different tree is shown.
