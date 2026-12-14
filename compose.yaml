@@ -1,0 +1,29 @@
+# GoTree with Docker Compose: `docker compose up -d`, then open
+# http://localhost:8080. Update with `docker compose pull && docker compose up -d`.
+#
+# GOTREE_TAG picks the image tag (latest, a version such as 0.2.0, or edge for
+# the newest build from main) and GOTREE_PORT the host port; both can go in a
+# .env file next to this one.
+name: gotree
+
+services:
+  gotree:
+    image: ghcr.io/praetorianer777/gotree:${GOTREE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${GOTREE_PORT:-8080}:8080"
+    volumes:
+      - gotree-data:/data
+    # environment:
+    #   GOTREE_ADMIN_USER: admin
+    #   GOTREE_ADMIN_PASSWORD: change-me
+    #   GOTREE_MAX_UPLOAD_MB: "100"
+    healthcheck:
+      test: ["CMD", "/gotree", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  gotree-data:
