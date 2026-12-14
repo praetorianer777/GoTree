@@ -15,6 +15,15 @@ func init() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
+// contentSecurityPolicy applies to the app's HTML. Map tiles come from
+// OpenStreetMap; blob: covers photos picked for upload and voice recordings
+// played back before they are saved; inline styles are needed for the style
+// attributes React and Leaflet set.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; " +
+	"img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; " +
+	"style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; " +
+	"frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+
 // spaHandler serves files from the built frontend and falls back to
 // index.html for client-side routes.
 func spaHandler(dist fs.FS) http.Handler {
@@ -53,6 +62,7 @@ func spaHandler(dist fs.FS) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		// A share link's address is its password; search engines must not
 		// list pages that someone posted it on.
 		if strings.HasPrefix(r.URL.Path, "/share/") {
