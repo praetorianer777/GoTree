@@ -80,7 +80,9 @@ func (s *Server) createPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := s.Store.CreatePerson(r.Context(), actorFrom(r), in)
-	s.respond(w, http.StatusCreated, p, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, http.StatusCreated, f.PersonRecord(p))
+	}
 }
 
 func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +106,9 @@ func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := s.Store.UpdatePerson(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusOK, p, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, http.StatusOK, f.PersonRecord(p))
+	}
 }
 
 func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request) {
@@ -118,16 +122,14 @@ func (s *Server) createFamily(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	f, err := s.Store.CreateFamily(r.Context(), actorFrom(r), in)
-	s.respond(w, http.StatusCreated, f, err)
+	fam, err := s.Store.CreateFamily(r.Context(), actorFrom(r), in)
+	s.respondFamily(w, r, http.StatusCreated, fam, err)
 }
 
 func (s *Server) getFamily(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		fam, err := s.Store.GetFamily(r.Context(), actorFrom(r), id)
-		if f, ok := s.livingFilter(w, r, err); ok {
-			writeJSON(w, http.StatusOK, f.Family(fam))
-		}
+		s.respondFamily(w, r, http.StatusOK, fam, err)
 	}
 }
 
@@ -140,8 +142,8 @@ func (s *Server) updateFamily(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	f, err := s.Store.UpdateFamily(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusOK, f, err)
+	fam, err := s.Store.UpdateFamily(r.Context(), actorFrom(r), id, in)
+	s.respondFamily(w, r, http.StatusOK, fam, err)
 }
 
 func (s *Server) deleteFamily(w http.ResponseWriter, r *http.Request) {
@@ -163,8 +165,8 @@ func (s *Server) setChild(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	f, err := s.Store.SetChild(r.Context(), actorFrom(r), id, childID, in)
-	s.respond(w, http.StatusOK, f, err)
+	fam, err := s.Store.SetChild(r.Context(), actorFrom(r), id, childID, in)
+	s.respondFamily(w, r, http.StatusOK, fam, err)
 }
 
 func (s *Server) removeChild(w http.ResponseWriter, r *http.Request) {
@@ -176,8 +178,16 @@ func (s *Server) removeChild(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f, err := s.Store.RemoveChild(r.Context(), actorFrom(r), id, childID)
-	s.respond(w, http.StatusOK, f, err)
+	fam, err := s.Store.RemoveChild(r.Context(), actorFrom(r), id, childID)
+	s.respondFamily(w, r, http.StatusOK, fam, err)
+}
+
+// respondFamily is s.respond for a family, reduced for a token without the
+// private flag.
+func (s *Server) respondFamily(w http.ResponseWriter, r *http.Request, status int, fam store.Family, err error) {
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, status, f.Family(fam))
+	}
 }
 
 func (s *Server) createEvent(w http.ResponseWriter, r *http.Request) {
@@ -186,16 +196,22 @@ func (s *Server) createEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := s.Store.CreateEvent(r.Context(), actorFrom(r), in)
-	s.respond(w, http.StatusCreated, e, err)
+	s.respondEvent(w, r, http.StatusCreated, e, err)
 }
 
 func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		e, err := s.Store.GetEvent(r.Context(), actorFrom(r), id)
-		if f, ok := s.livingFilter(w, r, err); ok {
-			e, err = s.Store.FilterEvent(r.Context(), f, actorFrom(r), e)
-			s.respond(w, http.StatusOK, e, err)
-		}
+		s.respondEvent(w, r, http.StatusOK, e, err)
+	}
+}
+
+// respondEvent is s.respond for an event, reduced for a token without the
+// private flag.
+func (s *Server) respondEvent(w http.ResponseWriter, r *http.Request, status int, e store.Event, err error) {
+	if f, ok := s.livingFilter(w, r, err); ok {
+		e, err = s.Store.FilterEvent(r.Context(), f, actorFrom(r), e)
+		s.respond(w, status, e, err)
 	}
 }
 
@@ -209,7 +225,7 @@ func (s *Server) updateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := s.Store.UpdateEvent(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusOK, e, err)
+	s.respondEvent(w, r, http.StatusOK, e, err)
 }
 
 func (s *Server) deleteEvent(w http.ResponseWriter, r *http.Request) {
@@ -268,7 +284,10 @@ func (s *Server) addRelative(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.Store.AddRelative(r.Context(), actorFrom(r), id, in)
-	s.respond(w, http.StatusCreated, res, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		res.Person, res.Family = f.PersonRecord(res.Person), f.Family(res.Family)
+		writeJSON(w, http.StatusCreated, res)
+	}
 }
 
 type parsedDate struct {

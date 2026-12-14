@@ -9263,7 +9263,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "An API token created under Settings → API tokens (or for a service account under Settings → Users). Each operation lists the scopes a token needs; a write scope includes the read scope of its area. Operations marked `x-requires-private` also need the token's private flag. Without that flag a token sees no private stories and only the names and sex of living people. A token limited to its own content may change and delete only the stories and media it created. A refusal is a 403 whose `missingScopes` names what the token lacks. See docs/api.md for the scope table."
+        "description": "An API token created under Settings → API tokens (or for a service account under Settings → Users). Each operation lists the scopes a token needs; a write scope includes the read scope of its area. Operations marked `x-requires-private` also need the token's private flag. Without that flag a token sees no private stories, no stories about living people other than its own, and only the names and sex of living people, and changing a living person's details (their record, events or families) gives 403 with `missingScopes: [\"private\"]`. A token limited to its own content may change and delete only the stories and media it created. A refusal is a 403 whose `missingScopes` names what the token lacks. See docs/api.md for the scope table."
       },
       "cookieAuth": {
         "type": "apiKey",
@@ -10337,12 +10337,11 @@
           "id": {
             "type": "integer",
             "format": "int64",
-            "description": "The story that already has the external id."
+            "description": "The story that already has the external id; left out when the caller may not see that story."
           }
         },
         "required": [
-          "error",
-          "id"
+          "error"
         ]
       },
       "Family": {

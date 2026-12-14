@@ -51,8 +51,9 @@ func externalID(r *http.Request) (string, error) {
 // externalIDTaken is the 409 answer for an external id another story has.
 type externalIDTaken struct {
 	Error string `json:"error"`
-	// ID is the story that has the external id.
-	ID int64 `json:"id"`
+	// ID is the story that has the external id; left out when the caller
+	// may not see that story.
+	ID int64 `json:"id,omitempty"`
 }
 
 // respondStory is s.respond, but answers a taken external id with the id
@@ -60,7 +61,11 @@ type externalIDTaken struct {
 // the private flag.
 func (s *Server) respondStory(w http.ResponseWriter, r *http.Request, status int, st store.Story, err error) {
 	if taken, ok := errors.AsType[*store.ExternalIDTakenError](err); ok {
-		writeJSON(w, http.StatusConflict, externalIDTaken{Error: "externalId is already used", ID: taken.StoryID})
+		body := externalIDTaken{Error: "externalId is already used", ID: taken.StoryID}
+		if _, err := s.Store.GetStory(r.Context(), actorFrom(r), taken.StoryID); err != nil {
+			body.ID = 0
+		}
+		writeJSON(w, http.StatusConflict, body)
 		return
 	}
 	if f, ok := s.livingFilter(w, r, err); ok {

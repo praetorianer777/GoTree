@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // AlternateName is a further name of a person: birth name, married name, …
@@ -216,6 +218,9 @@ func (s *Store) UpdatePerson(ctx context.Context, a Actor, id int64, in PersonIn
 		if err != nil {
 			return err
 		}
+		if err := s.checkLivingWrite(ctx, tx, a, id); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `
 			UPDATE persons SET given_names = ?, surname = ?, name_prefix = ?, name_suffix = ?, nickname = ?, sex = ?,
 				is_living = ?, notes = ?, updated_at = ?, updated_by = ?
@@ -252,6 +257,9 @@ func (s *Store) DeletePerson(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getPerson(ctx, tx, a, id)
 		if err != nil {
+			return err
+		}
+		if err := s.checkLivingWrite(ctx, tx, a, id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM persons WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
@@ -447,6 +455,9 @@ func (s *Store) ListPersons(ctx context.Context, a Actor, query string, limit, o
 	list := PersonList{Items: []PersonRef{}}
 
 	match := ftsQuery(query)
+	if match != "" && a.HidesLiving() {
+		return s.searchVisibleNames(ctx, a, query, match, limit, offset)
+	}
 	var ids []int64
 	var err error
 	if match == "" {
@@ -463,10 +474,7 @@ func (s *Store) ListPersons(ctx context.Context, a Actor, query string, limit, o
 			WHERE persons_fts MATCH ? AND p.tree_id = ?`, match, a.TreeID).Scan(&list.Total); err != nil {
 			return list, err
 		}
-		ids, err = queryIDs(ctx, s.DB, `
-			SELECT p.id FROM persons_fts f JOIN persons p ON p.id = f.rowid
-			WHERE persons_fts MATCH ? AND p.tree_id = ?
-			ORDER BY f.rank, p.surname COLLATE NOCASE, p.given_names COLLATE NOCASE
+		ids, err = queryIDs(ctx, s.DB, personSearch+`
 			LIMIT ? OFFSET ?`, match, a.TreeID, limit, offset)
 	}
 	if err != nil {
@@ -480,6 +488,86 @@ func (s *Store) ListPersons(ctx context.Context, a Actor, query string, limit, o
 		list.Items = append(list.Items, refs[id])
 	}
 	return list, nil
+}
+
+const personSearch = `
+	SELECT p.id FROM persons_fts f JOIN persons p ON p.id = f.rowid
+	WHERE persons_fts MATCH ? AND p.tree_id = ?
+	ORDER BY f.rank, p.surname COLLATE NOCASE, p.given_names COLLATE NOCASE`
+
+// searchVisibleNames is the name search for an actor that sees only the
+// name of living people: the index also holds nicknames and other names,
+// so a living person counts only when the query matches the name shown.
+func (s *Store) searchVisibleNames(ctx context.Context, a Actor, query, match string, limit, offset int) (PersonList, error) {
+	list := PersonList{Items: []PersonRef{}}
+	ids, err := queryIDs(ctx, s.DB, personSearch, match, a.TreeID)
+	if err != nil {
+		return list, err
+	}
+	refs, err := s.personRefsChunked(ctx, a, ids)
+	if err != nil {
+		return list, err
+	}
+	for _, id := range ids {
+		r := refs[id]
+		if r.Living && !nameMatches(query, r) {
+			continue
+		}
+		if list.Total >= offset && len(list.Items) < limit {
+			list.Items = append(list.Items, r)
+		}
+		list.Total++
+	}
+	return list, nil
+}
+
+// nameMatches reports whether every word of a name search starts a word of
+// the person's given names or surname, as the search index matches them
+// (case and diacritics ignored), leaving out the nickname and other names.
+func nameMatches(query string, r PersonRef) bool {
+	names := searchTokens(r.GivenNames + " " + r.Surname)
+	for _, w := range searchWords(query) {
+		found := false
+		for _, n := range names {
+			found = found || strings.HasPrefix(n, w)
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// searchWords splits a query as ftsQuery does.
+func searchWords(input string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(input, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '\''
+	}) {
+		if w = foldSearch(strings.ReplaceAll(w, "'", "")); w != "" {
+			out = append(out, w)
+		}
+		if len(out) == 8 {
+			break
+		}
+	}
+	return out
+}
+
+func searchTokens(s string) []string {
+	return strings.FieldsFunc(foldSearch(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// foldSearch lowercases and drops diacritics, like the index's unicode61
+// tokenizer with remove_diacritics.
+func foldSearch(s string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(s) {
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
 }
 
 // ftsQuery turns user input into an FTS5 prefix query; every word must match.
@@ -572,6 +660,11 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		default:
 			// Nothing known: treat as living, the safe choice for privacy.
 			r.Living = true
+		}
+		// Every person a token without the private flag sees passes
+		// through here: face tags, voices, speakers, story links and so on.
+		if r.Living && a.HidesLiving() {
+			r.BirthDate, r.DeathDate, r.Portrait = "", "", nil
 		}
 		refs[r.ID] = r
 	}

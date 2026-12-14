@@ -77,6 +77,11 @@ func (s *Server) createSource(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getSource(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
 		src, err := s.Store.GetSource(r.Context(), actorFrom(r), id)
+		// Citations quote records about people, living ones too; a token
+		// reads them only with the private flag (see getCitation).
+		if err == nil && actorFrom(r).HidesLiving() {
+			src.Citations = []store.Citation{}
+		}
 		s.respond(w, http.StatusOK, src, err)
 	}
 }

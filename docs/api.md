@@ -79,9 +79,18 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
 - private stories, and the recordings and photos of private stories, do not exist for it, except
   the ones it created itself;
 - living people show only their name and sex, as on a share link with "living people by name only":
-  no dates, events, notes, other names, citations or portrait. Their events give 404, and a GEDCOM
-  export reduces them to their names;
-- media, places, sources, statistics and on this day are not reduced: with `media:read` the token
+  no dates, events, notes, other names, citations or portrait. That holds wherever a person appears,
+  also in the answers to changes, in face tags, voices and transcript speakers. Their events give
+  404, a name search finds them only by the name it shows (not by a nickname or other name), and a
+  GEDCOM export reduces them to their names and leaves out heirlooms;
+- stories about or by a living person do not exist for it either, as on such a share link, except
+  the ones it created itself: a companion app keeps seeing what it sent, also about living people;
+- it cannot change what it cannot see of a living person: editing, deleting or setting the portrait
+  of a living person, adding, changing or deleting their events, and changing or deleting a family
+  with a living partner give 403 with `"missingScopes": ["private"]`. This also keeps it from
+  declaring someone dead to read the rest. Adding people, families, children and relatives works;
+- a source lists its citations only with the flag;
+- media, places, statistics and on this day are not reduced otherwise: with `media:read` the token
   sees every photo and recording except those of private stories;
 - operations whose answers cannot be reduced that way need the flag and are marked
   `x-requires-private` in the OpenAPI document: heirlooms, research, transcriptions, citations, the
@@ -95,7 +104,9 @@ and at least one write scope, and only while its user may edit.
 delete only the **stories and media it created itself**: a story it sent (also by external id), a
 recording it uploaded with its transcript, speakers, voices, links and face tags. Attaching a
 medium to a story, on upload or later, needs the story to be its own too. Everything else that
-changes existing records, such as editing a person or a family, gives 403 for such a token. Content
+changes existing records, such as editing a person or a family, gives 403 for such a token, and so
+does uploading again a file someone else uploaded first (it is the same medium) to link it or record
+a voice on it. Content
 belongs to the token that created it; for a service account it belongs to the account, so a
 replacement token of the same account keeps it. A token of a person's account does not inherit
 anything from a revoked one.
@@ -289,7 +300,8 @@ The body is the same as for `POST /api/stories` and replaces the whole story, li
   lists it.
 - `POST /api/stories` with an `externalId` that another story already has gives 409 with that
   story's id: `{"error": "externalId is already used", "id": 17}`. So does changing a story to such
-  an id.
+  an id. When the story with that id is one the caller may not see, such as a private one, the 409
+  comes without `id`.
 - `PUT /api/stories/{id}` without `externalId` (as the web app sends it) keeps the story's external
   id; `"externalId": ""` removes it.
 - Share links never show external ids.

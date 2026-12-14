@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -76,22 +75,26 @@ func (s *Server) allow(acc access) func(http.Handler) http.Handler {
 				missing = append(missing, privateScope)
 			}
 			if len(missing) > 0 {
-				w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+strings.Join(missing, " ")+`"`)
-				writeJSON(w, http.StatusForbidden, errorBody{
-					Error:         "this API token lacks " + strings.Join(missing, ", "),
-					MissingScopes: missing,
-				})
+				writeMissingScopes(w, missing)
 				return
 			}
 			if sess.OwnContentOnly && !readMethod(r.Method) {
 				if err := s.checkOwn(r, acc.own); err != nil {
-					s.ownError(w, err)
+					writeStoreError(w, s.Log, err)
 					return
 				}
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func writeMissingScopes(w http.ResponseWriter, missing []string) {
+	w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+strings.Join(missing, " ")+`"`)
+	writeJSON(w, http.StatusForbidden, errorBody{
+		Error:         "this API token lacks " + strings.Join(missing, ", "),
+		MissingScopes: missing,
+	})
 }
 
 func readMethod(method string) bool {
@@ -127,14 +130,6 @@ func (s *Server) checkOwn(r *http.Request, rule ownRule) error {
 	return store.ErrNotOwnContent
 }
 
-func (s *Server) ownError(w http.ResponseWriter, err error) {
-	if errors.Is(err, store.ErrNotOwnContent) {
-		writeError(w, http.StatusForbidden, err.Error())
-		return
-	}
-	writeStoreError(w, s.Log, err)
-}
-
 // checkOwnStoryLink refuses a token limited to its own content to attach a
 // medium to a story it did not create.
 func (s *Server) checkOwnStoryLink(w http.ResponseWriter, r *http.Request, entityType string, entityID int64) bool {
@@ -142,7 +137,7 @@ func (s *Server) checkOwnStoryLink(w http.ResponseWriter, r *http.Request, entit
 		return true
 	}
 	if err := s.Store.CheckOwnContent(r.Context(), actorFrom(r), "story", entityID); err != nil {
-		s.ownError(w, err)
+		writeStoreError(w, s.Log, err)
 		return false
 	}
 	return true
