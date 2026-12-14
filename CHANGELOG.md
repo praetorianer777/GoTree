@@ -68,6 +68,14 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Place names on the migration map are shown as text: markup in a name (from an editor, an API
+  token or an imported GEDCOM or Gramps file) ran as script for whoever hovered the marker (#99).
+- The app is served with a Content-Security-Policy that allows scripts only from GoTree itself,
+  map tiles from OpenStreetMap and nothing in frames (#99).
+- Over HTTPS, directly or behind a proxy that sends `X-Forwarded-Proto: https`, responses carry
+  `Strict-Transport-Security` for a year (#99).
+- Logging out clears the browser's cache for GoTree (`Clear-Site-Data: "cache"`), so photos and
+  documents cannot be reopened from it at a shared computer (#99).
 - Images over 150 megapixels are refused on upload and never decoded for thumbnails, so a small
   file claiming a huge size cannot exhaust the memory; concurrent requests for the same thumbnail
   share one render (#100).
