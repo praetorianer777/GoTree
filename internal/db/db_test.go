@@ -392,3 +392,45 @@ func TestMediaSegmentsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Migration 15 records the last sign-in, guessed from live sessions for
+// accounts that signed in before.
+func TestLastLoginMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 14); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'a', 'x', '', ''), (2, 'b', 'x', '', '')`,
+		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at) VALUES (x'01', 1, '2026-01-01T00:00:00Z', '', ''), (x'02', 1, '2026-02-01T00:00:00Z', '', '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	var a, b sql.NullString
+	if err := conn.QueryRowContext(ctx, `SELECT (SELECT last_login_at FROM users WHERE id = 1), (SELECT last_login_at FROM users WHERE id = 2)`).Scan(&a, &b); err != nil {
+		t.Fatal(err)
+	}
+	if a.String != "2026-02-01T00:00:00Z" || b.Valid {
+		t.Errorf("last logins %v, %v", a, b)
+	}
+	if _, err := provider.DownTo(ctx, 14); err != nil {
+		t.Fatal(err)
+	}
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+}

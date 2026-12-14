@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,19 +19,46 @@ import (
 	"github.com/praetorianer777/gotree/internal/media"
 	"github.com/praetorianer777/gotree/internal/store"
 	"github.com/praetorianer777/gotree/web"
+	"golang.org/x/term"
 )
 
 // version is set at build time with -ldflags "-X main.version=…".
 var version = "dev"
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		os.Exit(runHealthcheck(os.Args[2:], os.Getenv, os.Stderr))
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		os.Exit(runCommand(os.Args[1], os.Args[2:]))
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
+	}
+}
+
+// runCommand runs a subcommand instead of the server. An unknown one is an
+// error rather than a server start, so a typo does not launch a second
+// server next to the running one.
+func runCommand(name string, args []string) int {
+	c := cli{getenv: os.Getenv, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr}
+	if fd := int(os.Stdin.Fd()); term.IsTerminal(fd) {
+		c.readPassword = func(prompt string) (string, error) {
+			fmt.Fprint(os.Stderr, prompt)
+			b, err := term.ReadPassword(fd)
+			fmt.Fprintln(os.Stderr)
+			return string(b), err
+		}
+	}
+	switch name {
+	case "healthcheck":
+		return runHealthcheck(args, os.Getenv, os.Stderr)
+	case "reset-password":
+		return c.runResetPassword(args)
+	case "users":
+		return c.runUsers(args)
+	default:
+		fmt.Fprintf(os.Stderr, "gotree: unknown command %q\ncommands: healthcheck, reset-password, users; without one, gotree runs the server\n", name)
+		return 2
 	}
 }
 

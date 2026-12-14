@@ -26,6 +26,10 @@ type User struct {
 // as downloading backups.
 const UserRoleAdmin = "admin"
 
+// UserRoleUser is the role of everyone else; what they may do is decided
+// per tree.
+const UserRoleUser = "user"
+
 // Session is an authenticated browser session, or a request made with an
 // API token.
 type Session struct {
@@ -83,8 +87,7 @@ func (s *Store) Setup(ctx context.Context, in SetupInput) (User, error) {
 	}
 	var v validator
 	v.check(validUsername(in.Username), "username", "use 2–64 letters, digits, dots, dashes or underscores")
-	v.check(utf8.RuneCountInString(in.Password) >= MinPasswordLength, "password", "must be at least 10 characters")
-	v.check(len(in.Password) <= 72, "password", "must be at most 72 bytes")
+	checkPassword(&v, "password", in.Password)
 	v.check(utf8.RuneCountInString(in.TreeName) <= 200, "treeName", "is too long")
 	if err := v.err(); err != nil {
 		return User{}, err
@@ -126,6 +129,21 @@ func (s *Store) Setup(ctx context.Context, in SetupInput) (User, error) {
 		return nil
 	})
 	return u, err
+}
+
+// ValidatePassword applies the password rules of setup, reporting a
+// violation as a ValidationError on the field "password".
+func ValidatePassword(password string) error {
+	var v validator
+	checkPassword(&v, "password", password)
+	return v.err()
+}
+
+// checkPassword holds the password rules. bcrypt ignores everything past
+// 72 bytes, so a longer password would only seem stronger than it is.
+func checkPassword(v *validator, field, password string) {
+	v.check(utf8.RuneCountInString(password) >= MinPasswordLength, field, "must be at least 10 characters")
+	v.check(len(password) <= 72, field, "must be at most 72 bytes")
 }
 
 func validUsername(s string) bool {
@@ -184,11 +202,18 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, userAgent strin
 	}
 
 	now := s.Now().UTC()
-	_, err = s.DB.ExecContext(ctx, `
-		INSERT INTO sessions (token_hash, user_id, tree_id, created_at, last_seen_at, expires_at, user_agent)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		hashToken(token), userID, treeID, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
-		now.Add(SessionTTL).Format(time.RFC3339Nano), userAgent)
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO sessions (token_hash, user_id, tree_id, created_at, last_seen_at, expires_at, user_agent)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			hashToken(token), userID, treeID, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+			now.Add(SessionTTL).Format(time.RFC3339Nano), userAgent)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now.Format(time.RFC3339Nano), userID)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}

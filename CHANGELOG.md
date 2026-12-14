@@ -7,6 +7,22 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `gotree reset-password <username>` sets a new password from the command line, also while the
+  server runs and inside the Docker image (`docker compose exec gotree /gotree reset-password
+  admin`). It asks twice without echo, or reads the first line of standard input with `--stdin`;
+  never from an argument. The setup rules apply, the user is signed out everywhere (API tokens stay),
+  and `--admin` makes them an administrator. `gotree users` lists usernames, roles and the last
+  sign-in. README section "Lost password" (#93).
+- Accounts remember when they last signed in; for earlier sign-ins the newest live session is
+  taken (#93).
+
+### Changed
+
+- An unknown command such as `gotree reset-pasword` is an error instead of starting the server
+  (#93).
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
