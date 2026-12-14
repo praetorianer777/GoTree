@@ -12,9 +12,13 @@ import (
 )
 
 func (s *Server) calendarFeedRoutes(r chi.Router) {
-	r.Get("/calendar-feeds", s.listCalendarFeeds)
-	r.Post("/calendar-feeds", s.createCalendarFeed)
-	r.Delete("/calendar-feeds/{id}", s.revokeCalendarFeed)
+	r.Group(func(r chi.Router) {
+		// Feeds are public addresses, like share links.
+		r.Use(requireBrowserSession)
+		r.Get("/calendar-feeds", s.listCalendarFeeds)
+		r.Post("/calendar-feeds", s.createCalendarFeed)
+		r.Delete("/calendar-feeds/{id}", s.revokeCalendarFeed)
+	})
 }
 
 func (s *Server) listCalendarFeeds(w http.ResponseWriter, r *http.Request) {

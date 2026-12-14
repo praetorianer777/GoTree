@@ -96,10 +96,13 @@ func (s *Server) Handler() http.Handler {
 			s.sourceRoutes(r)
 			s.mediaRoutes(r)
 			s.qualityRoutes(r)
-			r.Post("/import/gedcom", s.importGEDCOM)
-			r.Post("/import/gramps", s.importGramps)
-			r.Get("/export/gedcom", s.exportGEDCOM)
-			r.Get("/export/verify", s.verifyExport)
+			importer := s.allow(need(store.ScopeImportWrite).creates())
+			r.With(importer).Post("/import/gedcom", s.importGEDCOM)
+			r.With(importer).Post("/import/gramps", s.importGramps)
+			// Without the private flag the export reduces living people to
+			// their names.
+			r.With(s.need(store.ScopeExportRead)).Get("/export/gedcom", s.exportGEDCOM)
+			r.With(s.need(store.ScopeExportRead)).Get("/export/verify", s.verifyExport)
 			s.shareLinkRoutes(r)
 			s.calendarFeedRoutes(r)
 			s.researchRoutes(r)

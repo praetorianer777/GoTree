@@ -8,18 +8,21 @@ import (
 )
 
 func (s *Server) transcriptionRoutes(r chi.Router) {
-	r.Get("/templates", s.listTemplates)
-	r.Post("/templates", s.saveTemplate)
-	r.Put("/templates/{id}", s.saveTemplate)
-	r.Delete("/templates/{id}", s.deleteTemplate)
+	r.With(s.need(store.ScopeSourcesRead)).Get("/templates", s.listTemplates)
+	r.With(s.allow(need(store.ScopeSourcesWrite).creates())).Post("/templates", s.saveTemplate)
+	r.With(s.need(store.ScopeSourcesWrite)).Put("/templates/{id}", s.saveTemplate)
+	r.With(s.need(store.ScopeSourcesWrite)).Delete("/templates/{id}", s.deleteTemplate)
+	// Transcribed records are about people, living ones too.
 	r.Route("/transcriptions", func(r chi.Router) {
-		r.Get("/", s.listTranscriptions)
-		r.Post("/", s.createTranscription)
-		r.Post("/match", s.matchRows)
-		r.Get("/{id}", s.getTranscription)
-		r.Put("/{id}", s.updateTranscription)
-		r.Delete("/{id}", s.deleteTranscription)
-		r.Post("/{id}/apply", s.applyTranscription)
+		read := s.allow(need(store.ScopeSourcesRead).withPrivate())
+		write := s.allow(need(store.ScopeSourcesWrite).withPrivate())
+		r.With(read).Get("/", s.listTranscriptions)
+		r.With(s.allow(need(store.ScopeSourcesWrite).withPrivate().creates())).Post("/", s.createTranscription)
+		r.With(s.allow(need(store.ScopeSourcesWrite, store.ScopePersonsRead).withPrivate())).Post("/match", s.matchRows)
+		r.With(read).Get("/{id}", s.getTranscription)
+		r.With(write).Put("/{id}", s.updateTranscription)
+		r.With(write).Delete("/{id}", s.deleteTranscription)
+		r.With(s.allow(need(store.ScopeSourcesWrite, store.ScopeTreeWrite).withPrivate())).Post("/{id}/apply", s.applyTranscription)
 	})
 }
 

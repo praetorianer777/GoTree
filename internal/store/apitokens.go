@@ -9,25 +9,26 @@ import (
 	"unicode/utf8"
 )
 
-// API token roles.
-const (
-	TokenRoleRead = "read"
-	TokenRoleEdit = "edit"
-)
-
 // APITokenPrefix starts every API token, so leaked tokens are easy to
 // recognise in logs and by secret scanners.
 const APITokenPrefix = "gotree_"
 
 // APIToken lets a script or companion app act for a user in one tree.
 type APIToken struct {
-	ID         int64   `json:"id"`
-	Name       string  `json:"name"`
-	Role       string  `json:"role"`
-	CreatedAt  string  `json:"createdAt"`
-	ExpiresAt  *string `json:"expiresAt"`
-	LastUsedAt *string `json:"lastUsedAt"`
-	RevokedAt  *string `json:"revokedAt"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Scopes Scopes `json:"scopes"`
+	// Private lets the token see private stories and living people's
+	// details; without it, it sees what a share link with living_names
+	// would.
+	Private bool `json:"private"`
+	// OwnContentOnly limits changes and deletions to the stories and media
+	// the token created itself.
+	OwnContentOnly bool    `json:"ownContentOnly"`
+	CreatedAt      string  `json:"createdAt"`
+	ExpiresAt      *string `json:"expiresAt"`
+	LastUsedAt     *string `json:"lastUsedAt"`
+	RevokedAt      *string `json:"revokedAt"`
 	// Token is only returned when the token is created; afterwards only its
 	// hash is known.
 	Token string `json:"token,omitempty"`
@@ -36,50 +37,66 @@ type APIToken struct {
 // APITokenInput creates an API token. ExpiresOn is a day (YYYY-MM-DD) the
 // token works through, or empty for no expiry.
 type APITokenInput struct {
-	Name      string `json:"name"`
-	Role      string `json:"role"`
-	ExpiresOn string `json:"expiresOn"`
+	Name           string  `json:"name"`
+	Scopes         []Scope `json:"scopes"`
+	Private        bool    `json:"private"`
+	OwnContentOnly bool    `json:"ownContentOnly"`
+	ExpiresOn      string  `json:"expiresOn"`
 }
 
+// ReadAllScopes and EditAllScopes are what read and edit tokens could do
+// before tokens had scopes.
+var (
+	ReadAllScopes = Scopes(AllScopes).ReadOnly()
+	EditAllScopes = NewScopes(AllScopes)
+)
+
 // CreateAPIToken makes a token for the actor's user in the actor's tree.
-// An edit token needs a user who may edit; the plain token is returned
-// only here.
+// Write scopes need a user who may edit; the plain token is returned only
+// here.
 func (s *Store) CreateAPIToken(ctx context.Context, a Actor, in APITokenInput) (APIToken, error) {
 	var v validator
-	expires := s.checkTokenInput(&v, &in)
-	v.check(in.Role != TokenRoleEdit || a.CanEdit(), "role", "you can only view this tree, so the token can only read")
+	scopes, expires := s.checkTokenInput(&v, &in)
+	v.check(!scopes.Writes() || a.CanEdit(), "scopes", "you can only view this tree, so the token can only read")
 	if err := v.err(); err != nil {
 		return APIToken{}, err
 	}
 	var t APIToken
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		t, err = s.insertAPIToken(ctx, tx, a, a, in.Name, in.Role, expires)
+		t, err = s.insertAPIToken(ctx, tx, a, a, in, scopes, expires)
 		return err
 	})
 	return t, err
 }
 
-// checkTokenInput validates what every token needs and returns its expiry.
-func (s *Store) checkTokenInput(v *validator, in *APITokenInput) sql.NullString {
+// checkTokenInput validates what every token needs and returns its scopes
+// in canonical form and its expiry.
+func (s *Store) checkTokenInput(v *validator, in *APITokenInput) (Scopes, sql.NullString) {
 	in.Name = strings.TrimSpace(in.Name)
 	v.check(in.Name != "" && utf8.RuneCountInString(in.Name) <= 120, "name", "give the token a name of at most 120 characters")
-	v.check(oneOf(in.Role, TokenRoleRead, TokenRoleEdit), "role", "must be read or edit")
-	return s.expiresOn(v, in.ExpiresOn)
+	valid := len(in.Scopes) > 0
+	for _, sc := range in.Scopes {
+		valid = valid && sc.Valid()
+	}
+	v.check(valid, "scopes", "choose at least one scope; known scopes are area:read and area:write")
+	scopes := NewScopes(in.Scopes)
+	v.check(!in.OwnContentOnly || scopes.Writes(), "ownContentOnly", "only matters for a token that may write")
+	return scopes, s.expiresOn(v, in.ExpiresOn)
 }
 
 // insertAPIToken stores a token for owner's user in owner's tree; by is
 // who made it, for the change log.
-func (s *Store) insertAPIToken(ctx context.Context, tx *sql.Tx, by, owner Actor, name, role string, expires sql.NullString) (APIToken, error) {
+func (s *Store) insertAPIToken(ctx context.Context, tx *sql.Tx, by, owner Actor, in APITokenInput, scopes Scopes, expires sql.NullString) (APIToken, error) {
 	raw, err := newToken()
 	if err != nil {
 		return APIToken{}, err
 	}
 	token := APITokenPrefix + raw
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO api_tokens (user_id, tree_id, name, token_hash, role, created_at, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		owner.UserID, owner.TreeID, name, hashToken(token), role, s.now(), expires)
+		INSERT INTO api_tokens (user_id, tree_id, name, token_hash, scopes, private, own_only, created_at, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		owner.UserID, owner.TreeID, in.Name, hashToken(token), scopes.String(), in.Private, in.OwnContentOnly, s.now(), expires)
 	if err != nil {
 		return APIToken{}, err
 	}
@@ -131,13 +148,13 @@ func (s *Store) CreateServiceToken(ctx context.Context, a Actor, userID int64, i
 		}
 		var v validator
 		v.check(role != "", "treeId", "the account is not a member of this tree")
-		expires := s.checkTokenInput(&v, &in.APITokenInput)
-		v.check(role == "" || in.Role != TokenRoleEdit || (Actor{Role: role}).CanEdit(), "role", "the account can only view this tree, so the token can only read")
+		scopes, expires := s.checkTokenInput(&v, &in.APITokenInput)
+		v.check(role == "" || !scopes.Writes() || (Actor{Role: role}).CanEdit(), "scopes", "the account can only view this tree, so the token can only read")
 		if err := v.err(); err != nil {
 			return err
 		}
 		owner := Actor{UserID: userID, TreeID: in.TreeID, Role: role}
-		t.APIToken, err = s.insertAPIToken(ctx, tx, a, owner, in.Name, in.Role, expires)
+		t.APIToken, err = s.insertAPIToken(ctx, tx, a, owner, in.APITokenInput, scopes, expires)
 		t.TreeID = in.TreeID
 		return err
 	})
@@ -148,7 +165,7 @@ func (s *Store) CreateServiceToken(ctx context.Context, a Actor, userID int64, i
 // newest first, revoked ones too.
 func (s *Store) ListServiceTokens(ctx context.Context, userID int64) ([]ServiceToken, error) {
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT k.id, k.name, k.role, k.created_at, k.expires_at, k.last_used_at, k.revoked_at, t.id, t.name
+		SELECT k.id, k.name, k.scopes, k.private, k.own_only, k.created_at, k.expires_at, k.last_used_at, k.revoked_at, t.id, t.name
 		FROM api_tokens k JOIN trees t ON t.id = k.tree_id
 		WHERE k.user_id = ? ORDER BY k.created_at DESC, k.id DESC`, userID)
 	if err != nil {
@@ -158,10 +175,13 @@ func (s *Store) ListServiceTokens(ctx context.Context, userID int64) ([]ServiceT
 	list := []ServiceToken{}
 	for rows.Next() {
 		var t ServiceToken
+		var scopes string
 		var expires, used, revoked sql.NullString
-		if err := rows.Scan(&t.ID, &t.Name, &t.Role, &t.CreatedAt, &expires, &used, &revoked, &t.TreeID, &t.TreeName); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &scopes, &t.Private, &t.OwnContentOnly, &t.CreatedAt, &expires, &used, &revoked,
+			&t.TreeID, &t.TreeName); err != nil {
 			return nil, err
 		}
+		t.Scopes = ParseScopes(scopes)
 		t.ExpiresAt, t.LastUsedAt, t.RevokedAt = strPtr(expires), strPtr(used), strPtr(revoked)
 		list = append(list, t)
 	}
@@ -216,7 +236,7 @@ func (s *Store) revokeAPIToken(ctx context.Context, by, owner Actor, id int64) e
 
 func (s *Store) apiTokens(ctx context.Context, q queryer, a Actor, where string, args ...any) ([]APIToken, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT id, name, role, created_at, expires_at, last_used_at, revoked_at
+		SELECT id, name, scopes, private, own_only, created_at, expires_at, last_used_at, revoked_at
 		FROM api_tokens WHERE user_id = ? AND tree_id = ? AND `+where+` ORDER BY created_at DESC, id DESC`,
 		append([]any{a.UserID, a.TreeID}, args...)...)
 	if err != nil {
@@ -226,10 +246,12 @@ func (s *Store) apiTokens(ctx context.Context, q queryer, a Actor, where string,
 	list := []APIToken{}
 	for rows.Next() {
 		var t APIToken
+		var scopes string
 		var expires, used, revoked sql.NullString
-		if err := rows.Scan(&t.ID, &t.Name, &t.Role, &t.CreatedAt, &expires, &used, &revoked); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &scopes, &t.Private, &t.OwnContentOnly, &t.CreatedAt, &expires, &used, &revoked); err != nil {
 			return nil, err
 		}
+		t.Scopes = ParseScopes(scopes)
 		t.ExpiresAt, t.LastUsedAt, t.RevokedAt = strPtr(expires), strPtr(used), strPtr(revoked)
 		list = append(list, t)
 	}
@@ -238,26 +260,28 @@ func (s *Store) apiTokens(ctx context.Context, q queryer, a Actor, where string,
 
 // SessionByAPIToken resolves a bearer token into a session of its user in
 // its tree. Unknown, revoked and expired tokens give ErrNotFound alike. The
-// role is the token's, capped by the user's current role, so a demoted user's
-// edit token only reads; without a membership the session has no tree. Use
-// is recorded at most once a minute, to keep requests free of writes. A
-// disabled account's tokens fail like unknown ones.
+// scopes are the token's, capped by the user's current role: a demoted
+// user's write scopes only read, and the session's role is editor only
+// while a write scope is left. Without a membership the session has no
+// tree. Use is recorded at most once a minute, to keep requests free of
+// writes. A disabled account's tokens fail like unknown ones.
 func (s *Store) SessionByAPIToken(ctx context.Context, token string) (Session, error) {
 	if !strings.HasPrefix(token, APITokenPrefix) {
 		return Session{}, ErrNotFound
 	}
 	now := s.Now().UTC()
 	var sess Session
-	var tokenRole string
+	var scopes string
 	var treeID int64
 	var expires, memberRole sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT t.id, t.name, t.role, t.tree_id, t.expires_at, u.id, u.username, u.display_name, u.role, u.kind, m.role
+		SELECT t.id, t.name, t.scopes, t.private, t.own_only, t.tree_id, t.expires_at,
+			u.id, u.username, u.display_name, u.role, u.kind, m.role
 		FROM api_tokens t
 		JOIN users u ON u.id = t.user_id
 		LEFT JOIN tree_members m ON m.tree_id = t.tree_id AND m.user_id = t.user_id
 		WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.disabled_at IS NULL`, hashToken(token)).Scan(
-		&sess.TokenID, &sess.TokenName, &tokenRole, &treeID, &expires,
+		&sess.TokenID, &sess.TokenName, &scopes, &sess.Private, &sess.OwnContentOnly, &treeID, &expires,
 		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role, &sess.User.Kind, &memberRole)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNotFound
@@ -268,9 +292,13 @@ func (s *Store) SessionByAPIToken(ctx context.Context, token string) (Session, e
 	if expires.Valid && expires.String <= now.Format(time.RFC3339Nano) {
 		return Session{}, ErrNotFound
 	}
+	sess.Scopes = ParseScopes(scopes)
 	if memberRole.Valid {
 		sess.TreeID, sess.TreeRole = treeID, RoleViewer
-		if tokenRole == TokenRoleEdit && (Actor{Role: memberRole.String}).CanEdit() {
+		if !(Actor{Role: memberRole.String}).CanEdit() {
+			sess.Scopes = sess.Scopes.ReadOnly()
+		}
+		if sess.Scopes.Writes() {
 			sess.TreeRole = RoleEditor
 		}
 	}

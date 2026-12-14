@@ -154,7 +154,7 @@ test('a service account works only through its API token', async ({ page, baseUR
 
   const tokens = page.getByRole('dialog', { name: 'API tokens of Voice diary' })
   await tokens.getByLabel(/^Name/).fill('Phone')
-  await tokens.getByLabel('Read and edit').check()
+  await tokens.getByLabel('Edit everything').check()
   await expectAccessible(page)
   await tokens.getByRole('button', { name: /Create token/ }).click()
   const token = await tokens.getByLabel('API token', { exact: true }).inputValue()

@@ -226,10 +226,17 @@ func (s *Store) SharePerson(ctx context.Context, sh Share, id int64) (PersonDeta
 	if err != nil {
 		return PersonDetail{}, err
 	}
+	d = sc.person(d)
+	d.CreatedAt, d.UpdatedAt = "", ""
+	return d, nil
+}
+
+// person reduces a person the scope sees to what it may show of them.
+func (sc *shareScope) person(d PersonDetail) PersonDetail {
+	id := d.ID
 	if !sc.full(id) {
 		d.Portrait = nil
 	}
-	d.CreatedAt, d.UpdatedAt = "", ""
 	if sc.reduced(id) {
 		d.NamePrefix, d.NameSuffix, d.Nickname, d.Notes = "", "", "", ""
 		d.IsLiving = nil
@@ -252,7 +259,7 @@ func (s *Store) SharePerson(ctx context.Context, sh Share, id int64) (PersonDeta
 	for i := range d.PartnerFamilies {
 		d.PartnerFamilies[i] = sc.family(d.PartnerFamilies[i])
 	}
-	return d, nil
+	return d
 }
 
 // ShareTree is Tree limited to what the link shows.

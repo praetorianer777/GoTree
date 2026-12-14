@@ -21,10 +21,21 @@ func bearer(t *testing.T, ts *httptest.Server, token string) func(method, path s
 	}
 }
 
+// createToken makes a token that can do what the read and edit tokens
+// before scopes could: "read" or "edit" everything, with private data.
 func createToken(c *client, name, role string) store.APIToken {
 	c.t.Helper()
+	scopes := store.ReadAllScopes
+	if role == "edit" {
+		scopes = store.EditAllScopes
+	}
+	return createScopedToken(c, map[string]any{"name": name, "scopes": scopes, "private": true})
+}
+
+func createScopedToken(c *client, in map[string]any) store.APIToken {
+	c.t.Helper()
 	var tok store.APIToken
-	c.call("POST", "/api/tokens", map[string]string{"name": name, "role": role}, http.StatusCreated, &tok)
+	c.call("POST", "/api/tokens", in, http.StatusCreated, &tok)
 	if tok.Token == "" {
 		c.t.Fatal("the token must be returned once on creation")
 	}
@@ -102,7 +113,7 @@ func TestTokensCannotMintTokens(t *testing.T) {
 		body         any
 	}{
 		{"GET", "/api/tokens", nil},
-		{"POST", "/api/tokens", map[string]string{"name": "more", "role": "edit"}},
+		{"POST", "/api/tokens", map[string]any{"name": "more", "scopes": []string{"persons:write"}}},
 		{"DELETE", "/api/tokens/1", nil},
 	} {
 		if status, _ := edit(tc.method, tc.path, tc.body); status != http.StatusForbidden {
@@ -124,8 +135,8 @@ func TestViewerCreatesOnlyReadTokens(t *testing.T) {
 	}
 	createToken(c, "Reader", "read")
 	var errBody errorBody
-	c.call("POST", "/api/tokens", map[string]string{"name": "Writer", "role": "edit"}, http.StatusUnprocessableEntity, &errBody)
-	if errBody.Fields["role"] == "" {
+	c.call("POST", "/api/tokens", map[string]any{"name": "Writer", "scopes": []string{"stories:write"}}, http.StatusUnprocessableEntity, &errBody)
+	if errBody.Fields["scopes"] == "" {
 		t.Errorf("errors %+v", errBody)
 	}
 }

@@ -34,10 +34,14 @@ func (s *Server) shareRoutes(r chi.Router) {
 
 // shareLinkRoutes manage share links and need a session.
 func (s *Server) shareLinkRoutes(r chi.Router) {
-	r.Get("/share-links", s.listShareLinks)
-	r.Post("/share-links", s.createShareLink)
-	r.Delete("/share-links/{id}", s.revokeShareLink)
-	r.Get("/onthisday", s.onThisDay)
+	r.Group(func(r chi.Router) {
+		r.Use(requireBrowserSession)
+		r.Get("/share-links", s.listShareLinks)
+		r.Post("/share-links", s.createShareLink)
+		r.Delete("/share-links/{id}", s.revokeShareLink)
+	})
+	// On this day leaves out living people's events by itself.
+	r.With(s.need(store.ScopeTreeRead)).Get("/onthisday", s.onThisDay)
 }
 
 func (s *Server) requireShare(next http.Handler) http.Handler {

@@ -19,21 +19,26 @@ import (
 
 func (s *Server) mediaRoutes(r chi.Router) {
 	r.Route("/media", func(r chi.Router) {
-		r.Get("/", s.listMedia)
-		r.Post("/", s.uploadMedia)
-		r.Get("/{id}", s.getMedia)
-		r.Put("/{id}", s.updateMedia)
-		r.Delete("/{id}", s.deleteMedia)
-		r.Get("/{id}/file", s.mediaFile)
-		r.Get("/{id}/thumb", s.mediaThumb)
-		r.Post("/{id}/links", s.linkMedia)
-		r.Delete("/{id}/links/{type}/{entityID}", s.unlinkMedia)
-		r.Post("/{id}/regions", s.addRegion)
-		r.Put("/regions/{regionID}", s.updateRegion)
-		r.Delete("/regions/{regionID}", s.deleteRegion)
+		read := s.need(store.ScopeMediaRead)
+		r.With(read).Get("/", s.listMedia)
+		r.With(s.mediaWrite(ownCreates)).Post("/", s.uploadMedia)
+		r.With(read).Get("/{id}", s.getMedia)
+		r.With(s.mediaWrite(ownMedia)).Put("/{id}", s.updateMedia)
+		r.With(s.mediaWrite(ownMedia)).Delete("/{id}", s.deleteMedia)
+		r.With(read).Get("/{id}/file", s.mediaFile)
+		r.With(read).Get("/{id}/thumb", s.mediaThumb)
+		r.With(s.mediaWrite(ownMedia)).Post("/{id}/links", s.linkMedia)
+		r.With(s.mediaWrite(ownMedia)).Delete("/{id}/links/{type}/{entityID}", s.unlinkMedia)
+		r.With(s.mediaWrite(ownMedia)).Post("/{id}/regions", s.addRegion)
+		r.With(s.mediaWrite(ownRegion)).Put("/regions/{regionID}", s.updateRegion)
+		r.With(s.mediaWrite(ownRegion)).Delete("/regions/{regionID}", s.deleteRegion)
 		s.segmentRoutes(r)
 	})
-	r.Put("/persons/{id}/portrait", s.setPortrait)
+	r.With(s.need(store.ScopePersonsWrite, store.ScopeMediaRead)).Put("/persons/{id}/portrait", s.setPortrait)
+}
+
+func (s *Server) mediaWrite(rule ownRule) func(http.Handler) http.Handler {
+	return s.allow(need(store.ScopeMediaWrite).owns(rule))
 }
 
 func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +87,9 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		link = &store.MediaLinkInput{EntityType: t, EntityID: id}
+		if !s.checkOwnStoryLink(w, r, t, id) {
+			return
+		}
 	}
 
 	// The multipart framing adds a little to the file itself.
@@ -283,7 +291,7 @@ func (s *Server) mediaThumb(w http.ResponseWriter, r *http.Request) {
 func (s *Server) linkMedia(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	var in store.MediaLinkInput
-	if ok && decode(w, r, &in) {
+	if ok && decode(w, r, &in) && s.checkOwnStoryLink(w, r, in.EntityType, in.EntityID) {
 		m, err := s.Store.LinkMedia(r.Context(), actorFrom(r), id, in)
 		s.respond(w, http.StatusOK, m, err)
 	}

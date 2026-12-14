@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Member, UserSummary } from '../api/types'
 import { axeViolations } from '../test/axe'
 import { loggedInState, mockApi, renderApp } from '../test/render'
+import { presets } from './tokenScopes'
 
 const account: Account = {
   id: 1,
@@ -203,7 +204,9 @@ describe('users', () => {
           {
             id: 9,
             name: 'Phone',
-            role: 'read',
+            scopes: ['persons:read'],
+            private: true,
+            ownContentOnly: false,
             createdAt: '2026-12-14T00:00:00Z',
             expiresAt: null,
             lastUsedAt: null,
@@ -227,11 +230,11 @@ describe('users', () => {
     )
 
     dialog = await screen.findByRole('dialog', { name: 'API tokens of scanner' })
-    expect(within(dialog).queryByLabelText('Read and edit')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Edit everything')).not.toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Phone' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
     expect(await within(dialog).findByLabelText('API token')).toHaveValue('gotree_svc')
-    expect(sent).toEqual({ name: 'Phone', role: 'read', expiresOn: '', treeId: 1 })
+    expect(sent).toEqual({ ...presets.read, name: 'Phone', expiresOn: '', treeId: 1 })
   })
 
   it('disables an account after asking and reports a refused guard', async () => {

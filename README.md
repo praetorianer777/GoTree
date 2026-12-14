@@ -97,7 +97,8 @@ cannot be deleted until the tree has another owner.
 
 **Service accounts** are for apps such as a voice diary: they cannot sign in and only work through
 API tokens an administrator creates for them under Settings → Users
-([docs/api.md](docs/api.md#service-accounts)).
+([docs/api.md](docs/api.md#service-accounts)). Every API token has scopes that say what it may
+read and change ([docs/api.md](docs/api.md#scopes)).
 
 The owners of a tree add existing accounts to it under **Settings → Members of …** as owner, editor or
 viewer, change their roles and remove them; a tree always keeps an owner. Everyone changes their own

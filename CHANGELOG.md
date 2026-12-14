@@ -39,8 +39,26 @@ and the versioning [Semantic Versioning](https://semver.org/).
   described in the OpenAPI document. Account and member management needs a browser session; API
   tokens get 403. Changes to accounts and members are written to the change log; account changes
   have no tree there (#94).
+- Fine-grained permissions for API tokens: instead of read or edit, a token has scopes per area
+  (`persons`, `families`, `events`, `places`, `sources`, `stories`, `media`, `heirlooms`,
+  `research`, `tree` with `read` or `write`; `export:read`, `import:write`, `changes:read`), a
+  `private` flag and an optional "own content only" limit. Without `private` a token sees no private
+  stories and only the names of living people, and operations that cannot hide living people's
+  details refuse it; with "own content only" it changes and deletes only the stories and media it
+  created (for a service account: any of the account's tokens). Settings → API tokens and the
+  service account tokens offer the presets "Read everything", "Edit everything" and "Companion app:
+  stories and recordings", or a custom choice, and list each token's scopes and last use. Every API
+  route declares its scopes (a test walks the router), the OpenAPI document lists them per
+  operation, a 403 names the missing scopes in `missingScopes` and `WWW-Authenticate`, and
+  docs/api.md has the scope table and a companion-app recipe (#95).
 
 ### Changed
+
+- Existing API tokens become scoped tokens: read tokens get every read scope, edit tokens every
+  write scope, both with the private flag. A token's write scopes only read while its user may
+  only view the tree (#95).
+- Share links and calendar feeds can no longer be listed or managed with an API token (they already
+  needed the tree owner, which a token never is) (#95).
 
 - An unknown command such as `gotree reset-pasword` is an error instead of starting the server
   (#93).

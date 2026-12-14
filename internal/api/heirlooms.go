@@ -8,12 +8,15 @@ import (
 )
 
 func (s *Server) heirloomRoutes(r chi.Router) {
+	// The custody of an heirloom lists people with dates, living ones too.
 	r.Route("/heirlooms", func(r chi.Router) {
-		r.Get("/", s.listHeirlooms)
-		r.Post("/", s.createHeirloom)
-		r.Get("/{id}", s.getHeirloom)
-		r.Put("/{id}", s.updateHeirloom)
-		r.Delete("/{id}", s.deleteHeirloom)
+		read := s.allow(need(store.ScopeHeirloomsRead).withPrivate())
+		write := s.allow(need(store.ScopeHeirloomsWrite).withPrivate())
+		r.With(read).Get("/", s.listHeirlooms)
+		r.With(s.allow(need(store.ScopeHeirloomsWrite).withPrivate().creates())).Post("/", s.createHeirloom)
+		r.With(read).Get("/{id}", s.getHeirloom)
+		r.With(write).Put("/{id}", s.updateHeirloom)
+		r.With(write).Delete("/{id}", s.deleteHeirloom)
 	})
 }
 

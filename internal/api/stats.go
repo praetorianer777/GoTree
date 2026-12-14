@@ -8,8 +8,9 @@ import (
 )
 
 func (s *Server) statsRoutes(r chi.Router) {
-	r.Get("/stats", s.stats)
-	r.Get("/map", s.mapData)
+	r.With(s.need(store.ScopeTreeRead)).Get("/stats", s.stats)
+	// The map places living people's events.
+	r.With(s.allow(need(store.ScopeTreeRead, store.ScopePlacesRead).withPrivate())).Get("/map", s.mapData)
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {

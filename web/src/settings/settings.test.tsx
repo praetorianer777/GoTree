@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { ApiToken } from '../api/types'
 import { axeViolations } from '../test/axe'
 import { loggedInState, mockApi, renderApp } from '../test/render'
+import { presets } from './tokenScopes'
 
 const token: ApiToken = {
   id: 1,
   name: 'Backup job',
-  role: 'read',
+  ...presets.read,
   createdAt: '2026-10-06T08:00:00Z',
   expiresAt: null,
   lastUsedAt: null,
@@ -21,31 +22,76 @@ describe('API tokens', () => {
       'GET /api/tokens': [200, [token]],
       'POST /api/tokens': (body) => {
         sent = body
-        return [201, { ...token, id: 2, name: 'Voice diary', role: 'edit', token: 'gotree_secret' }]
+        return [201, { ...token, id: 2, name: 'Voice diary', ...presets.companion, token: 'gotree_secret' }]
       },
     })
     const { container } = renderApp('/settings')
 
     expect(await screen.findByText('Backup job')).toBeInTheDocument()
-    expect(screen.getByText(/^Read only · created .* · not used yet · no end date$/)).toBeInTheDocument()
+    expect(screen.getByText('Read everything')).toBeInTheDocument()
+    expect(screen.getByText(/^created .* · not used yet · no end date$/)).toBeInTheDocument()
     expect(await axeViolations(container)).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: '+ New API token' }))
     const dialog = screen.getByRole('dialog', { name: 'New API token' })
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Voice diary' } })
-    expect(within(dialog).getByLabelText('Read only')).toBeChecked()
-    fireEvent.click(within(dialog).getByLabelText('Read and edit'))
+    expect(within(dialog).getByLabelText('Read everything')).toBeChecked()
+    fireEvent.click(within(dialog).getByLabelText('Companion app: stories and recordings'))
     fireEvent.change(within(dialog).getByLabelText(/^Works until/), { target: { value: '2027-01-31' } })
     expect(await axeViolations(dialog)).toEqual([])
     fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
 
     expect(await screen.findByRole('heading', { name: 'API token “Voice diary” is ready' })).toBeInTheDocument()
     expect(screen.getByLabelText('API token')).toHaveValue('gotree_secret')
-    expect(sent).toEqual({ name: 'Voice diary', role: 'edit', expiresOn: '2027-01-31' })
+    expect(sent).toEqual({
+      name: 'Voice diary',
+      scopes: ['stories:write', 'media:write', 'persons:read'],
+      private: false,
+      ownContentOnly: true,
+      expiresOn: '2027-01-31',
+    })
     expect(await axeViolations(container)).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByLabelText('API token')).not.toBeInTheDocument()
+  })
+
+  it('builds custom scopes and lists them', async () => {
+    let sent: unknown
+    mockApi({
+      'GET /api/tokens': [
+        200,
+        [{ ...token, scopes: ['persons:read', 'stories:write'], private: false, ownContentOnly: true }],
+      ],
+      'POST /api/tokens': (body) => {
+        sent = body
+        return [201, { ...token, id: 2, token: 'gotree_secret' }]
+      },
+    })
+    const { container } = renderApp('/settings')
+    expect(await screen.findByText('People: Read, Stories: Read and edit, only its own content')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New API token' }))
+    const dialog = screen.getByRole('dialog', { name: 'New API token' })
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Importer' } })
+    fireEvent.click(within(dialog).getByLabelText('Custom'))
+    expect(within(dialog).getByLabelText(/^Only its own content/)).toBeDisabled()
+    const others = ['Families', 'Events', 'Places', 'Sources', 'Stories', 'Media', 'Heirlooms', 'Research', 'Tree']
+    for (const area of [...others, 'Export', 'Change log']) {
+      fireEvent.change(within(dialog).getByLabelText(new RegExp(`^${area}`)), { target: { value: 'none' } })
+    }
+    fireEvent.change(within(dialog).getByLabelText(/^Import/), { target: { value: 'write' } })
+    fireEvent.click(within(dialog).getByLabelText(/^Private data/))
+    expect(await axeViolations(container)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
+    expect(await screen.findByLabelText('API token')).toHaveValue('gotree_secret')
+    expect(sent).toEqual({
+      name: 'Importer',
+      scopes: ['persons:read', 'import:write'],
+      private: false,
+      ownContentOnly: false,
+      expiresOn: '',
+    })
   })
 
   it('offers viewers read tokens only', async () => {
@@ -57,8 +103,12 @@ describe('API tokens', () => {
     expect(await screen.findByText('0 API tokens')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '+ New API token' }))
     const dialog = screen.getByRole('dialog', { name: 'New API token' })
-    expect(within(dialog).getByLabelText('Read only')).toBeChecked()
-    expect(within(dialog).queryByLabelText('Read and edit')).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Read everything')).toBeChecked()
+    expect(within(dialog).queryByLabelText('Edit everything')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Companion app: stories and recordings')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByLabelText('Custom'))
+    expect(within(within(dialog).getByLabelText(/^Stories/)).queryByRole('option', { name: 'Read and edit' })).toBeNull()
+    expect(within(dialog).queryByLabelText(/^Import/)).toHaveTextContent('No access')
   })
 
   it('revokes a token after confirming', async () => {

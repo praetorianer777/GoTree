@@ -9,10 +9,10 @@ import (
 )
 
 func (s *Server) qualityRoutes(r chi.Router) {
-	r.Get("/checks", s.checks)
-	r.Get("/dates/proposals", s.dateProposals)
-	r.Post("/dates/normalize", s.normalizeDates)
-	r.Get("/relationship", s.relationship)
+	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/checks", s.checks)
+	r.With(s.allow(need(store.ScopeEventsRead).withPrivate())).Get("/dates/proposals", s.dateProposals)
+	r.With(s.need(store.ScopeTreeWrite)).Post("/dates/normalize", s.normalizeDates)
+	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/relationship", s.relationship)
 }
 
 func (s *Server) checks(w http.ResponseWriter, r *http.Request) {

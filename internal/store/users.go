@@ -51,6 +51,11 @@ type Session struct {
 	// browser session.
 	TokenID   int64
 	TokenName string
+	// Scopes, Private and OwnContentOnly are what the token may do; see
+	// APIToken. Scopes are already capped by the user's role.
+	Scopes         Scopes
+	Private        bool
+	OwnContentOnly bool
 	// MustChangePassword is set while the user signs in with a password an
 	// administrator chose.
 	MustChangePassword bool
@@ -58,7 +63,11 @@ type Session struct {
 
 // Actor returns the actor for operations performed in this session.
 func (s Session) Actor() Actor {
-	return Actor{UserID: s.User.ID, TreeID: s.TreeID, Role: s.TreeRole, TokenName: s.TokenName}
+	a := Actor{UserID: s.User.ID, TreeID: s.TreeID, Role: s.TreeRole, TokenName: s.TokenName}
+	if s.TokenID != 0 {
+		a.Token = &TokenLimits{ID: s.TokenID, Service: s.User.Kind == UserKindService, Private: s.Private, OwnContentOnly: s.OwnContentOnly}
+	}
+	return a
 }
 
 // SessionTTL is how long a session stays valid without being used.
