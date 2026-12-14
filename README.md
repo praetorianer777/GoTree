@@ -84,6 +84,10 @@ address, so the limit then applies to all clients together.
 
 Behind a reverse proxy, allow request bodies as large as the upload limit.
 
+GoTree sets a Content-Security-Policy on its pages (scripts only from itself, map tiles from
+`tile.openstreetmap.org`) and, over HTTPS or with `X-Forwarded-Proto: https`, HSTS for a year. A
+proxy should pass these headers through rather than replace them.
+
 ### Users and members
 
 Administrators manage accounts under **Settings → Users**: create a user with a temporary password

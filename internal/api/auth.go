@@ -133,6 +133,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, s.cookie(r, "", -1))
+	// Media is served "private, immutable"; without this the next person at
+	// a shared computer could still open it from the browser cache.
+	w.Header().Set("Clear-Site-Data", `"cache"`)
 	w.WriteHeader(http.StatusNoContent)
 }
 
