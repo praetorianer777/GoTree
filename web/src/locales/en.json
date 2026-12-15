@@ -15,7 +15,7 @@
     "gopherCredit": "Logo based on the Go gopher by <author>Renée French</author>, licensed under <license>CC BY 4.0</license>."
   },
   "account": {
-    "menu": "{{name}}, account menu",
+    "menuSuffix": ", account menu",
     "signedIn": "Signed in as",
     "settings": "Settings",
     "language": "Language"
