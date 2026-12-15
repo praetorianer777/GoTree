@@ -7,6 +7,8 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
 ### Changed
 
 - Settings is split into tabs with their own addresses: My account, Appearance, People & access,
