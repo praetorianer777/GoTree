@@ -154,6 +154,7 @@ export function Layout() {
 
       <nav
         aria-label={t('app.mainNavigation')}
+        data-bottom-bar
         className="gt-on-sidebar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-line bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-ink print:hidden md:top-0 md:right-auto md:flex md:w-60 md:flex-col md:overflow-y-auto md:border-t-0 md:border-r md:pb-0"
       >
         <div className="hidden h-14 shrink-0 items-center gap-2 px-6 md:flex">{brand}</div>

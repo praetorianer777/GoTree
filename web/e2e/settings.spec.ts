@@ -59,3 +59,28 @@ for (const mode of ['light', 'dark'] as const) {
     await expectAccessible(page)
   })
 }
+
+test('on a phone the menu of the last row opens upwards, clear of the bottom bar', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the bottom bar is for phones')
+  await login(page)
+  await page.goto('/settings/people')
+  const buttons = page.getByRole('list', { name: 'People' }).getByRole('button', { name: /^More actions for/ })
+  await expect(buttons.first()).toBeVisible()
+
+  const menu = page.getByRole('menu')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const last = buttons.last()
+  await last.click()
+  await expect(menu).toBeVisible()
+  const button = (await last.boundingBox())!
+  const box = (await menu.boundingBox())!
+  const bar = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(box.y + box.height).toBeLessThanOrEqual(button.y)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y)
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+  await expect(menu.getByRole('menuitem').last()).toBeInViewport()
+  await expectAccessible(page)
+})

@@ -1,6 +1,19 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 const menuWidth = 256
+
+/**
+ * The lowest point a menu may reach: the bottom of the visual viewport, or
+ * the top of a bar fixed to the bottom of the screen (the phone navigation,
+ * marked `data-bottom-bar`), whichever is higher. The same bar is the
+ * sidebar on wide screens, where it does not cover the bottom.
+ */
+function bottomLimit() {
+  const viewport = window.visualViewport
+  const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+  const bar = document.querySelector('[data-bottom-bar]')?.getBoundingClientRect()
+  return bar && bar.top > 0 && bar.bottom >= bottom - 1 ? Math.min(bottom, bar.top) : bottom
+}
 
 const itemsOf = (menu: HTMLElement | null) => [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
 
@@ -28,6 +41,8 @@ export function MenuButton({
   // Where the menu starts, relative to the button: right-aligned with it
   // where there is room, otherwise moved so that it stays on screen.
   const [left, setLeft] = useState(0)
+  const [up, setUp] = useState(false)
+  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -42,12 +57,28 @@ export function MenuButton({
       const start = Math.max(16, Math.min(rect.right - width, viewport - 16 - width))
       setLeft(start - rect.left)
     }
+    setUp(false)
+    setMaxHeight(undefined)
     setOpen(true)
   }
   const close = (returnFocus: boolean) => {
     setOpen(false)
     if (returnFocus) buttonRef.current?.focus()
   }
+
+  // Measured before paint, so a menu without room below opens upwards
+  // without first flashing downwards.
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    const button = buttonRef.current?.getBoundingClientRect()
+    if (!open || !menu || !button) return
+    const height = menu.offsetHeight + 8
+    const below = bottomLimit() - button.bottom
+    if (below >= height) return
+    const above = button.top
+    setUp(above > below)
+    if (Math.max(above, below) < height) setMaxHeight(Math.max(above, below) - 8)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -123,8 +154,8 @@ export function MenuButton({
           tabIndex={-1}
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          style={{ left }}
-          className="absolute top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 bg-slate-50 p-2 shadow-lg shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40"
+          style={{ left, maxHeight }}
+          className={`absolute z-30 ${up ? 'bottom-full mb-1' : 'top-full mt-1'} w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-slate-300 bg-slate-50 p-2 shadow-lg shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40`}
         >
           {actions.map((a) => (
             <button
