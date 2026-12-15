@@ -574,3 +574,73 @@ func TestTokenScopesMigration(t *testing.T) {
 		t.Errorf("roles after down: %q", roles)
 	}
 }
+
+// Migration 19 adds tree:read to tokens made with the old companion app
+// preset, and only to those.
+func TestCompanionTreeReadMigration(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 18); err != nil {
+		t.Fatal(err)
+	}
+	const old = "media:write persons:read stories:write"
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'u', 'x', '', '')`,
+		`INSERT INTO trees (id, name, created_at, updated_at) VALUES (1, 't', '', '')`,
+		`INSERT INTO api_tokens (id, user_id, tree_id, name, token_hash, scopes, private, own_only, created_at) VALUES
+			(1, 1, 1, 'companion', x'01', '` + old + `', 0, 1, ''),
+			(2, 1, 1, 'with private', x'02', '` + old + `', 1, 1, ''),
+			(3, 1, 1, 'not own only', x'03', '` + old + `', 0, 0, ''),
+			(4, 1, 1, 'fewer', x'04', 'media:write stories:write', 0, 1, ''),
+			(5, 1, 1, 'more', x'05', 'media:write persons:read places:read stories:write', 0, 1, '')`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	scopes := func() map[int]string {
+		t.Helper()
+		rows, err := conn.QueryContext(ctx, `SELECT id, scopes FROM api_tokens`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		out := map[int]string{}
+		for rows.Next() {
+			var id int
+			var s string
+			if err := rows.Scan(&id, &s); err != nil {
+				t.Fatal(err)
+			}
+			out[id] = s
+		}
+		return out
+	}
+	before := scopes()
+	if err := Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	after := scopes()
+	if after[1] != old+" tree:read" {
+		t.Errorf("companion token: %q", after[1])
+	}
+	for id := 2; id <= 5; id++ {
+		if after[id] != before[id] {
+			t.Errorf("token %d changed: %q to %q", id, before[id], after[id])
+		}
+	}
+	if _, err := provider.DownTo(ctx, 18); err != nil {
+		t.Fatal(err)
+	}
+	if got := scopes(); got[1] != old {
+		t.Errorf("companion token after down: %q", got[1])
+	}
+}
