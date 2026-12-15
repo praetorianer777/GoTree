@@ -7,6 +7,12 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Tree chart: an arrow key followed quickly by "/" no longer moves the focus out of the search box
+  again when the card the arrow key went to receives its delayed focus; leaving the tree page
+  cancels that pending focus as well (#124).
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
