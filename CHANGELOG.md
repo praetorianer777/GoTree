@@ -7,6 +7,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Photos copied from Immich ("Keep a copy in GoTree" and adding photos with a copy) are held to
+  the 150-megapixel limit when they are imported, not only when a thumbnail is drawn: an original
+  over the limit is replaced by Immich's preview, and a photo whose preview is over it too is
+  reported as not added ("more than 150 megapixels"), leaving no file behind (#107).
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed

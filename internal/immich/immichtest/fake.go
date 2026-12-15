@@ -56,6 +56,9 @@ type Server struct {
 	// HEIC lists assets whose original is a HEIC file, which GoTree cannot
 	// show.
 	HEIC map[string]bool
+	// Originals and Previews replace the drawn original or thumbnail of an
+	// asset with these bytes.
+	Originals, Previews map[string][]byte
 	// Requests counts calls per path.
 	Requests map[string]int
 	// Handler, when set, answers instead of the fake.
@@ -318,9 +321,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, s.assetJSON(a))
 		case "thumbnail":
 			w.Header().Set("Content-Type", "image/jpeg")
-			_, _ = w.Write(JPEG(a.Width/2, a.Height/2, a.ID[len(a.ID)-1]))
+			data, ok := s.Previews[a.ID]
+			if !ok {
+				data = JPEG(a.Width/2, a.Height/2, a.ID[len(a.ID)-1])
+			}
+			_, _ = w.Write(data)
 		case "original":
-			data := JPEG(a.Width, a.Height, a.ID[len(a.ID)-1])
+			data, ok := s.Originals[a.ID]
+			if !ok {
+				data = JPEG(a.Width, a.Height, a.ID[len(a.ID)-1])
+			}
 			w.Header().Set("Content-Type", "image/jpeg")
 			if s.HEIC[a.ID] {
 				data = []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")

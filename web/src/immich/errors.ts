@@ -12,6 +12,7 @@ const known = [
   'immich_not_a_photo',
   'immich_error',
   'import_failed',
+  'image_too_many_pixels',
 ] as const
 
 /** What went wrong with Immich, in the active language. */

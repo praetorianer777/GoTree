@@ -121,6 +121,8 @@ func immichErrorInfo(err error) (status int, body immichErrorBody) {
 		return http.StatusBadGateway, immichErrorBody{Error: "Immich redirected to another host", Code: "immich_redirect"}
 	case errors.Is(err, errNotAPhoto):
 		return http.StatusUnprocessableEntity, immichErrorBody{Error: err.Error(), Code: "immich_not_a_photo"}
+	case errors.Is(err, media.ErrTooManyPixels):
+		return http.StatusUnprocessableEntity, immichErrorBody{Error: err.Error(), Code: "image_too_many_pixels"}
 	case errors.Is(err, immich.ErrNotImmich):
 		return http.StatusBadGateway, immichErrorBody{Error: "the server does not answer like Immich", Code: "immich_not_immich"}
 	case errors.As(err, &se):
@@ -793,7 +795,8 @@ func immichFileName(as immich.Asset) string {
 }
 
 // fetchImmichFile stores the original of an asset, or Immich's preview
-// when the original is not a photo GoTree can show.
+// when the original is not a photo GoTree can show or is too large to keep
+// (in bytes or in pixels).
 func (s *Server) fetchImmichFile(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, bool, error) {
 	nm, preview, err := s.fetchImmichBytes(ctx, c, as)
 	if err == nil && nm.TakenAt == "" {
@@ -811,8 +814,11 @@ func (s *Server) fetchImmichBytes(ctx context.Context, c immich.Client, as immic
 	if err == nil {
 		nm, ok, err := s.storeImmichStream(o.Body, name)
 		o.Body.Close()
-		if err != nil || ok {
-			return nm, false, err
+		if err != nil && !errors.Is(err, media.ErrTooManyPixels) {
+			return store.NewMedia{}, false, err
+		}
+		if ok {
+			return nm, false, nil
 		}
 	}
 	img, err := c.AssetPreview(ctx, as.ID)
@@ -831,7 +837,8 @@ func previewName(name string) string {
 }
 
 // storeImmichStream saves a photo; ok is false when it is not an image of
-// a kind GoTree keeps or larger than the upload limit.
+// a kind GoTree keeps or larger than the upload limit. An image with more
+// than media.MaxPixels is not kept and fails with media.ErrTooManyPixels.
 func (s *Server) storeImmichStream(body io.Reader, name string) (store.NewMedia, bool, error) {
 	buffered := bufio.NewReaderSize(body, 4096)
 	head, _ := buffered.Peek(512)
@@ -839,7 +846,7 @@ func (s *Server) storeImmichStream(body io.Reader, name string) (store.NewMedia,
 	if !ok || kind != media.KindImage {
 		return store.NewMedia{}, false, nil
 	}
-	stored, err := s.Files.Save(buffered, s.MaxUpload)
+	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)
 	if errors.Is(err, media.ErrTooLarge) {
 		return store.NewMedia{}, false, nil
 	}
@@ -848,6 +855,11 @@ func (s *Server) storeImmichStream(body io.Reader, name string) (store.NewMedia,
 	}
 	in := store.NewMedia{SHA256: stored.SHA256, Mime: mimeType, Kind: string(kind), Size: stored.Size, OriginalName: name, Orientation: 1}
 	s.readImageMeta(&in)
+	release()
+	if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
+		s.removeUnusedFiles(stored.SHA256)
+		return store.NewMedia{}, false, media.ErrTooManyPixels
+	}
 	return in, true, nil
 }
 
