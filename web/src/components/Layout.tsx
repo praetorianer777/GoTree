@@ -202,11 +202,11 @@ export function Layout() {
         tabIndex={-1}
         className="min-w-0 px-4 pt-6 pb-24 focus:outline-none md:ml-60 md:px-8 md:pb-8 print:m-0 print:p-0"
       >
+        <UpdateNotice />
         <Outlet />
       </main>
       <NavSheet open={moreOpen} onClose={() => setMoreOpenOn(null)} items={sheetItems} returnFocus={moreRef} />
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
-      <UpdateNotice />
     </div>
   )
 }

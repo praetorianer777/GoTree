@@ -7,6 +7,12 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The "A new version of GoTree is ready" notice no longer covers the page heading on desktop: it
+  now sits at the top of the page content and pushes the page down, on phones too, clear of the
+  header and the bottom bar (#108).
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed
