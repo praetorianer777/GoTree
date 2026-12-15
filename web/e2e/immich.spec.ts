@@ -69,7 +69,7 @@ async function family(page: Page, base: string) {
 
 test('set up Immich in Settings and test which permissions the key has', async ({ page }) => {
   await login(page)
-  await page.goto('/settings')
+  await page.goto('/settings/apps')
   const section = page.getByRole('region', { name: 'Immich' })
   await section.getByLabel(/^Immich address/).fill(`${immichURL()}/api/`)
   await section.getByLabel(/^API key/).fill(fakeImmichLimitedKey)
@@ -291,7 +291,7 @@ for (const { palette, mode } of [
     const { anna } = await family(page, `Imm${palette}${mode}`)
     await page.request.put(`/api/persons/${anna.id}/immich`, { data: { immichPersonId: annaInImmich.id } })
 
-    await page.goto('/settings')
+    await page.goto('/settings/apps')
     await expect(page.getByRole('region', { name: 'Immich' }).getByText(/API key ending in/)).toBeVisible()
     await expectAccessible(page)
 
@@ -322,7 +322,7 @@ test.describe('in German', () => {
     const { anna } = await family(page, 'ImmDe')
     await page.request.put(`/api/persons/${anna.id}/immich`, { data: { immichPersonId: annaInImmich.id } })
 
-    await page.goto('/settings')
+    await page.goto('/settings/apps')
     const settings = page.getByRole('region', { name: 'Immich' })
     await expect(settings.getByText(/API-Schlüssel mit der Endung …0001/)).toBeVisible()
     await settings.getByRole('button', { name: 'Verbindung testen' }).click()

@@ -9,6 +9,19 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Settings is split into tabs with their own addresses: My account, Appearance, People & access,
+  Apps & integrations and Backup (`/settings/account` and so on; `/settings` opens the first).
+  Only the tabs someone may use are shown; they wrap on phones and keep the focus when switched by
+  keyboard (#125).
+- People & access lists every person once instead of users and tree members apart: status and
+  administrator badges, the role in the current tree as a select with "No access", and the other
+  actions (change name, reset password, API tokens, make or remove administrator, disable, remove
+  from tree, delete) in an accessible "⋯" menu. "Invite someone" creates the account and its
+  access to the tree in one dialog and shows the invitation link or a suggested temporary password
+  once, with a copy button. Tree owners who are not administrators manage the members' roles and
+  add an existing account by its username (#125).
+- Service accounts moved to Apps & integrations, next to Immich and the personal API tokens; the
+  backup download moved from Import & export to Settings → Backup (#125).
 - The API token preset "Companion app: stories and recordings" includes `tree:read`, so an app
   such as a voice diary can look up the relatives of the account's person. Tokens made with the
   old preset (exactly `stories:write`, `media:write`, `persons:read`, own content only, no private

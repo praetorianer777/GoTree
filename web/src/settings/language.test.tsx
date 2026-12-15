@@ -22,7 +22,7 @@ describe('language', () => {
 
   it('switches in Settings, remembers the choice and sets <html lang>', async () => {
     mockApi({ 'GET /api/tokens': [200, []] })
-    const { container } = renderApp('/settings')
+    const { container } = renderApp('/settings/appearance')
     const german = await screen.findByRole('radio', { name: 'Deutsch' })
     expect(screen.getByRole('radio', { name: 'Browser language' })).toBeChecked()
 

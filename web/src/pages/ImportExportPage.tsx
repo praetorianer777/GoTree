@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { ApiError, getAuthState } from '../api/client'
 import { importGedcom, importGramps, listPersons } from '../api/endpoints'
 import { Button } from '../components/Button'
@@ -32,14 +33,10 @@ function BackupSection() {
       <h2 id={id} className="text-xl font-semibold">
         {t('backup.title')}
       </h2>
-      <p className="text-slate-700 dark:text-slate-300">{t('backup.intro')}</p>
-      <a
-        href="/api/backup"
-        download
-        className="inline-flex min-h-control items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
-      >
-        {t('backup.download')}
-      </a>
+      <p className="text-slate-700 dark:text-slate-300">{t('backup.moved')}</p>
+      <Link to="/settings/backup" className="font-medium text-brand-700 underline dark:text-brand-100">
+        {t('backup.open')}
+      </Link>
     </section>
   )
 }

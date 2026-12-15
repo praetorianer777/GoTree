@@ -109,12 +109,15 @@ export function Layout() {
   })
 
   // Screen readers get no page-load event on client-side navigation, so focus
-  // goes to the new page's heading; on the initial load it stays put.
+  // goes to the new page's heading; on the initial load it stays put. Links
+  // inside `data-keep-focus` switch a part of the page, such as the tabs of
+  // Settings, and keep the focus where it is.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
       return
     }
+    if (document.activeElement?.closest('[data-keep-focus]')) return
     const heading = mainRef.current?.querySelector<HTMLElement>('h1')
     ;(heading ?? mainRef.current)?.focus()
   }, [location.pathname])
@@ -151,6 +154,7 @@ export function Layout() {
 
       <nav
         aria-label={t('app.mainNavigation')}
+        data-bottom-bar
         className="gt-on-sidebar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-line bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-ink print:hidden md:top-0 md:right-auto md:flex md:w-60 md:flex-col md:overflow-y-auto md:border-t-0 md:border-r md:pb-0"
       >
         <div className="hidden h-14 shrink-0 items-center gap-2 px-6 md:flex">{brand}</div>

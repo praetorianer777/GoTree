@@ -48,7 +48,7 @@ for (const { palette, mode } of combos) {
 
 test('switch the theme in Settings and keep the mode in step with the account menu', async ({ page }) => {
   await login(page)
-  await page.goto('/settings')
+  await page.goto('/settings/appearance')
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'forest')
   const forest = page.getByRole('radio', { name: /^Forest/ })

@@ -125,33 +125,45 @@ after a minute, or later the more it has already sent.
 
 ### Users and members
 
-Administrators manage accounts under **Settings → Users**: create a user with a temporary password
-(they choose their own after signing in) or an invitation link (single use, valid 7 days), change
-display names and roles, reset a password (a temporary one, or a reset link valid 72 hours, which
-also stops the old password), disable and enable accounts, and delete them. Until a user replaces
-a temporary password, they can do nothing else, and a temporary password stops working after 72
-hours. Resetting a password signs the person out everywhere and revokes their API tokens;
-administrators see and revoke a person's tokens under Settings → Users as well. A disabled account is
-signed out everywhere and its API tokens stop working until it is enabled again. GoTree sends no
-e-mail: pass the link on yourself. The last active administrator cannot be demoted, disabled or
-deleted, nobody can disable or delete themselves, and an account that is the last owner of a tree
-cannot be deleted until the tree has another owner.
+Settings is split into tabs, each with its own address, and shows only the tabs you may use:
+**My account** (`/settings/account`), **Appearance**, **People & access** (administrators and tree
+owners), **Apps & integrations** (Immich, service accounts and API tokens) and **Backup**
+(administrators).
+
+**People & access** lists everyone once: name, username, status (invited, disabled, temporary
+password), an administrator badge and their role in the current tree as owner, editor, viewer or
+*No access*. Changing the role gives or takes access at once; everything else is in the row's "⋯"
+menu. Administrators **invite someone** in one step: display name, username, role in the tree, an
+invitation link (single use, valid 7 days) or a temporary password (suggested, and replaced by the
+user after signing in), and optionally the administrator role. The link or password is shown once,
+with a copy button. From the "⋯" menu administrators change names, reset a password (a temporary
+one, or a reset link valid 72 hours, which also stops the old password), see and revoke a person's
+API tokens, make or remove administrators, disable and enable accounts, remove them from the tree
+and delete them. Until a user replaces a temporary password, they can do nothing else, and a
+temporary password stops working after 72 hours. Resetting a password signs the person out
+everywhere and revokes their API tokens. A disabled account is signed out everywhere and its API
+tokens stop working until it is enabled again. GoTree sends no e-mail: pass the link on yourself.
+The last active administrator cannot be demoted, disabled or deleted, nobody can disable or delete
+themselves, a tree always keeps an owner, and an account that is the last owner of a tree cannot be
+deleted until the tree has another owner.
+
+Tree owners who are not administrators see the members of their tree in the same list, change
+their roles and remove them from the tree, and **add an existing account** by its username; only
+administrators create accounts.
 
 **Service accounts** are for apps such as a voice diary: they cannot sign in and only work through
-API tokens an administrator creates for them under Settings → Users
+API tokens an administrator creates for them under **Settings → Apps & integrations**
 ([docs/api.md](docs/api.md#service-accounts)). Every API token has scopes that say what it may
 read and change ([docs/api.md](docs/api.md#scopes)).
 
-The owners of a tree add existing accounts to it under **Settings → Members of …** as owner, editor or
-viewer, change their roles and remove them; a tree always keeps an owner. Everyone changes their own
-display name and password and signs out their other devices under **Settings → Account**. Changing
-your own password keeps your API tokens working; the same page offers to revoke them all. Changes to
-accounts and members are recorded in the change log.
+Everyone changes their own display name and password and signs out their other devices under
+**Settings → My account**. Changing your own password keeps your API tokens working; the same page
+offers to revoke them all. Changes to accounts and members are recorded in the change log.
 
 ### Lost password
 
 GoTree has no "forgot password" e-mail. An administrator can reset a password under Settings →
-Users. When that is not possible, for example because the administrator's own password is lost,
+People & access. When that is not possible, for example because the administrator's own password is lost,
 whoever runs the server resets it with the binary itself, while GoTree keeps running:
 
 ```bash
@@ -198,13 +210,13 @@ else GoTree shows comes from your own server.
 GoTree can show the photos of a person from your own [Immich](https://immich.app) and add the ones
 you choose, with Immich's face boxes as face tags. Added photos stay in Immich and are linked, not
 copied, unless you ask GoTree to keep a copy; backups contain only their details. Set the address and a read-only API key
-under **Settings → Immich**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
+under **Settings → Apps & integrations**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
 how to set the key from a file with curl.
 
 ### Backup and restore
 
 Everything lives in the data directory: the database `gotree.db` and `media/` with the uploaded
-files. Administrators can download both as one zip under **Import & export → Backup**; the
+files. Administrators can download both as one zip under **Settings → Backup**; the
 database in it is a consistent snapshot taken while GoTree keeps running. Copying the data
 directory works too, but only while GoTree is stopped, since the database may have changes in
 its `-wal` file that a copy taken mid-write would miss.

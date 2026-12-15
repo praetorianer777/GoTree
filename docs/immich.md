@@ -32,7 +32,7 @@ The key acts as its Immich user: GoTree sees the people and photos that user can
 ## Set it up in GoTree
 
 The tree's owner or an instance admin enters the Immich address and the key under
-**Settings → Immich**, then presses **Test connection**: it checks each permission once and lists
+**Settings → Apps & integrations → Immich**, then presses **Test connection**: it checks each permission once and lists
 the missing ones. The key is stored on the GoTree server (it is part of the database, so also of
 backups) and is never sent back to the browser; the form only shows its last four characters. To
 change the address you need to enter the key again, so the stored key cannot be redirected to
