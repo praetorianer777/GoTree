@@ -102,6 +102,23 @@ describe('tree page', () => {
     expect(own).toHaveAttribute('tabindex', '0')
   })
 
+  it('leaves the focus in the search box when a card was about to take it', async () => {
+    mockApi({ 'GET /api/tree/1': [200, graph] })
+    renderApp('/tree?root=1&view=hourglass&gen=2')
+    const chart = await screen.findByRole('group', { name: 'Family tree chart' })
+    await within(chart).findByRole('button', { name: /^Paul Weber/ })
+    const own = within(chart).getByRole('img', { name: 'Family of Paul Weber and Eva Weber' })
+    own.focus()
+
+    // The arrow key moves the focus to Mia a frame later; "/" comes first.
+    fireEvent.keyDown(own, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.body, { key: '/' })
+    const box = within(chart).getByRole('combobox', { name: 'Find a person in the chart' })
+    expect(box).toHaveFocus()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(box).toHaveFocus()
+  })
+
   it('finds a person in the chart and selects them', async () => {
     mockApi({
       'GET /api/tree/1': [200, graph],

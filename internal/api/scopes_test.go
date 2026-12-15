@@ -156,15 +156,19 @@ func TestWriteScopesFollowTheUsersRole(t *testing.T) {
 	}
 }
 
+// companionScopes are the scopes of the companion app preset in
+// web/src/settings/tokenScopes.ts.
+var companionScopes = []string{"stories:write", "media:write", "persons:read", "tree:read"}
+
 // The companion app of the issue: it sends stories and recordings, reads
 // people, sees nothing private and changes nothing it did not send.
 func TestCompanionAppToken(t *testing.T) {
 	ts := newServer(t, builtFrontend)
 	c := loggedIn(t, ts)
 	tok := createScopedToken(c, map[string]any{
-		"name": "Voice diary", "scopes": []string{"stories:write", "media:write", "persons:read"}, "ownContentOnly": true,
+		"name": "Voice diary", "scopes": companionScopes, "ownContentOnly": true,
 	})
-	if tok.Private || !tok.OwnContentOnly || len(tok.Scopes) != 3 {
+	if tok.Private || !tok.OwnContentOnly || len(tok.Scopes) != len(companionScopes) {
 		t.Fatalf("token %+v", tok)
 	}
 	app := func(method, path, body string) (int, []byte) {
@@ -232,6 +236,99 @@ func TestCompanionAppToken(t *testing.T) {
 	}
 	if status, _ := app("DELETE", "/api/stories/by-external/diary-1", ""); status != http.StatusNoContent {
 		t.Errorf("delete own story: %d", status)
+	}
+}
+
+// Issue #121: Tagebuch, with the companion app preset, finds out who
+// "grandma" and "my wife" are from the relatives of the account's person,
+// and sends an entry about them, without learning more of the living than
+// their names.
+func TestCompanionAppPresetResolvesRelatives(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	tok := createScopedToken(c, map[string]any{"name": "Tagebuch", "scopes": companionScopes, "ownContentOnly": true})
+	app := bearer(t, ts, tok.Token)
+
+	relative := func(of int64, relation, given, sex string) int64 {
+		t.Helper()
+		var r store.RelativeResult
+		c.call("POST", fmt.Sprintf("/api/persons/%d/relatives", of), map[string]any{
+			"relation": relation, "person": map[string]any{"givenNames": given, "surname": "Living", "sex": sex, "notes": given + "-NOTE"},
+		}, http.StatusCreated, &r)
+		c.call("POST", "/api/events", map[string]any{"personId": r.Person.ID, "type": "BIRT", "date": "1 MAY 19" + fmt.Sprint(40+r.Person.ID),
+			"description": given + "-PLACE"}, http.StatusCreated, nil)
+		return r.Person.ID
+	}
+	me := mustID(t, c, "/api/persons", map[string]any{"givenNames": "Me", "surname": "Living", "sex": "M", "notes": "ME-NOTE"})
+	mother := relative(me, "parent", "Mother", "F")
+	grandma := relative(mother, "parent", "Grandma", "F")
+	wife := relative(me, "partner", "Wife", "F")
+	sister := relative(me, "sibling", "Sister", "F")
+	secrets := []string{"-NOTE", "-PLACE", "MAY 19", `"birthDate":"1`}
+
+	expect := func(name string, status int, body []byte, want int) {
+		t.Helper()
+		if status != want {
+			t.Errorf("%s: status %d, want %d: %s", name, status, want, body)
+		}
+		if hit := leaked(body, secrets...); len(hit) > 0 {
+			t.Errorf("%s leaks %v: %s", name, hit, body)
+		}
+	}
+
+	status, body := app("GET", "/api/persons?q=Living", nil)
+	expect("persons", status, body, http.StatusOK)
+	status, body = app("GET", fmt.Sprintf("/api/persons/%d", me), nil)
+	expect("person", status, body, http.StatusOK)
+
+	status, body = app("GET", fmt.Sprintf("/api/tree/%d?up=4&down=2&siblings=1", me), nil)
+	expect("tree", status, body, http.StatusOK)
+	var tree store.TreeGraph
+	_ = json.Unmarshal(body, &tree)
+	for _, id := range []int64{me, mother, grandma, wife, sister} {
+		if p, ok := tree.Persons[id]; !ok || p.GivenNames == "" || p.Sex != "F" && id != me {
+			t.Errorf("tree lacks person %d with name and sex: %+v", id, p)
+		}
+	}
+
+	relPath := fmt.Sprintf("/api/relationship?a=%d&b=%d", me, grandma)
+	if _, body := c.do("GET", relPath, nil); leaked(body, "MAY 19") == nil {
+		t.Fatalf("the browser should see Grandma's birth, or the checks below prove nothing: %s", body)
+	}
+	status, body = app("GET", relPath, nil)
+	expect("relationship to grandma", status, body, http.StatusOK)
+	var rel store.RelationshipReport
+	_ = json.Unmarshal(body, &rel)
+	if rel.Kind != "blood" || rel.Kinship == nil || rel.Kinship.Up != 2 || rel.Kinship.Down != 0 ||
+		!slices.Equal(rel.Kinship.Path, []int64{me, mother, grandma}) ||
+		rel.Persons[grandma].GivenNames != "Grandma" || rel.Persons[grandma].Sex != "F" {
+		t.Errorf("relationship to grandma: %s", body)
+	}
+	status, body = app("GET", fmt.Sprintf("/api/relationship?a=%d&b=%d", me, wife), nil)
+	expect("relationship to wife", status, body, http.StatusOK)
+	_ = json.Unmarshal(body, &rel)
+	if rel.Kind != "spouse" || rel.Persons[wife].GivenNames != "Wife" {
+		t.Errorf("relationship to wife: %s", body)
+	}
+
+	status, body = app("PUT", "/api/stories/by-external/entry-1", map[string]any{"title": "Visit at Grandma's", "privacy": "private",
+		"links": []map[string]any{{"entityType": "person", "entityId": grandma}, {"entityType": "person", "entityId": wife}}})
+	expect("story", status, body, http.StatusCreated)
+	var story idOnly
+	_ = json.Unmarshal(body, &story)
+	status, body = uploadBearer(t, ts.URL, tok.Token, fmt.Sprintf("/api/media?entityType=story&entityId=%d", story.ID), "entry-1.jpg", jpegBytes(t, 20, 20))
+	expect("upload", status, body, http.StatusCreated)
+	var rec idOnly
+	_ = json.Unmarshal(body, &rec)
+	status, body = app("PUT", fmt.Sprintf("/api/media/%d", rec.ID), map[string]any{"title": "Entry 1", "transcript": "We visited Grandma."})
+	expect("update recording", status, body, http.StatusOK)
+	status, body = app("GET", "/api/stories/by-external/entry-1", nil)
+	expect("read the entry back", status, body, http.StatusOK)
+
+	for _, check := range []string{"/api/checks", "/api/map"} {
+		if status, _ := app("GET", check, nil); status != http.StatusForbidden {
+			t.Errorf("%s without the private flag: %d", check, status)
+		}
 	}
 }
 

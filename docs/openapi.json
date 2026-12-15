@@ -5271,7 +5271,6 @@
             "cookieAuth": []
           }
         ],
-        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",

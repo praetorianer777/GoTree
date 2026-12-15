@@ -12,7 +12,7 @@ func (s *Server) qualityRoutes(r chi.Router) {
 	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/checks", s.checks)
 	r.With(s.allow(need(store.ScopeEventsRead).withPrivate())).Get("/dates/proposals", s.dateProposals)
 	r.With(s.need(store.ScopeTreeWrite)).Post("/dates/normalize", s.normalizeDates)
-	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/relationship", s.relationship)
+	r.With(s.need(store.ScopeTreeRead)).Get("/relationship", s.relationship)
 }
 
 func (s *Server) checks(w http.ResponseWriter, r *http.Request) {
@@ -44,5 +44,7 @@ func (s *Server) relationship(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep, err := s.Store.Relationship(r.Context(), actorFrom(r), a, b)
-	s.respond(w, http.StatusOK, rep, err)
+	if f, ok := s.livingFilter(w, r, err); ok {
+		writeJSON(w, http.StatusOK, f.Relationship(rep))
+	}
 }

@@ -218,6 +218,19 @@ async function twoFamilies(page: Page) {
   return { surname, anton: anton!, couple, alone }
 }
 
+/**
+ * Waits until the chart has finished re-framing itself: it animates to fit after every layout
+ * change, and a hover during that animation lands on whatever slides under the cursor.
+ */
+async function chartSettled(page: Page) {
+  const viewport = page.locator('.react-flow__viewport')
+  await expect(async () => {
+    const before = await viewport.getAttribute('style')
+    await page.waitForTimeout(300)
+    expect(await viewport.getAttribute('style')).toBe(before)
+  }).toPass()
+}
+
 test('family lines: each family has its own junction and lines', async ({ page }) => {
   await login(page)
   const { surname, anton, couple, alone } = await twoFamilies(page)
@@ -227,6 +240,7 @@ test('family lines: each family has its own junction and lines', async ({ page }
   for (const name of ['Anton', 'Berta', 'Carl', 'Dora', 'Emil', 'Frieda', 'Gustav', 'Hanna']) {
     await expect(card(name)).toBeVisible()
   }
+  await chartSettled(page)
 
   const box = async (selector: string) => (await page.locator(selector).boundingBox())!
   const [a, b, j1, j2] = await Promise.all([

@@ -108,7 +108,6 @@ export function AccountMenu({ name, onLogOut }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
-        aria-label={t('account.menu', { name })}
         onClick={() => (open ? close(false) : show('first'))}
         onKeyDown={onButtonKeyDown}
         className="flex min-h-control items-center gap-2 rounded-full py-1 pr-2 pl-1 text-slate-800 hover:bg-slate-200 aria-expanded:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800 dark:aria-expanded:bg-slate-800"
@@ -119,9 +118,8 @@ export function AccountMenu({ name, onLogOut }: Props) {
         >
           {initialLetter}
         </span>
-        <span aria-hidden="true" className="hidden max-w-40 truncate font-medium sm:inline">
-          {name}
-        </span>
+        <span className="sr-only font-medium sm:not-sr-only sm:inline-block sm:max-w-40 sm:truncate">{name}</span>
+        <span className="sr-only">{t('account.menuSuffix')}</span>
         <ChevronDownIcon />
       </button>
 
