@@ -1435,7 +1435,8 @@
       "immich_not_immich": "Der Server unter dieser Adresse antwortet nicht wie Immich.",
       "immich_not_a_photo": "Aus Immich lassen sich nur Fotos hinzufügen.",
       "immich_error": "Immich hat einen Fehler gemeldet.",
-      "import_failed": "Das Foto konnte nicht gespeichert werden."
+      "import_failed": "Das Foto konnte nicht gespeichert werden.",
+      "image_too_many_pixels": "Das Foto hat mehr als 150 Megapixel; so große Bilder nimmt GoTree nicht an."
     }
   },
   "gedDate": {

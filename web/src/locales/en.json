@@ -1435,7 +1435,8 @@
       "immich_not_immich": "The server at this address does not answer like Immich.",
       "immich_not_a_photo": "Only photos can be added from Immich.",
       "immich_error": "Immich reported an error.",
-      "import_failed": "The photo could not be stored."
+      "import_failed": "The photo could not be stored.",
+      "image_too_many_pixels": "The photo has more than 150 megapixels, which GoTree does not accept."
     }
   },
   "gedDate": {

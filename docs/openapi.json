@@ -2200,7 +2200,7 @@
           "Immich"
         ],
         "summary": "Keep a copy of a linked photo",
-        "description": "Editors. Downloads a photo linked from Immich (or Immich's JPEG preview for HEIC or RAW) and keeps it in GoTree from now on; the medium keeps its id, face tags and links. 409 when the tree already has the same file as another medium.",
+        "description": "Editors. Downloads a photo linked from Immich (or Immich's JPEG preview for HEIC or RAW, or for an original over 150 megapixels) and keeps it in GoTree from now on; the medium keeps its id, face tags and links. 409 when the tree already has the same file as another medium; 422 with `code` `image_too_many_pixels` when even the preview is over 150 megapixels.",
         "parameters": [
           {
             "name": "id",
@@ -4632,7 +4632,7 @@
           "Immich"
         ],
         "summary": "Add Immich photos to a person",
-        "description": "Editors. Without `copy` the photos are linked: GoTree records the asset id, file name, type, size, dimensions, date and face tags but stores no file, and shows the photo through `/api/media/{id}/thumb` and `/api/media/{id}/file` from Immich. With `copy` each original (or, for files GoTree cannot show such as HEIC or RAW, Immich's JPEG preview) is stored in the media store, deduplicated by content, and a linked medium of the same asset becomes that copy. A photo already in the tree is reused. Immich's face boxes of every person linked in the tree become face tags, once per person on the medium. Each result reports its own success or failure.",
+        "description": "Editors. Without `copy` the photos are linked: GoTree records the asset id, file name, type, size, dimensions, date and face tags but stores no file, and shows the photo through `/api/media/{id}/thumb` and `/api/media/{id}/file` from Immich. With `copy` each original (or, for files GoTree cannot show such as HEIC or RAW and for originals over 150 megapixels, Immich's JPEG preview) is stored in the media store, deduplicated by content, and a linked medium of the same asset becomes that copy. A photo already in the tree is reused. Immich's face boxes of every person linked in the tree become face tags, once per person on the medium. Each result reports its own success or failure.",
         "parameters": [
           {
             "name": "id",
@@ -10736,7 +10736,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Why it failed, as in ImmichError, or `import_failed`."
+            "description": "Why it failed, as in ImmichError, or `import_failed`; `image_too_many_pixels` when the photo, even Immich's preview, is over 150 megapixels."
           },
           "permission": {
             "type": "string"
@@ -10815,7 +10815,8 @@
               "immich_too_large",
               "immich_redirect",
               "immich_not_immich",
-              "immich_error"
+              "immich_error",
+              "image_too_many_pixels"
             ]
           },
           "permission": {
