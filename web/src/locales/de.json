@@ -1293,7 +1293,7 @@
     "preset_edit": "Alles bearbeiten",
     "presetEditHint": "Kann auch alles anlegen, ändern und löschen, was du kannst, und in den Stammbaum importieren.",
     "preset_companion": "Begleit-App: Geschichten und Aufnahmen",
-    "presetCompanionHint": "Kann Geschichten und Aufnahmen senden und Personen lesen, um sie zu verknüpfen. Es ändert nur, was es gesendet hat, sieht keine privaten Geschichten und lebende Personen nur mit Namen.",
+    "presetCompanionHint": "Kann Geschichten und Aufnahmen senden und Personen mit ihren Verwandten lesen, um sie zu verknüpfen. Es ändert nur, was es gesendet hat, sieht keine privaten Geschichten und lebende Personen nur mit Namen.",
     "custom": "Eigene Auswahl",
     "customHint": "Jeden Bereich selbst wählen.",
     "areas": "Bereiche",

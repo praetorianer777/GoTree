@@ -46,7 +46,7 @@ describe('API tokens', () => {
     expect(screen.getByLabelText('API token')).toHaveValue('gotree_secret')
     expect(sent).toEqual({
       name: 'Voice diary',
-      scopes: ['stories:write', 'media:write', 'persons:read'],
+      scopes: ['stories:write', 'media:write', 'persons:read', 'tree:read'],
       private: false,
       ownContentOnly: true,
       expiresOn: '2027-01-31',

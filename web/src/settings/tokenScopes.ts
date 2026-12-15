@@ -41,7 +41,7 @@ export const presets = {
     ownContentOnly: false,
   },
   companion: {
-    scopes: ['stories:write', 'media:write', 'persons:read'],
+    scopes: ['stories:write', 'media:write', 'persons:read', 'tree:read'],
     private: false,
     ownContentOnly: true,
   },
