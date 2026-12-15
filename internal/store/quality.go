@@ -160,6 +160,141 @@ func (s *Store) Checks(ctx context.Context, a Actor, personID int64) (CheckRepor
 	return report, err
 }
 
+// Gap kinds: what MissingInfo reports as missing for a person.
+const (
+	GapSex         = "sex"
+	GapBirthDate   = "birth_date"
+	GapBirthplace  = "birthplace"
+	GapParents     = "parents"
+	GapDeath       = "death"
+	GapBirthSource = "birth_source"
+	GapPhoto       = "photo"
+)
+
+// GapKinds lists the gap kinds in the order they are shown.
+var GapKinds = []string{GapSex, GapBirthDate, GapBirthplace, GapParents, GapDeath, GapBirthSource, GapPhoto}
+
+// gapSuggestion is the research suggestion kind a gap becomes a task as.
+// Birth date, birth source and death share the kinds of Suggestions, so a
+// gap made into a task here no longer shows on the person's page and the
+// other way round. A missing sex or photo is not something to research.
+var gapSuggestion = map[string]string{
+	GapBirthDate:   "missing_birth",
+	GapBirthplace:  "missing_birthplace",
+	GapParents:     "missing_parents",
+	GapDeath:       "missing_death",
+	GapBirthSource: "birth_unsourced",
+}
+
+// Gap is one thing missing for a person.
+type Gap struct {
+	Kind string `json:"kind"`
+	// Origin is the origin of the research task for the gap; empty when
+	// the gap cannot become one.
+	Origin string `json:"origin,omitempty"`
+}
+
+// MissingPerson is a person with what is missing for them.
+type MissingPerson struct {
+	PersonID int64 `json:"personId"`
+	Gaps     []Gap `json:"gaps"`
+}
+
+// MissingReport lists the people with missing information, sorted by name.
+type MissingReport struct {
+	Items []MissingPerson `json:"items"`
+	// Counts are the number of people per gap kind, every kind included.
+	Counts  map[string]int      `json:"counts"`
+	Persons map[int64]PersonRef `json:"persons"`
+	// TaskIDs maps the origins of gaps that became research tasks to the
+	// task.
+	TaskIDs map[string]int64 `json:"taskIds"`
+}
+
+// MissingInfo finds, across the tree, the people lacking a sex, a dated
+// birth or baptism, a birthplace, parents, a death or burial (only for
+// people who are not living), a source for their birth or a photo.
+func (s *Store) MissingInfo(ctx context.Context, a Actor) (MissingReport, error) {
+	const birthTypes = `('BIRT', 'CHR', 'BAPM')`
+	hidden := hiddenMedia(a)
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT p.id, p.sex = 'U',
+			NOT EXISTS (SELECT 1 FROM events e WHERE e.person_id = p.id AND e.type IN `+birthTypes+` AND e.status <> 'disproven'
+				AND e.date_raw <> ''),
+			NOT EXISTS (SELECT 1 FROM events e WHERE e.person_id = p.id AND e.type IN `+birthTypes+` AND e.status <> 'disproven'
+				AND e.place_id IS NOT NULL),
+			NOT EXISTS (SELECT 1 FROM family_children c JOIN families f ON f.id = c.family_id
+				WHERE c.child_id = p.id AND (f.partner1_id IS NOT NULL OR f.partner2_id IS NOT NULL)),
+			NOT EXISTS (SELECT 1 FROM events e WHERE e.person_id = p.id AND e.type IN ('DEAT', 'BURI', 'CREM') AND e.status <> 'disproven'),
+			EXISTS (SELECT 1 FROM events e WHERE e.person_id = p.id AND e.type IN `+birthTypes+` AND e.status <> 'disproven')
+				AND NOT EXISTS (SELECT 1 FROM events e JOIN citation_links l ON l.entity_type = 'event' AND l.entity_id = e.id
+					WHERE e.person_id = p.id AND e.type IN `+birthTypes+` AND e.status <> 'disproven'),
+			NOT EXISTS (SELECT 1 FROM media m WHERE m.id = p.portrait_media_id`+hidden+`)
+				AND NOT EXISTS (SELECT 1 FROM media_links l JOIN media m ON m.id = l.media_id
+					WHERE l.entity_type = 'person' AND l.entity_id = p.id AND m.kind = 'image'`+hidden+`)
+				AND NOT EXISTS (SELECT 1 FROM media_regions r JOIN media m ON m.id = r.media_id
+					WHERE r.person_id = p.id`+hidden+`)
+		FROM persons p WHERE p.tree_id = ?
+		ORDER BY p.surname = '', p.surname COLLATE NOCASE, p.given_names COLLATE NOCASE, p.id`, a.TreeID)
+	if err != nil {
+		return MissingReport{}, err
+	}
+	type row struct {
+		id    int64
+		flags [7]bool
+	}
+	var found []row
+	var ids []int64
+	for rows.Next() {
+		var r row
+		f := &r.flags
+		if err := rows.Scan(&r.id, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6]); err != nil {
+			rows.Close()
+			return MissingReport{}, err
+		}
+		if slices.Contains(f[:], true) {
+			found = append(found, r)
+			ids = append(ids, r.id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return MissingReport{}, err
+	}
+	// personRefs decides who is living, so a death is only asked for by
+	// the same rule that hides living people elsewhere.
+	refs, err := s.personRefsChunked(ctx, a, ids)
+	if err != nil {
+		return MissingReport{}, err
+	}
+
+	rep := MissingReport{Items: []MissingPerson{}, Counts: map[string]int{}, Persons: map[int64]PersonRef{}}
+	for _, k := range GapKinds {
+		rep.Counts[k] = 0
+	}
+	for _, r := range found {
+		ref := refs[r.id]
+		item := MissingPerson{PersonID: r.id}
+		for i, kind := range GapKinds {
+			if !r.flags[i] || kind == GapDeath && ref.Living {
+				continue
+			}
+			g := Gap{Kind: kind}
+			if sk, ok := gapSuggestion[kind]; ok {
+				g.Origin = fmt.Sprintf("missing:%s:%d", sk, r.id)
+			}
+			item.Gaps = append(item.Gaps, g)
+			rep.Counts[kind]++
+		}
+		if len(item.Gaps) > 0 {
+			rep.Items = append(rep.Items, item)
+			rep.Persons[r.id] = ref
+		}
+	}
+	rep.TaskIDs, err = s.taskOrigins(ctx, a, "missing:")
+	return rep, err
+}
+
 // personRefsChunked stays below SQLite's limit on bound parameters.
 func (s *Store) personRefsChunked(ctx context.Context, a Actor, ids []int64) (map[int64]PersonRef, error) {
 	slices.Sort(ids)

@@ -733,7 +733,29 @@
       "married_before_birth": "Married before birth",
       "married_after_death": "Married after death",
       "invalid_date": "Unreadable date"
-    }
+    },
+    "sections": "Data quality sections",
+    "tab_problems": "Problems and dates",
+    "tab_missing": "Missing information",
+    "missingIntro": "People for whom something is still missing: a sex, a dated birth or baptism, a birthplace, parents, a source for the birth or a photo. A death or burial is only asked for people who are not living — marked as deceased, or born more than 110 years ago.",
+    "missingNone": "Nothing is missing.",
+    "missingNoneOfKind": "Nobody is missing this.",
+    "missingCount_one": "{{count}} person",
+    "missingCount_other": "{{count}} people",
+    "missingPickKind": "Choose what is missing to make research tasks for it.",
+    "gapAll": "Everything",
+    "gap": {
+      "sex": "Sex unknown",
+      "birth_date": "No birth date",
+      "birthplace": "No birthplace",
+      "parents": "No parents",
+      "death": "No death or burial",
+      "birth_source": "Birth without a source",
+      "photo": "No photo"
+    },
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "shownOf": "{{shown}} of {{total}} shown"
   },
   "theme": {
     "mode": "Mode",
@@ -913,6 +935,8 @@
     "suggestion_missing_birth": "Find a record of {{name}}’s birth or baptism",
     "suggestion_birth_unsourced": "Find a source for {{name}}’s birth",
     "suggestion_missing_death": "Find a record of {{name}}’s death or burial",
+    "suggestion_missing_birthplace": "Find where {{name}} was born",
+    "suggestion_missing_parents": "Find the parents of {{name}}",
     "openTasks": "Research to do",
     "allTasks": "All research"
   },

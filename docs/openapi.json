@@ -446,6 +446,44 @@
         }
       }
     },
+    "/api/missing": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "List missing information across the tree",
+        "description": "People lacking a sex, a dated birth or baptism, a birthplace, parents, a death or burial (only people who are not living, by the same rule that hides living people), a source for their birth, or a photo the caller may see. Sorted by surname and given names. Gaps that can become a research task carry the origin to create it with; birth date, birth source and death share the origins of /api/research/suggestions.",
+        "security": [
+          {
+            "bearerAuth": [
+              "tree:read"
+            ]
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "x-requires-private": true,
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
     "/api/citations": {
       "post": {
         "tags": [
@@ -13889,6 +13927,76 @@
             }
           }
         ]
+      },
+      "MissingReport": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "gaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "sex",
+                          "birth_date",
+                          "birthplace",
+                          "parents",
+                          "death",
+                          "birth_source",
+                          "photo"
+                        ]
+                      },
+                      "origin": {
+                        "type": "string",
+                        "description": "Origin of the research task for the gap, such as missing:missing_birth:12; absent for sex and photo."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "personId",
+                "gaps"
+              ]
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "People per gap kind; every kind is present."
+          },
+          "persons": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "description": "Keyed by person id."
+          },
+          "taskIds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Research task ids by gap origin."
+          }
+        }
       }
     }
   }

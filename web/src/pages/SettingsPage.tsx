@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Navigate, NavLink, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { getAuthState } from '../api/client'
 import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
+import { TabNav } from '../components/TabNav'
 import { ImmichSettings } from '../immich/ImmichSettings'
 import { AccountSettings } from '../settings/AccountSettings'
 import { Accounts } from '../settings/Accounts'
@@ -42,20 +43,7 @@ export function SettingsPage() {
   return (
     <Page width="text" className="space-y-6">
       <PageHeading title={`${label} · ${t('settings.title')}`}>{t('settings.title')}</PageHeading>
-      <nav aria-label={t('settings.sections')} data-keep-focus>
-        <ul className="flex flex-wrap gap-2">
-          {visible.map((k) => (
-            <li key={k}>
-              <NavLink
-                to={`/settings/${k}`}
-                className="inline-flex min-h-control items-center rounded-full border border-slate-500 px-4 font-medium text-slate-800 hover:bg-slate-100 aria-[current=page]:border-brand-700 aria-[current=page]:bg-brand-700 aria-[current=page]:text-white dark:text-slate-100 dark:hover:bg-slate-800 dark:aria-[current=page]:border-brand-100 dark:aria-[current=page]:bg-brand-100 dark:aria-[current=page]:text-brand-800"
-              >
-                {t(`settings.tab_${k}`)}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabNav label={t('settings.sections')} tabs={visible.map((k) => ({ to: `/settings/${k}`, label: t(`settings.tab_${k}`) }))} />
       <div className="space-y-10">
         {current === 'account' && <AccountSettings />}
         {current === 'appearance' && <AppearanceSettings />}

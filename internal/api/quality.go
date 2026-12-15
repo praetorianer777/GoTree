@@ -10,6 +10,7 @@ import (
 
 func (s *Server) qualityRoutes(r chi.Router) {
 	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/checks", s.checks)
+	r.With(s.allow(need(store.ScopeTreeRead).withPrivate())).Get("/missing", s.missingInfo)
 	r.With(s.allow(need(store.ScopeEventsRead).withPrivate())).Get("/dates/proposals", s.dateProposals)
 	r.With(s.need(store.ScopeTreeWrite)).Post("/dates/normalize", s.normalizeDates)
 	r.With(s.need(store.ScopeTreeRead)).Get("/relationship", s.relationship)
@@ -17,6 +18,11 @@ func (s *Server) qualityRoutes(r chi.Router) {
 
 func (s *Server) checks(w http.ResponseWriter, r *http.Request) {
 	rep, err := s.Store.Checks(r.Context(), actorFrom(r), int64(queryInt(r, "person", 0)))
+	s.respond(w, http.StatusOK, rep, err)
+}
+
+func (s *Server) missingInfo(w http.ResponseWriter, r *http.Request) {
+	rep, err := s.Store.MissingInfo(r.Context(), actorFrom(r))
 	s.respond(w, http.StatusOK, rep, err)
 }
 

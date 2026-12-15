@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { CheckReport, DateProposals, PersonRef, RelationshipReport } from '../api/types'
+import type { CheckReport, DateProposals, MissingReport, PersonRef, RelationshipReport } from '../api/types'
 import { axeViolations } from '../test/axe'
-import { mockApi, renderApp } from '../test/render'
+import { loggedInState, mockApi, renderApp } from '../test/render'
 
 const person = (id: number, givenNames: string, sex: PersonRef['sex'] = 'U'): PersonRef => ({
   id,
@@ -63,6 +63,100 @@ describe('data quality page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rewrite 1 date' }))
     expect(await screen.findByText('1 date rewritten.')).toBeInTheDocument()
     expect(sent).toEqual({ changes: [{ eventId: 10, raw: '12.3.1850', date: '12 MAR 1850' }] })
+  })
+})
+
+const missing: MissingReport = {
+  items: [
+    { personId: 2, gaps: [{ kind: 'sex' }, { kind: 'parents', origin: 'missing:missing_parents:2' }, { kind: 'photo' }] },
+    {
+      personId: 1,
+      gaps: [
+        { kind: 'death', origin: 'missing:missing_death:1' },
+        { kind: 'parents', origin: 'missing:missing_parents:1' },
+      ],
+    },
+  ],
+  counts: { sex: 1, birth_date: 0, birthplace: 0, parents: 2, death: 1, birth_source: 0, photo: 1 },
+  persons: { 1: { ...person(1, 'Anna', 'F'), birthDate: '1850' }, 2: person(2, 'Paul') },
+  taskIds: { 'missing:missing_parents:1': 7 },
+}
+
+describe('missing information tab', () => {
+  it('filters people by what is missing and makes a research task', async () => {
+    let sent: unknown
+    mockApi({
+      'GET /api/missing': [200, missing],
+      'POST /api/research/tasks': (body) => {
+        sent = body
+        return [201, { id: 8 }]
+      },
+    })
+    const { container } = renderApp('/quality/missing')
+
+    expect(await screen.findByRole('link', { name: 'Missing information' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Problems and dates' })).not.toHaveAttribute('aria-current')
+    expect(await screen.findByText('2 people')).toHaveAttribute('role', 'status')
+    const list = screen.getByRole('list', { name: 'Everything' })
+    expect(within(list).getByRole('link', { name: 'Anna Weber' })).toHaveAttribute('href', '/people/1')
+    expect(within(list).getByText('Sex unknown · No parents · No photo')).toBeInTheDocument()
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'No parents 2' })).not.toBeChecked()
+    expect(await axeViolations(container)).toEqual([])
+
+    fireEvent.click(screen.getByRole('radio', { name: 'No parents 2' }))
+    const parents = screen.getByRole('list', { name: 'No parents' })
+    expect(within(parents).getByRole('link', { name: /Task created/ })).toHaveAttribute('href', '/research')
+    fireEvent.click(within(parents).getByRole('button', { name: 'Make a task: Find the parents of Paul Weber' }))
+    await waitFor(() =>
+      expect(sent).toEqual({
+        title: 'Find the parents of Paul Weber',
+        status: 'open',
+        priority: 'normal',
+        dueOn: '',
+        notes: '',
+        origin: 'missing:missing_parents:2',
+        links: [{ entityType: 'person', entityId: 2 }],
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('radio', { name: 'No death or burial 1' }))
+    expect(screen.getByText('1 person')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Paul Weber' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Sex unknown 1' }))
+    expect(screen.queryByRole('button', { name: /Make a task/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'No birth date 0' }))
+    expect(screen.getByText('Nobody is missing this.')).toBeInTheDocument()
+  })
+
+  it('pages long lists and offers no tasks to viewers', async () => {
+    const many: MissingReport = {
+      items: Array.from({ length: 150 }, (_, i) => ({ personId: i + 1, gaps: [{ kind: 'death', origin: `missing:missing_death:${i + 1}` }] })),
+      counts: { sex: 0, birth_date: 0, birthplace: 0, parents: 0, death: 150, birth_source: 0, photo: 0 },
+      persons: Object.fromEntries(Array.from({ length: 150 }, (_, i) => [i + 1, person(i + 1, `P${i + 1}`)])),
+      taskIds: {},
+    }
+    mockApi({
+      'GET /api/auth/state': [200, { ...loggedInState, tree: { ...loggedInState.tree, role: 'viewer' } }],
+      'GET /api/missing': [200, many],
+    })
+    renderApp('/quality/missing?kind=death')
+
+    expect(await screen.findByText('150 people')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'No death or burial 150' })).toBeChecked()
+    expect(screen.getAllByRole('link', { name: /^P\d+ Weber$/ })).toHaveLength(100)
+    expect(screen.queryByRole('button', { name: /Make a task/ })).not.toBeInTheDocument()
+    expect(screen.getByText('100 of 150 shown')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+    expect(screen.getAllByRole('link', { name: /^P\d+ Weber$/ })).toHaveLength(150)
+    expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'P101 Weber' })).toHaveFocus())
+  })
+
+  it('sends unknown tabs back to the first one', async () => {
+    mockApi({ 'GET /api/checks': [200, { ...checks, findings: [] }], 'GET /api/dates/proposals': [200, { ...proposals, items: [] }] })
+    renderApp('/quality/nope')
+    expect(await screen.findByRole('link', { name: 'Problems and dates' })).toHaveAttribute('aria-current', 'page')
   })
 })
 

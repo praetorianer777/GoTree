@@ -733,7 +733,29 @@
       "married_before_birth": "Heirat vor der Geburt",
       "married_after_death": "Heirat nach dem Tod",
       "invalid_date": "Unlesbares Datum"
-    }
+    },
+    "sections": "Bereiche der Datenqualität",
+    "tab_problems": "Probleme und Daten",
+    "tab_missing": "Fehlende Angaben",
+    "missingIntro": "Personen, bei denen noch etwas fehlt: das Geschlecht, eine datierte Geburt oder Taufe, ein Geburtsort, die Eltern, eine Quelle für die Geburt oder ein Foto. Nach Tod oder Beerdigung wird nur bei Personen gefragt, die nicht mehr leben – als verstorben markiert oder vor mehr als 110 Jahren geboren.",
+    "missingNone": "Es fehlt nichts.",
+    "missingNoneOfKind": "Das fehlt bei niemandem.",
+    "missingCount_one": "{{count}} Person",
+    "missingCount_other": "{{count}} Personen",
+    "missingPickKind": "Wähle aus, was fehlt, um dafür Forschungsaufgaben anzulegen.",
+    "gapAll": "Alles",
+    "gap": {
+      "sex": "Geschlecht unbekannt",
+      "birth_date": "Kein Geburtsdatum",
+      "birthplace": "Kein Geburtsort",
+      "parents": "Keine Eltern",
+      "death": "Kein Tod oder Begräbnis",
+      "birth_source": "Geburt ohne Quelle",
+      "photo": "Kein Foto"
+    },
+    "showMore_one": "{{count}} weitere zeigen",
+    "showMore_other": "{{count}} weitere zeigen",
+    "shownOf": "{{shown}} von {{total}} angezeigt"
   },
   "theme": {
     "mode": "Modus",
@@ -913,6 +935,8 @@
     "suggestion_missing_birth": "Einen Eintrag zu Geburt oder Taufe von {{name}} finden",
     "suggestion_birth_unsourced": "Eine Quelle für die Geburt von {{name}} finden",
     "suggestion_missing_death": "Einen Eintrag zu Tod oder Beerdigung von {{name}} finden",
+    "suggestion_missing_birthplace": "Herausfinden, wo {{name}} geboren wurde",
+    "suggestion_missing_parents": "Die Eltern von {{name}} finden",
     "openTasks": "Offene Forschung",
     "allTasks": "Alle Forschung"
   },

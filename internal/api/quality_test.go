@@ -59,3 +59,44 @@ func TestQualityEndpoints(t *testing.T) {
 	c.call("GET", "/api/checks", nil, http.StatusOK, nil)
 	c.call("POST", "/api/dates/normalize", map[string]any{"changes": []map[string]any{}}, http.StatusForbidden, nil)
 }
+
+func TestMissingInfoEndpoint(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	var p store.Person
+	c.call("POST", "/api/persons", map[string]any{"givenNames": "Anna", "isLiving": false}, http.StatusCreated, &p)
+
+	var rep store.MissingReport
+	c.call("GET", "/api/missing", nil, http.StatusOK, &rep)
+	if len(rep.Items) != 1 || rep.Items[0].PersonID != p.ID || rep.Counts[store.GapDeath] != 1 || rep.Persons[p.ID].GivenNames != "Anna" {
+		t.Fatalf("report: %+v", rep)
+	}
+
+	// Like the checks, the report tells about the living, so a token needs
+	// the private flag besides tree:read.
+	for _, tc := range []struct {
+		name    string
+		scopes  []string
+		private bool
+		want    int
+	}{
+		{"tree:read and private", []string{"tree:read"}, true, http.StatusOK},
+		{"without private", []string{"tree:read"}, false, http.StatusForbidden},
+		{"without tree:read", []string{"persons:read"}, true, http.StatusForbidden},
+	} {
+		tok := createScopedToken(c, map[string]any{"name": tc.name, "scopes": tc.scopes, "private": tc.private})
+		if status, body := bearer(t, ts, tok.Token)("GET", "/api/missing", nil); status != tc.want {
+			t.Errorf("%s: %d %s", tc.name, status, body)
+		}
+	}
+	tok := createScopedToken(c, map[string]any{"name": "Own only", "scopes": []string{"tree:read", "stories:write"}, "private": true, "ownContentOnly": true})
+	if status, body := bearer(t, ts, tok.Token)("GET", "/api/missing", nil); status != http.StatusOK {
+		t.Errorf("reading is not limited by own content: %d %s", status, body)
+	}
+
+	srv := testServers[ts]
+	if _, err := srv.Store.DB.Exec(`UPDATE tree_members SET role = 'viewer'`); err != nil {
+		t.Fatal(err)
+	}
+	c.call("GET", "/api/missing", nil, http.StatusOK, nil)
+}
