@@ -19,6 +19,9 @@ and the versioning [Semantic Versioning](https://semver.org/).
 - `GET /api/relationship` works for API tokens without the private flag: living people on the way
   show only their name and sex, and the kind of relationship and the path come back. Before, the
   companion app preset could not resolve "grandma" or "my wife" (#121).
+- Tree chart: an arrow key followed quickly by "/" no longer moves the focus out of the search box
+  again when the card the arrow key went to receives its delayed focus; leaving the tree page
+  cancels that pending focus as well (#124).
 
 ## [0.4.0] - 2026-12-14
 
