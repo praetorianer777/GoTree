@@ -7,8 +7,18 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The API token preset "Companion app: stories and recordings" includes `tree:read`, so an app
+  such as a voice diary can look up the relatives of the account's person. Tokens made with the
+  old preset (exactly `stories:write`, `media:write`, `persons:read`, own content only, no private
+  flag) get it on upgrade; other tokens keep their scopes (#121).
+
 ### Fixed
 
+- `GET /api/relationship` works for API tokens without the private flag: living people on the way
+  show only their name and sex, and the kind of relationship and the path come back. Before, the
+  companion app preset could not resolve "grandma" or "my wife" (#121).
 - Tree chart: an arrow key followed quickly by "/" no longer moves the focus out of the search box
   again when the card the arrow key went to receives its delayed focus; leaving the tree page
   cancels that pending focus as well (#124).
