@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -463,16 +464,32 @@ func TestImmichLinkedPhotosComeFromImmich(t *testing.T) {
 	}
 }
 
-// storedFiles lists everything below the media root but temporary files.
+// storedFiles lists everything below the media root but the store's own
+// tmp/ directory. It matches paths relative to the root because the root
+// itself usually lives below /tmp.
 func storedFiles(t *testing.T, srv *Server) []string {
 	t.Helper()
 	var out []string
-	_ = filepath.WalkDir(srv.Files.Root, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && !strings.Contains(path, string(filepath.Separator)+"tmp"+string(filepath.Separator)) {
-			out = append(out, path)
+	err := filepath.WalkDir(srv.Files.Root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
+		rel, err := filepath.Rel(srv.Files.Root, path)
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if rel == "tmp" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		out = append(out, rel)
 		return nil
 	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
 	return out
 }
 
