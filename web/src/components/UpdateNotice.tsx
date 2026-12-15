@@ -9,9 +9,10 @@ const isSearch = (el: EventTarget | null) =>
 
 /**
  * Offers a reload once a new version of GoTree is installed. It stays until
- * acted on; "Later" shrinks it to a small button. Reloading only ever
- * happens on request, and asks again while the page holds typed input that
- * has not been sent.
+ * acted on; "Later" shrinks it to a small button. Layout places it at the
+ * top of the page content, in the flow, so it pushes the page down instead
+ * of covering its heading. Reloading only ever happens on request, and asks
+ * again while the page holds typed input that has not been sent.
  */
 export function UpdateNotice() {
   const { t } = useTranslation()
@@ -66,7 +67,7 @@ export function UpdateNotice() {
     body = (
       <section
         aria-labelledby={titleId}
-        className="fixed inset-x-4 top-4 z-50 mx-auto max-w-xl rounded-xl border-2 border-brand-700 bg-surface p-4 text-slate-900 shadow-xl dark:border-brand-100 dark:text-slate-100 print:hidden"
+        className="mb-6 max-w-2xl rounded-xl border-2 border-brand-700 bg-surface p-4 text-slate-900 shadow-sm dark:border-brand-100 dark:text-slate-100 print:hidden"
       >
         <h2 id={titleId} className="font-semibold">
           <span aria-hidden="true">↻ </span>

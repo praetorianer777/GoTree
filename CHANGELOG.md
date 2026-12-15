@@ -13,6 +13,9 @@ and the versioning [Semantic Versioning](https://semver.org/).
   the 150-megapixel limit when they are imported, not only when a thumbnail is drawn: an original
   over the limit is replaced by Immich's preview, and a photo whose preview is over it too is
   reported as not added ("more than 150 megapixels"), leaving no file behind (#107).
+- The "A new version of GoTree is ready" notice no longer covers the page heading on desktop: it
+  now sits at the top of the page content and pushes the page down, on phones too, clear of the
+  header and the bottom bar (#108).
 
 ## [0.4.1] - 2026-12-15
 
