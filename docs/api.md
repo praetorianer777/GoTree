@@ -97,11 +97,14 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
   with a living partner give 403 with `"missingScopes": ["private"]`. This also keeps it from
   declaring someone dead to read the rest. Adding people, families, children and relatives works;
 - a source lists its citations only with the flag;
+- tree views and relationships keep everyone's place in the family: `GET /api/tree/{id}` and
+  `GET /api/relationship` show living people by name and sex, and a relationship still says what
+  B is to A ("grandmother", "wife") and the people on the way;
 - media, places, statistics and on this day are not reduced otherwise: with `media:read` the token
   sees every photo and recording except those of private stories;
 - operations whose answers cannot be reduced that way need the flag and are marked
   `x-requires-private` in the OpenAPI document: heirlooms, research, transcriptions, citations, the
-  map, relationships, checks, date proposals and a person's Immich photos. Without the flag they give
+  map, checks, date proposals and a person's Immich photos. Without the flag they give
   403 with `"missingScopes": ["private"]`.
 
 Private stories also need the right to edit, as in the browser: a token sees them only with the flag
@@ -123,20 +126,24 @@ change everything, and both have the private flag.
 
 ### A companion app
 
-A voice diary that sends stories with their recordings, and reads people to link the stories to,
-needs little:
+A voice diary that sends stories with their recordings, and reads people and their relatives to
+link the stories to, needs little:
 
 1. As an administrator, create a service account under **Settings → Apps & integrations → New service
    account**
    and make it an editor of the tree.
 2. Create its token with the preset **Companion app: stories and recordings**: `stories:write`,
-   `media:write`, `persons:read`, own content only, without private data.
-3. The app sends each entry with `PUT /api/stories/by-external/{id}` (see below), uploads the
+   `media:write`, `persons:read`, `tree:read`, own content only, without private data.
+3. To find out who "grandma" or "my wife" is, the app reads the relatives of the account's person
+   with `GET /api/tree/{id}?up=4&down=2&siblings=1` and asks `GET /api/relationship?a=…&b=…` what
+   one is to the other.
+4. The app sends each entry with `PUT /api/stories/by-external/{id}` (see below), uploads the
    recording with `POST /api/media?entityType=story&entityId=…`, and adds the transcript with
    `PUT /api/media/{id}/transcript`.
 
 The app can then neither read the family's private stories nor change anything it did not send,
-and it sees living people by name only. When the phone is lost, revoke the token and create a new
+and it sees living people by name only. Tokens made with this preset before it included
+`tree:read` were given it on upgrade. When the phone is lost, revoke the token and create a new
 one for the same account; the app keeps its stories.
 
 ### Service accounts

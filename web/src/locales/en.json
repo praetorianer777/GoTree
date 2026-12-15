@@ -1301,7 +1301,7 @@
     "preset_edit": "Edit everything",
     "presetEditHint": "Can also add, change and delete everything you can, and import into the tree.",
     "preset_companion": "Companion app: stories and recordings",
-    "presetCompanionHint": "Can send stories and recordings and read people to link them to. It changes only what it sent, sees no private stories and sees living people by name only.",
+    "presetCompanionHint": "Can send stories and recordings and read people and their relatives to link them to. It changes only what it sent, sees no private stories and sees living people by name only.",
     "custom": "Custom",
     "customHint": "Choose each area yourself.",
     "areas": "Areas",

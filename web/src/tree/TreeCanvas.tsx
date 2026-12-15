@@ -10,7 +10,7 @@ import {
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { fullName } from '../lib/people'
@@ -127,6 +127,9 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
 
   const card = (id: number) => document.querySelector<HTMLElement>(`[data-tree-person="${id}"]`)
 
+  const cancelFocus = useRef(() => {})
+  useEffect(() => () => cancelFocus.current(), [])
+
   const reveal = (id: number, focus: boolean, duration = 250) => {
     const n = byPerson.get(id)
     if (!n) return
@@ -134,12 +137,24 @@ function Canvas({ layout, index, selectedId, onSelect, onCenter, lineageStyle = 
     void flow.setCenter(c.x, c.y, { zoom: Math.max(flow.getZoom(), 0.8), duration })
     setFocusId(id)
     if (!focus) return
-    requestAnimationFrame(() => {
+    cancelFocus.current()
+    // The focus lands a frame or a pan later; if the user has put it somewhere
+    // else by then, such as the search box, it stays there. Body means the
+    // card that had it scrolled out of a large tree.
+    const from = document.activeElement
+    const moved = () => document.activeElement !== from && document.activeElement !== document.body
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const frame = requestAnimationFrame(() => {
+      if (moved()) return
       const el = card(id)
       // Large trees only render the cards in view; this one appears once the pan ends.
       if (el) el.focus()
-      else setTimeout(() => card(id)?.focus(), duration + 50)
+      else timer = setTimeout(() => moved() || card(id)?.focus(), duration + 50)
     })
+    cancelFocus.current = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
   }
 
   const leaveSearch = () => {

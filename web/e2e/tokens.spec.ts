@@ -52,6 +52,7 @@ test('a companion app token sends stories but changes nothing else', async ({ pa
   await dialog.getByLabel('Companion app: stories and recordings').check()
   await dialog.getByLabel('Custom').check()
   await expect(dialog.getByLabel(/^Stories/)).toHaveValue('write')
+  await expect(dialog.getByLabel(/^Tree/)).toHaveValue('read')
   await expect(dialog.getByLabel(/^Only its own content/)).toBeChecked()
   await expect(dialog.getByLabel(/^Private data/)).not.toBeChecked()
   await expectAccessible(page)

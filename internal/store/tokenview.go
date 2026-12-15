@@ -73,6 +73,18 @@ func (f *LivingFilter) Tree(g TreeGraph) TreeGraph {
 	return g
 }
 
+// Relationship reduces the people on the way. The kind and the path are
+// kept: they show no more than the tree graph does.
+func (f *LivingFilter) Relationship(r RelationshipReport) RelationshipReport {
+	if f == nil {
+		return r
+	}
+	for id, p := range r.Persons {
+		r.Persons[id] = f.sc.ref(p)
+	}
+	return r
+}
+
 // Story reduces the people a story is about and its author.
 func (f *LivingFilter) Story(st Story) Story {
 	if f == nil {
