@@ -17,31 +17,51 @@ async function signIn(page: Page, username: string, pw: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-async function createUser(page: Page, username: string, how: 'invite' | 'password', pw = '') {
-  await page.getByRole('button', { name: '+ New user' }).click()
-  const dialog = page.getByRole('dialog', { name: 'New user' })
+/** Invites someone from People & access and returns the link or temporary password shown once. */
+async function invite(
+  page: Page,
+  username: string,
+  {
+    how = 'invite',
+    role = 'viewer',
+    admin = false,
+  }: { how?: 'invite' | 'password'; role?: string; admin?: boolean } = {},
+) {
+  await page.goto('/settings/people')
+  await page.getByRole('button', { name: '+ Invite someone' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Invite someone' })
+  await dialog.getByLabel(/^Display name/).fill(`${username} Example`)
   await dialog.getByLabel(/^Username/).fill(username)
-  await dialog.getByLabel('Display name').fill(`${username} Example`)
-  if (how === 'password') {
-    await dialog.getByLabel('Set a temporary password').check()
-    await dialog.getByLabel(/^Temporary password/).fill(pw)
-  }
-  await dialog.getByLabel(/^Access to/).selectOption('viewer')
-  await dialog.getByRole('button', { name: /^Create/ }).click()
+  await dialog.getByLabel(/^Role in/).selectOption(role)
+  if (how === 'password') await dialog.getByLabel('Set a temporary password').check()
+  if (admin) await dialog.getByLabel(/^Administrator/).check()
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: /^Create (invitation|account)/ }).click()
+  const secret = dialog.getByLabel(how === 'invite' ? 'Link' : 'Temporary password', { exact: true })
+  await expect(secret).toBeVisible()
+  const value = await secret.inputValue()
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toBeHidden()
+  return value
 }
 
-test('invite a user, who chooses a password, then disable them', async ({ page, browser, baseURL }) => {
+const row = (page: Page, name: string, list = 'People') =>
+  page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: name })
+
+async function menuAction(page: Page, item: ReturnType<typeof row>, action: string) {
+  await item.getByRole('button', { name: /^More actions for/ }).click()
+  await page.getByRole('menuitem', { name: action, exact: true }).click()
+}
+
+test('invite someone, who chooses a password, then disable them', async ({ page, browser, baseURL }) => {
   await login(page)
   const name = unique('ada', page)
-  await page.goto('/settings')
-  await createUser(page, name, 'invite')
-  const link = await page.getByLabel('Link', { exact: true }).inputValue()
+  const link = await invite(page, name)
   expect(link).toMatch(/\/set-password\/[A-Za-z0-9_-]{40,}$/)
-  await expectAccessible(page)
-  await page.getByRole('button', { name: 'Done' }).click()
-  const item = page.getByRole('list', { name: 'People' }).getByRole('listitem').filter({ hasText: name })
+  const item = row(page, name)
   await expect(item).toContainText('Invited')
+  await expect(item.getByLabel(/^Role of/)).toHaveValue('viewer')
 
   const guest = await newUser(browser, baseURL)
   await guest.page.goto(link)
@@ -62,7 +82,7 @@ test('invite a user, who chooses a password, then disable them', async ({ page, 
 
   await page.reload()
   await expect(item).not.toContainText('Invited')
-  await item.getByRole('button', { name: /^Disable/ }).click()
+  await menuAction(page, item, 'Disable')
   await page.getByRole('dialog', { name: 'Disable account' }).getByRole('button', { name: 'Disable' }).click()
   await expect(item).toContainText('Disabled')
 
@@ -72,7 +92,7 @@ test('invite a user, who chooses a password, then disable them', async ({ page, 
   await expect(guest.page.getByRole('alert')).toContainText('disabled')
   await guest.context.close()
 
-  await item.getByRole('button', { name: /^Delete/ }).click()
+  await menuAction(page, item, 'Delete')
   await page.getByRole('dialog', { name: 'Delete account' }).getByRole('button', { name: 'Delete' }).click()
   await expect(item).toBeHidden()
 })
@@ -80,9 +100,9 @@ test('invite a user, who chooses a password, then disable them', async ({ page, 
 test('a temporary password is replaced after signing in', async ({ page, browser, baseURL }) => {
   await login(page)
   const name = unique('bob', page)
-  const temp = password()
-  await page.goto('/settings')
-  await createUser(page, name, 'password', temp)
+  const temp = await invite(page, name, { how: 'password' })
+  expect(temp).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/)
+  await expect(row(page, name)).toContainText('Temporary password')
 
   const user = await newUser(browser, baseURL)
   await signIn(user.page, name, temp)
@@ -96,60 +116,107 @@ test('a temporary password is replaced after signing in', async ({ page, browser
   await expect(user.page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
 
   await user.page.goto('/settings')
+  await expect(user.page).toHaveURL('/settings/account')
   const account = user.page.getByRole('region', { name: 'Account' })
   await account.getByLabel(/^Display name/).fill(`${name} Renamed`)
   await account.getByRole('button', { name: 'Save name' }).click()
   await expect(account.getByText('Saved.')).toBeVisible()
-  await expect(user.page.getByRole('region', { name: 'Users' })).toHaveCount(0)
-  await expect(user.page.getByRole('region', { name: /^Members of/ })).toHaveCount(0)
+  const tabs = user.page.getByRole('navigation', { name: 'Settings sections' })
+  await expect(tabs.getByRole('link')).toHaveText(['My account', 'Appearance', 'Apps & integrations'])
+  await user.page.goto('/settings/people')
+  await expect(user.page).toHaveURL('/settings/account')
   await expectAccessible(user.page)
   await user.context.close()
 })
 
-test('tree owners manage members', async ({ page }) => {
+test('administrators give and take access in the one list', async ({ page }) => {
   await login(page)
   const name = unique('cy', page)
-  await page.goto('/settings')
-  await page.getByRole('button', { name: '+ New user' }).click()
-  const dialog = page.getByRole('dialog', { name: 'New user' })
-  await dialog.getByLabel(/^Username/).fill(name)
-  await dialog.getByLabel(/^Access to/).selectOption('')
-  await dialog.getByRole('button', { name: /^Create/ }).click()
-  await page.getByRole('button', { name: 'Done' }).click()
-
-  const members = page.getByRole('region', { name: /^Members of/ })
-  await members.getByLabel(/^Username/).fill(name)
-  await members.getByLabel('Role', { exact: true }).selectOption('editor')
-  await members.getByRole('button', { name: 'Add member' }).click()
-  const role = members.getByLabel(`Role of ${name}`)
+  await invite(page, name, { role: '' })
+  const item = row(page, name)
+  const role = item.getByLabel(`Role of ${name} Example`)
+  await expect(role).toHaveValue('')
+  await role.selectOption('editor')
   await expect(role).toHaveValue('editor')
   await role.selectOption('viewer')
   await expect(role).toHaveValue('viewer')
   await expectAccessible(page)
 
   // The tree keeps an owner.
-  await members.getByLabel('Role of admin').selectOption('viewer')
-  await expect(members.getByRole('alert')).toContainText('needs an owner')
+  const own = row(page, '(you)').getByLabel(/^Role of/)
+  await own.selectOption('viewer')
+  await expect(page.getByRole('region', { name: 'People & access' }).getByRole('alert')).toContainText('needs an owner')
   await page.reload()
-  await expect(page.getByRole('region', { name: /^Members of/ }).getByLabel('Role of admin')).toHaveValue('owner')
+  await expect(own).toHaveValue('owner')
 
-  await page
-    .getByRole('region', { name: /^Members of/ })
-    .getByRole('button', { name: new RegExp(`^Remove.*${name}`) })
-    .click()
-  await page.getByRole('dialog', { name: 'Remove member' }).getByRole('button', { name: 'Remove' }).click()
-  await expect(page.getByRole('region', { name: /^Members of/ }).getByLabel(`Role of ${name}`)).toBeHidden()
+  await menuAction(page, item, 'Remove from tree')
+  await page.getByRole('dialog', { name: 'Remove from tree' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(role).toHaveValue('')
+
+  // The last administrator stays one.
+  await menuAction(page, row(page, '(you)'), 'Remove administrator')
+  const dialog = page.getByRole('dialog', { name: 'Remove administrator' })
+  await dialog.getByRole('button', { name: 'Remove administrator' }).click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row(page, '(you)')).toContainText('Administrator')
+})
+
+test('tree owners who are not administrators manage the members only', async ({ page, browser, baseURL }) => {
+  await login(page)
+  const owner = unique('own', page)
+  const other = unique('oth', page)
+  const temp = await invite(page, owner, { how: 'password', role: 'owner' })
+  await invite(page, other, { role: '' })
+
+  const user = await newUser(browser, baseURL)
+  await signIn(user.page, owner, temp)
+  const own = password()
+  await user.page.getByLabel('Current password').fill(temp)
+  await user.page.getByLabel(/^New password/).fill(own)
+  await user.page.getByLabel('Repeat password').fill(own)
+  await user.page.getByRole('button', { name: 'Change password' }).click()
+  await expect(user.page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+
+  await user.page.goto('/settings/people')
+  await expect(user.page.getByRole('button', { name: '+ Invite someone' })).toHaveCount(0)
+  await expect(row(user.page, other)).toHaveCount(0)
+  await user.page.getByRole('button', { name: '+ Add an existing account' }).click()
+  const add = user.page.getByRole('dialog', { name: 'Add an existing account' })
+  await add.getByLabel(/^Username/).fill(other)
+  await add.getByLabel(/^Role in/).selectOption('editor')
+  await expectAccessible(user.page)
+  await add.getByRole('button', { name: /^Add member/ }).click()
+  const item = row(user.page, other)
+  await expect(item.getByLabel(/^Role of/)).toHaveValue('editor')
+  await item.getByRole('button', { name: /^More actions for/ }).click()
+  await expect(user.page.getByRole('menuitem')).toHaveText(['Remove from tree'])
+  await expectAccessible(user.page)
+  // The focus check tabbed out of the menu, which closed it.
+  await menuAction(user.page, item, 'Remove from tree')
+  await user.page.getByRole('dialog', { name: 'Remove from tree' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(item).toHaveCount(0)
+  await expect(
+    user.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Backup' }),
+  ).toHaveCount(0)
+  await user.context.close()
+
+  // Another owner would let the admin give up theirs in the other tests.
+  await page.goto('/settings/people')
+  await menuAction(page, row(page, owner), 'Delete')
+  await page.getByRole('dialog', { name: 'Delete account' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(row(page, owner)).toHaveCount(0)
 })
 
 test('a service account works only through its API token', async ({ page, baseURL }) => {
   await login(page)
   const name = unique('diary', page)
-  await page.goto('/settings')
+  await page.goto('/settings/apps')
   await page.getByRole('button', { name: '+ New service account' }).click()
   const create = page.getByRole('dialog', { name: 'New service account' })
   await create.getByLabel(/^Username/).fill(name)
   await create.getByLabel(/^Name/).fill('Voice diary')
-  await create.getByLabel(/^Access to/).selectOption('editor')
+  await create.getByLabel(/^Role in/).selectOption('editor')
   await create.getByRole('button', { name: /^Create/ }).click()
 
   const tokens = page.getByRole('dialog', { name: 'API tokens of Voice diary' })
@@ -173,9 +240,13 @@ test('a service account works only through its API token', async ({ page, baseUR
   ).toBe(401)
   await loginAttempt.dispose()
 
-  const item = page.getByRole('list', { name: 'Service accounts' }).getByRole('listitem').filter({ hasText: name })
-  await expect(item.getByRole('button', { name: /^Reset password/ })).toHaveCount(0)
-  await item.getByRole('button', { name: /^Disable/ }).click()
+  await page.goto('/settings/people')
+  await expect(row(page, name)).toHaveCount(0)
+  await page.goto('/settings/apps')
+  const item = row(page, name, 'Service accounts')
+  await item.getByRole('button', { name: /^More actions for/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Reset password' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Disable', exact: true }).click()
   await page.getByRole('dialog', { name: 'Disable account' }).getByRole('button', { name: 'Disable' }).click()
   await expect(item).toContainText('Disabled')
   expect((await app.get('/api/persons')).status()).toBe(401)

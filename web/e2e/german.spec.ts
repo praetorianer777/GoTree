@@ -49,7 +49,7 @@ test('the key pages pass the checks in German', async ({ page }) => {
 
 test('switch the language in Settings and keep it', async ({ page }) => {
   await anmelden(page)
-  await page.goto('/settings')
+  await page.goto('/settings/appearance')
   await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible()
   const browser = page.getByRole('radio', { name: 'Browsersprache' })
   await expect(browser).toBeChecked()

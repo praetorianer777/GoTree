@@ -47,6 +47,12 @@ const users: UserSummary[] = [
   },
   {
     ...base,
+    id: 5,
+    username: 'lena',
+    displayName: 'Lena Example',
+  },
+  {
+    ...base,
     id: 3,
     username: 'diary',
     displayName: 'Voice diary',
@@ -154,25 +160,126 @@ describe('account settings', () => {
   })
 })
 
-describe('users', () => {
-  it('lists people and service accounts apart', async () => {
+async function openMenu(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }))
+  return screen.getByRole('menu', { name: `More actions for ${name}` })
+}
+
+describe('settings tabs', () => {
+  it('opens the first tab and shows administrators every tab', async () => {
     mockApi(routes)
     const { container } = renderApp('/settings')
-    const section = await screen.findByRole('region', { name: 'Users' })
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'My account',
+      'Appearance',
+      'People & access',
+      'Apps & integrations',
+      'Backup',
+    ])
+    expect(within(nav).getByRole('link', { name: 'My account' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('region', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'People & access' })).not.toBeInTheDocument()
+    expect(await axeViolations(container)).toEqual([])
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'Backup' }))
+    expect(await screen.findByRole('link', { name: 'Download backup' })).toHaveAttribute('href', '/api/backup')
+    expect(within(nav).getByRole('link', { name: 'Backup' })).toHaveAttribute('aria-current', 'page')
+    expect(document.title).toBe('Backup · Settings · GoTree')
+  })
+
+  it('shows viewers only their own tabs and leads them away from the others', async () => {
+    mockApi({
+      ...routes,
+      'GET /api/auth/state': [
+        200,
+        {
+          ...loggedInState,
+          user: { ...loggedInState.user!, role: 'user' },
+          tree: { ...loggedInState.tree!, role: 'viewer' },
+        },
+      ],
+    })
+    renderApp('/settings/people')
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'My account',
+      'Appearance',
+      'Apps & integrations',
+    ])
+    expect(await screen.findByRole('region', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'People & access' })).not.toBeInTheDocument()
+  })
+})
+
+describe('people & access', () => {
+  it('lists every person once with their role in the tree', async () => {
+    mockApi(routes)
+    const { container } = renderApp('/settings/people')
+    const section = await screen.findByRole('region', { name: 'People & access' })
     const people = await within(section).findByRole('list', { name: 'People' })
-    expect(within(people).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(people).getByText('Invited')).toBeInTheDocument()
-    expect(within(people).getByText('Administrator')).toBeInTheDocument()
-    expect(within(people).getAllByText('Weber family: Viewer')).toHaveLength(1)
-    const services = within(section).getByRole('list', { name: 'Service accounts' })
-    expect(within(services).getByText('Voice diary')).toBeInTheDocument()
-    expect(within(services).getByRole('button', { name: 'API tokens: diary' })).toBeInTheDocument()
+    const items = within(people).getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(within(items[0]!).getByText('Administrator')).toBeInTheDocument()
+    expect(within(items[1]!).getByText('Invited')).toBeInTheDocument()
+    expect(within(people).getByLabelText('Role of Rosa Example')).toHaveValue('owner')
+    expect(within(people).getByLabelText('Role of Tom Example')).toHaveValue('viewer')
+    expect(within(people).getByLabelText('Role of Lena Example')).toHaveValue('')
+    expect(within(people).getByLabelText('Role of Lena Example')).toHaveDisplayValue('No access')
+    // Service accounts are apps, listed under Apps & integrations.
+    expect(within(section).queryByText('Voice diary')).not.toBeInTheDocument()
+    expect(await axeViolations(container)).toEqual([])
+
     // Nobody disables or deletes themselves.
-    expect(within(section).queryByRole('button', { name: 'Delete: admin' })).not.toBeInTheDocument()
+    const menu = await openMenu('Rosa Example')
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Disable' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Remove administrator' })).toBeInTheDocument()
     expect(await axeViolations(container)).toEqual([])
   })
 
-  it('invites a user and shows the link once', async () => {
+  it('gives an account access, changes a role and removes it after asking', async () => {
+    const sent: unknown[] = []
+    mockApi({
+      ...routes,
+      'POST /api/trees/1/members': (body) => {
+        sent.push(['add', body])
+        return [201, members[1]]
+      },
+      'PATCH /api/trees/1/members/2': (body) => {
+        sent.push(['role', body])
+        return [200, members[1]]
+      },
+      'DELETE /api/trees/1/members/2': () => {
+        sent.push(['remove'])
+        return [204]
+      },
+    })
+    renderApp('/settings/people')
+    fireEvent.change(await screen.findByLabelText('Role of Lena Example'), { target: { value: 'editor' } })
+    await waitFor(() => expect(sent).toEqual([['add', { username: 'lena', role: 'editor' }]]))
+    fireEvent.change(screen.getByLabelText('Role of Tom Example'), { target: { value: 'editor' } })
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toEqual(['role', { role: 'editor' }])
+
+    fireEvent.change(screen.getByLabelText('Role of Tom Example'), { target: { value: '' } })
+    const dialog = screen.getByRole('dialog', { name: 'Remove from tree' })
+    expect(dialog).toHaveTextContent('Remove Tom Example from Weber family?')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(sent).toHaveLength(3))
+  })
+
+  it('reports a refused guard from the role select', async () => {
+    mockApi({
+      ...routes,
+      'PATCH /api/trees/1/members/1': [409, { error: 'a tree needs an owner; make someone else owner first' }],
+    })
+    renderApp('/settings/people')
+    fireEvent.change(await screen.findByLabelText('Role of Rosa Example'), { target: { value: 'viewer' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('a tree needs an owner')
+  })
+
+  it('invites someone with access to the tree and shows the link once', async () => {
     let sent: unknown
     mockApi({
       ...routes,
@@ -181,24 +288,24 @@ describe('users', () => {
         return [
           201,
           {
-            user: { ...base, id: 4, username: 'mia' },
+            user: { ...base, id: 4, username: 'mia', displayName: 'Mia Example' },
             link: { token: 'tok123', purpose: 'invite', expiresAt: '2026-12-21T00:00:00Z' },
           },
         ]
       },
     })
-    renderApp('/settings')
-    fireEvent.click(await screen.findByRole('button', { name: '+ New user' }))
-    const dialog = screen.getByRole('dialog', { name: 'New user' })
-    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'mia' } })
-    fireEvent.change(within(dialog).getByLabelText('Display name'), { target: { value: 'Mia Example' } })
+    renderApp('/settings/people')
+    fireEvent.click(await screen.findByRole('button', { name: '+ Invite someone' }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite someone' })
+    fireEvent.change(within(dialog).getByLabelText(/^Display name/), { target: { value: 'Mia Example' } })
+    expect(within(dialog).getByLabelText(/^Username/)).toHaveValue('mia')
     expect(within(dialog).getByLabelText('Send an invitation link')).toBeChecked()
-    expect(within(dialog).getByLabelText('Access to Weber family')).toHaveValue('editor')
+    expect(within(dialog).getByLabelText('Role in Weber family')).toHaveValue('editor')
     expect(await axeViolations(dialog)).toEqual([])
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Create/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Create invitation/ }))
 
-    expect(await screen.findByRole('heading', { name: 'Invitation for mia' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Link')).toHaveValue('http://localhost:3000/set-password/tok123')
+    expect(await within(dialog).findByRole('heading', { name: 'Invitation for Mia Example' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Link')).toHaveValue('http://localhost:3000/set-password/tok123')
     expect(sent).toEqual({
       username: 'mia',
       displayName: 'Mia Example',
@@ -208,62 +315,35 @@ describe('users', () => {
       invite: true,
       treeRole: 'editor',
     })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog', { name: 'Invite someone' })).not.toBeInTheDocument()
   })
 
-  it('creates a service account without password and opens its tokens', async () => {
-    let sent: unknown
-    const svc = {
-      ...base,
-      id: 5,
-      username: 'scanner',
-      kind: 'service' as const,
-      trees: [{ id: 1, name: 'Weber family', role: 'viewer' as const }],
-    }
+  it('creates an administrator with a suggested temporary password and shows it once', async () => {
+    let sent: { password?: string } = {}
     mockApi({
       ...routes,
       'POST /api/users': (body) => {
-        sent = body
-        return [201, { user: svc }]
-      },
-      'GET /api/users/5/tokens': [200, []],
-      'POST /api/users/5/tokens': (body) => {
-        sent = body
-        return [
-          201,
-          {
-            id: 9,
-            name: 'Phone',
-            scopes: ['persons:read'],
-            private: true,
-            ownContentOnly: false,
-            createdAt: '2026-12-14T00:00:00Z',
-            expiresAt: null,
-            lastUsedAt: null,
-            revokedAt: null,
-            token: 'gotree_svc',
-            treeId: 1,
-            treeName: 'Weber family',
-          },
-        ]
+        sent = body as typeof sent
+        return [201, { user: { ...base, id: 4, username: 'max', role: 'admin', mustChangePassword: true } }]
       },
     })
-    renderApp('/settings')
-    fireEvent.click(await screen.findByRole('button', { name: '+ New service account' }))
-    let dialog = screen.getByRole('dialog', { name: 'New service account' })
-    expect(within(dialog).queryByLabelText('Send an invitation link')).not.toBeInTheDocument()
-    expect(within(dialog).queryByRole('option', { name: 'Owner' })).not.toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'scanner' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Create/ }))
-    await waitFor(() =>
-      expect(sent).toMatchObject({ kind: 'service', password: '', invite: false, treeRole: 'viewer' }),
-    )
+    renderApp('/settings/people')
+    fireEvent.click(await screen.findByRole('button', { name: '+ Invite someone' }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite someone' })
+    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'max' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Display name/), { target: { value: 'Someone Else' } })
+    expect(within(dialog).getByLabelText(/^Username/)).toHaveValue('max')
+    fireEvent.change(within(dialog).getByLabelText('Role in Weber family'), { target: { value: '' } })
+    fireEvent.click(within(dialog).getByLabelText('Set a temporary password'))
+    const password = (within(dialog).getByLabelText(/^Temporary password/) as HTMLInputElement).value
+    expect(password).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/)
+    fireEvent.click(within(dialog).getByLabelText(/^Administrator/))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Create account/ }))
 
-    dialog = await screen.findByRole('dialog', { name: 'API tokens of scanner' })
-    expect(within(dialog).queryByLabelText('Edit everything')).not.toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Phone' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
-    expect(await within(dialog).findByLabelText('API token')).toHaveValue('gotree_svc')
-    expect(sent).toEqual({ ...presets.read, name: 'Phone', expiresOn: '', treeId: 1 })
+    expect(await within(dialog).findByRole('heading', { name: 'Temporary password for max' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Temporary password')).toHaveValue(password)
+    expect(sent).toMatchObject({ role: 'admin', invite: false, password, treeRole: '' })
   })
 
   it('disables an account after asking and reports a refused guard', async () => {
@@ -274,15 +354,15 @@ describe('users', () => {
         patched = body
         return [200, { ...users[1], disabledAt: '2026-12-14T00:00:00Z' }]
       },
-      'DELETE /api/users/3': [409, { error: 'a tree needs an owner; make someone else owner first' }],
+      'DELETE /api/users/5': [409, { error: 'a tree needs an owner; make someone else owner first' }],
     })
-    renderApp('/settings')
-    fireEvent.click(await screen.findByRole('button', { name: 'Disable: tom' }))
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Disable' }))
     let dialog = screen.getByRole('dialog', { name: 'Disable account' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disable' }))
     await waitFor(() => expect(patched).toEqual({ disabled: true }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete: diary' }))
+    fireEvent.click(within(await openMenu('Lena Example')).getByRole('menuitem', { name: 'Delete' }))
     dialog = screen.getByRole('dialog', { name: 'Delete account' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -290,7 +370,23 @@ describe('users', () => {
     )
   })
 
-  it('resets a password with a temporary one', async () => {
+  it('makes someone an administrator after asking', async () => {
+    let patched: unknown
+    mockApi({
+      ...routes,
+      'PATCH /api/users/2': (body) => {
+        patched = body
+        return [200, { ...users[1], role: 'admin' }]
+      },
+    })
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Make administrator' }))
+    const dialog = screen.getByRole('dialog', { name: 'Make administrator' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make administrator' }))
+    await waitFor(() => expect(patched).toEqual({ role: 'admin' }))
+  })
+
+  it('resets a password with a temporary one and shows it once', async () => {
     let sent: unknown
     mockApi({
       ...routes,
@@ -299,8 +395,8 @@ describe('users', () => {
         return [200, { revokedTokens: 1 }]
       },
     })
-    renderApp('/settings')
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset password: tom' }))
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Reset password' }))
     const dialog = screen.getByRole('dialog', { name: 'Reset the password of tom' })
     expect(within(dialog).getByText(/their API tokens are revoked/)).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Send a reset link')).toBeChecked()
@@ -308,7 +404,8 @@ describe('users', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Temporary password/), { target: { value: 'temporary-12' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /^Reset password/ }))
     await waitFor(() => expect(sent).toEqual({ password: 'temporary-12' }))
-    expect(await screen.findByText('The password was reset and 1 API token revoked.')).toBeInTheDocument()
+    expect(await within(dialog).findByText('The password was reset and 1 API token revoked.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Temporary password')).toHaveValue('temporary-12')
   })
 
   it("shows a person's API tokens and revokes one", async () => {
@@ -333,8 +430,8 @@ describe('users', () => {
         return [204]
       },
     })
-    const { container } = renderApp('/settings')
-    fireEvent.click(await screen.findByRole('button', { name: 'API tokens: tom' }))
+    const { container } = renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'API tokens' }))
     const dialog = screen.getByRole('dialog', { name: 'API tokens of Tom Example' })
     expect(await within(dialog).findByText('Backup script')).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: /Create token/ })).not.toBeInTheDocument()
@@ -342,47 +439,137 @@ describe('users', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke: Backup script' }))
     expect(await within(dialog).findByText('revoked')).toBeInTheDocument()
   })
+
+  it('works the menu by keyboard', async () => {
+    mockApi(routes)
+    renderApp('/settings/people')
+    const button = await screen.findByRole('button', { name: 'More actions for Tom Example' })
+    fireEvent.keyDown(button, { key: 'ArrowDown' })
+    const menu = screen.getByRole('menu')
+    const items = within(menu).getAllByRole('menuitem')
+    await waitFor(() => expect(items[0]).toHaveFocus())
+    fireEvent.keyDown(menu, { key: 'End' })
+    expect(items[items.length - 1]).toHaveTextContent('Delete')
+    expect(items[items.length - 1]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+  })
 })
 
-describe('tree members', () => {
-  it('changes a role and adds a member', async () => {
-    const sent: unknown[] = []
+describe('people & access for tree owners', () => {
+  const owner = {
+    ...loggedInState,
+    user: { ...loggedInState.user!, id: 2, role: 'user' as const },
+  }
+
+  it('lists the members with a role select and adds an existing account', async () => {
+    let sent: unknown
     mockApi({
       ...routes,
-      'PATCH /api/trees/1/members/2': (body) => {
-        sent.push(body)
-        return [200, { ...members[1], role: 'editor' }]
-      },
+      'GET /api/auth/state': [200, owner],
       'POST /api/trees/1/members': (body) => {
-        sent.push(body)
+        sent = body
         return [201, members[1]]
       },
     })
-    const { container } = renderApp('/settings')
-    const section = await screen.findByRole('region', { name: 'Members of Weber family' })
-    fireEvent.change(await within(section).findByLabelText('Role of Tom Example'), { target: { value: 'editor' } })
-    fireEvent.change(within(section).getByLabelText(/^Username/), { target: { value: 'mia' } })
-    fireEvent.click(within(section).getByRole('button', { name: 'Add member' }))
-    await waitFor(() => expect(sent).toEqual([{ role: 'editor' }, { username: 'mia', role: 'viewer' }]))
+    const { container } = renderApp('/settings/people')
+    const people = await screen.findByRole('list', { name: 'People' })
+    expect(within(people).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(people).getByLabelText('Role of Tom Example')).toHaveValue('viewer')
+    expect(screen.queryByRole('button', { name: '+ Invite someone' })).not.toBeInTheDocument()
+    const menu = await openMenu('Tom Example')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Remove from tree'])
     expect(await axeViolations(container)).toEqual([])
+    fireEvent.keyDown(menu, { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add an existing account' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add an existing account' })
+    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'lena' } })
+    fireEvent.change(within(dialog).getByLabelText('Role in Weber family'), { target: { value: 'editor' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add member/ }))
+    await waitFor(() => expect(sent).toEqual({ username: 'lena', role: 'editor' }))
   })
 
-  it('is not shown to viewers, nor are users to non-admins', async () => {
+  it('shows the tree’s service accounts under Apps & integrations', async () => {
     mockApi({
       ...routes,
-      'GET /api/auth/state': [
-        200,
-        {
-          ...loggedInState,
-          user: { ...loggedInState.user!, role: 'user' },
-          tree: { ...loggedInState.tree!, role: 'viewer' },
-        },
-      ],
+      'GET /api/auth/state': [200, owner],
+      'GET /api/trees/1/members': [200, [...members, { userId: 3, username: 'diary', displayName: 'Voice diary', kind: 'service', role: 'editor', disabled: false }]],
+      'GET /api/immich/settings': [404, { error: 'not found' }],
     })
-    renderApp('/settings')
-    expect(await screen.findByRole('region', { name: 'Account' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: /Members of/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Users' })).not.toBeInTheDocument()
+    renderApp('/settings/apps')
+    const services = await screen.findByRole('list', { name: 'Service accounts' })
+    expect(within(services).getByLabelText('Role of Voice diary')).toHaveValue('editor')
+    expect(screen.queryByRole('button', { name: '+ New service account' })).not.toBeInTheDocument()
+  })
+})
+
+describe('service accounts', () => {
+  it('lists them under Apps & integrations, creates one and opens its tokens', async () => {
+    let sent: unknown
+    const svc = {
+      ...base,
+      id: 6,
+      username: 'scanner',
+      kind: 'service' as const,
+      trees: [{ id: 1, name: 'Weber family', role: 'viewer' as const }],
+    }
+    mockApi({
+      ...routes,
+      'GET /api/immich/settings': [404, { error: 'not found' }],
+      'POST /api/users': (body) => {
+        sent = body
+        return [201, { user: svc }]
+      },
+      'GET /api/users/6/tokens': [200, []],
+      'POST /api/users/6/tokens': (body) => {
+        sent = body
+        return [
+          201,
+          {
+            id: 9,
+            name: 'Phone',
+            scopes: ['persons:read'],
+            private: true,
+            ownContentOnly: false,
+            createdAt: '2026-12-14T00:00:00Z',
+            expiresAt: null,
+            lastUsedAt: null,
+            revokedAt: null,
+            token: 'gotree_svc',
+            treeId: 1,
+            treeName: 'Weber family',
+          },
+        ]
+      },
+    })
+    const { container } = renderApp('/settings/apps')
+    const services = await screen.findByRole('list', { name: 'Service accounts' })
+    expect(within(services).getByText('Voice diary')).toBeInTheDocument()
+    expect(within(services).getByLabelText('Role of Voice diary')).toHaveValue('editor')
+    expect(within(within(services).getByLabelText('Role of Voice diary')).queryByRole('option', { name: 'Owner' })).toBeNull()
+    expect(await axeViolations(container)).toEqual([])
+    const menu = await openMenu('Voice diary')
+    expect(within(menu).queryByRole('menuitem', { name: 'Reset password' })).not.toBeInTheDocument()
+    fireEvent.keyDown(menu, { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New service account' }))
+    let dialog = screen.getByRole('dialog', { name: 'New service account' })
+    expect(within(dialog).queryByLabelText('Send an invitation link')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: 'Owner' })).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'scanner' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Create/ }))
+    await waitFor(() =>
+      expect(sent).toMatchObject({ kind: 'service', password: '', invite: false, treeRole: 'viewer' }),
+    )
+
+    dialog = await screen.findByRole('dialog', { name: 'API tokens of scanner' })
+    expect(within(dialog).queryByLabelText('Edit everything')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Phone' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
+    expect(await within(dialog).findByLabelText('API token')).toHaveValue('gotree_svc')
+    expect(sent).toEqual({ ...presets.read, name: 'Phone', expiresOn: '', treeId: 1 })
   })
 })
 

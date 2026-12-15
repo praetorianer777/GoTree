@@ -25,7 +25,7 @@ describe('API tokens', () => {
         return [201, { ...token, id: 2, name: 'Voice diary', ...presets.companion, token: 'gotree_secret' }]
       },
     })
-    const { container } = renderApp('/settings')
+    const { container } = renderApp('/settings/apps')
 
     expect(await screen.findByText('Backup job')).toBeInTheDocument()
     expect(screen.getByText('Read everything')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('API tokens', () => {
         return [201, { ...token, id: 2, token: 'gotree_secret' }]
       },
     })
-    const { container } = renderApp('/settings')
+    const { container } = renderApp('/settings/apps')
     expect(await screen.findByText('People: Read, Stories: Read and edit, only its own content')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '+ New API token' }))
@@ -102,7 +102,7 @@ describe('API tokens', () => {
       'GET /api/tokens': [200, []],
       'POST /api/tokens': [422, { error: 'invalid input', fields: { currentPassword: 'is not your current password' } }],
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     fireEvent.click(await screen.findByRole('button', { name: '+ New API token' }))
     const dialog = screen.getByRole('dialog', { name: 'New API token' })
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Script' } })
@@ -116,7 +116,7 @@ describe('API tokens', () => {
       'GET /api/auth/state': [200, { ...loggedInState, tree: { ...loggedInState.tree!, role: 'viewer' } }],
       'GET /api/tokens': [200, []],
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     expect(await screen.findByText('0 API tokens')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '+ New API token' }))
     const dialog = screen.getByRole('dialog', { name: 'New API token' })
@@ -137,7 +137,7 @@ describe('API tokens', () => {
         return [204]
       },
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke: Backup job' }))
     const dialog = screen.getByRole('dialog', { name: 'Revoke API token' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }))

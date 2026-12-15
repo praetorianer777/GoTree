@@ -5,7 +5,7 @@ test('create an API token, use it from a script and revoke it', async ({ page, b
   await login(page)
   const name = unique('Diary', page)
 
-  await page.goto('/settings')
+  await page.goto('/settings/apps')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await page.getByRole('button', { name: '+ New API token' }).click()
   const dialog = page.getByRole('dialog', { name: 'New API token' })
@@ -45,7 +45,7 @@ test('a companion app token sends stories but changes nothing else', async ({ pa
   await login(page)
   const name = unique('Companion', page)
 
-  await page.goto('/settings')
+  await page.goto('/settings/apps')
   await page.getByRole('button', { name: '+ New API token' }).click()
   const dialog = page.getByRole('dialog', { name: 'New API token' })
   await dialog.getByLabel(/^Name/).fill(name)

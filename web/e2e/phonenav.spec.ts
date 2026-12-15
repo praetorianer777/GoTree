@@ -20,7 +20,7 @@ const sheetPages = [
   { name: 'Data quality', path: '/quality' },
   { name: 'Sharing', path: '/sharing' },
   { name: 'Import & export', path: '/import-export' },
-  { name: 'Settings', path: '/settings' },
+  { name: 'Settings', path: '/settings/account' },
 ]
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' })

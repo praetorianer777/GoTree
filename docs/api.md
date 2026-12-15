@@ -23,10 +23,10 @@ A token is bound to the tree it was created in. It is shown once, right after cr
 only a SHA-256 hash of it. Tokens start with `gotree_`, so they are easy to spot if one ends up in a
 log or a repository. Revoke a token in the same place; it stops working immediately.
 
-Changing your own password keeps your tokens working; **Settings → Account** offers to revoke
+Changing your own password keeps your tokens working; **Settings → My account** offers to revoke
 them all. When an administrator resets your password, or it is reset with `gotree reset-password`,
-all your tokens are revoked. Administrators see everyone's tokens under **Settings → Users** and can
-revoke them there.
+all your tokens are revoked. Administrators see everyone's tokens in the "⋯" menu under **Settings → People & access** and
+can revoke them there.
 
 Send the token in the `Authorization` header:
 
@@ -126,7 +126,8 @@ change everything, and both have the private flag.
 A voice diary that sends stories with their recordings, and reads people to link the stories to,
 needs little:
 
-1. As an administrator, create a service account under **Settings → Users → New service account**
+1. As an administrator, create a service account under **Settings → Apps & integrations → New service
+   account**
    and make it an editor of the tree.
 2. Create its token with the preset **Companion app: stories and recordings**: `stories:write`,
    `media:write`, `persons:read`, own content only, without private data.
@@ -142,8 +143,8 @@ one for the same account; the app keeps its stories.
 
 An app that runs on its own, such as a voice diary on a phone, is better off with a **service
 account** than with a token of a person: it shows up in the change log under its own name, and it
-keeps working when that person leaves. An administrator creates it under **Settings → Users → New
-service account**, gives it access to a tree as editor or viewer, and creates its tokens there
+keeps working when that person leaves. An administrator creates it under **Settings → Apps & integrations →
+New service account**, gives it access to a tree as editor or viewer, and creates its tokens there
 (`POST /api/users/{id}/tokens` with a `treeId`). A service account has no password and cannot sign
 in; it only works through its tokens, which behave like everyone else's. Disabling the account stops
 all of its tokens until it is enabled again; deleting it removes them. Changes made by it are logged

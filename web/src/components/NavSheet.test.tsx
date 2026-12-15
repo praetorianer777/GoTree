@@ -90,7 +90,7 @@ describe('the phone navigation sheet', () => {
   })
 
   it('marks the current page inside the sheet', async () => {
-    const { user, more } = await setup('/settings')
+    const { user, more } = await setup('/settings/account')
     expect(more).toHaveAttribute('aria-current', 'true')
     await user.click(more)
     expect(

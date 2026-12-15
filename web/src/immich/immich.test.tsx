@@ -74,7 +74,7 @@ describe('Immich settings', () => {
         return [200, settings]
       },
     })
-    const { container } = renderApp('/settings')
+    const { container } = renderApp('/settings/apps')
     const url = await screen.findByLabelText(/^Immich address/)
     expect(screen.getByText('Not set up yet.')).toBeInTheDocument()
     expect(screen.getByText('face.read')).toBeInTheDocument()
@@ -102,7 +102,7 @@ describe('Immich settings', () => {
       ],
       'POST /api/immich/test': [200, { ok: false, version: 'v2.5.0', missing: ['face.read', 'asset.download'] }],
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('enter an http:// or https:// address')).toBeInTheDocument()
 
@@ -118,7 +118,7 @@ describe('Immich settings', () => {
       'GET /api/immich/settings': [200, settings],
       'POST /api/immich/test': [502, { error: 'Immich rejected the API key', code: 'immich_unauthorized' }],
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }))
     expect(await screen.findByText('Immich rejected the API key. Enter a valid key in Settings.')).toBeInTheDocument()
   })
@@ -129,7 +129,7 @@ describe('Immich settings', () => {
       'GET /api/tokens': [200, []],
       'GET /api/immich/settings': [200, { ...settings, canManage: false, url: undefined, keyHint: undefined }],
     })
-    renderApp('/settings')
+    renderApp('/settings/apps')
     expect(await screen.findByText(/Immich is set up for this tree/)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^Immich address/)).not.toBeInTheDocument()
   })

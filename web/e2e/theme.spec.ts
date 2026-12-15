@@ -48,7 +48,7 @@ test('dark theme is remembered and keeps contrast on the main pages', async ({ p
 
 test('download a backup', async ({ page }) => {
   await login(page)
-  await page.goto('/import-export')
+  await page.goto('/settings/backup')
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download backup' }).click()])
   expect(download.suggestedFilename()).toMatch(/^gotree-backup-\d{8}-\d{4}\.zip$/)
   // A zip starts with PK\3\4; the content is tested in Go.

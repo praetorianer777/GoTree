@@ -109,12 +109,15 @@ export function Layout() {
   })
 
   // Screen readers get no page-load event on client-side navigation, so focus
-  // goes to the new page's heading; on the initial load it stays put.
+  // goes to the new page's heading; on the initial load it stays put. Links
+  // inside `data-keep-focus` switch a part of the page, such as the tabs of
+  // Settings, and keep the focus where it is.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
       return
     }
+    if (document.activeElement?.closest('[data-keep-focus]')) return
     const heading = mainRef.current?.querySelector<HTMLElement>('h1')
     ;(heading ?? mainRef.current)?.focus()
   }, [location.pathname])
