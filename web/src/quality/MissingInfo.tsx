@@ -26,7 +26,7 @@ export function MissingInfo() {
   const listRef = useRef<HTMLUListElement>(null)
   // The first row that "Show more" adds takes the focus, as the button may
   // be gone once everything shows.
-  const [focusRow, setFocusRow] = useState<number | null>(null)
+  const focusRow = useRef<number | null>(null)
   const radioName = useId()
   const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
   const canEdit = auth.data?.tree?.role === 'owner' || auth.data?.tree?.role === 'editor'
@@ -54,10 +54,10 @@ export function MissingInfo() {
   })
 
   useEffect(() => {
-    if (focusRow === null) return
-    listRef.current?.querySelectorAll<HTMLAnchorElement>(':scope > li > div > a')[focusRow]?.focus()
-    setFocusRow(null)
-  }, [focusRow])
+    if (focusRow.current === null) return
+    listRef.current?.querySelectorAll<HTMLAnchorElement>(':scope > li > div > a')[focusRow.current]?.focus()
+    focusRow.current = null
+  }, [limit])
 
   const choose = (k: GapKind | null) => {
     setLimit(pageSize)
@@ -178,7 +178,7 @@ export function MissingInfo() {
       {items.length > shown.length && (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={() => {
-              setFocusRow(shown.length)
+              focusRow.current = shown.length
               setLimit((n) => n + pageSize)
             }}>
             {t('quality.showMore', { count: Math.min(pageSize, items.length - shown.length) })}
