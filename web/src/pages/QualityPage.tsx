@@ -1,14 +1,40 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Navigate, useParams } from 'react-router'
 import { getChecks } from '../api/endpoints'
 import type { CheckRule } from '../api/types'
 import { Page } from '../components/Page'
 import { PageHeading } from '../components/PageHeading'
+import { TabNav } from '../components/TabNav'
 import { DateNormalizer } from '../quality/DateNormalizer'
 import { FindingList } from '../quality/FindingList'
+import { MissingInfo } from '../quality/MissingInfo'
 
+/** Data quality in tabs: /quality for problems and dates, /quality/missing for missing information. */
 export function QualityPage() {
+  const { t } = useTranslation()
+  const { tab } = useParams()
+  if (tab !== undefined && tab !== 'missing') return <Navigate to="/quality" replace />
+  const current = tab === 'missing' ? 'missing' : 'problems'
+  const label = t(`quality.tab_${current}`)
+
+  return (
+    <Page width="text" className="space-y-6">
+      <PageHeading title={`${label} · ${t('nav.quality')}`}>{t('nav.quality')}</PageHeading>
+      <TabNav
+        label={t('quality.sections')}
+        tabs={[
+          { to: '/quality', label: t('quality.tab_problems'), end: true },
+          { to: '/quality/missing', label: t('quality.tab_missing') },
+        ]}
+      />
+      {current === 'problems' ? <Problems /> : <MissingInfo />}
+    </Page>
+  )
+}
+
+function Problems() {
   const { t } = useTranslation()
   const findingsId = useId()
   const datesId = useId()
@@ -19,11 +45,8 @@ export function QualityPage() {
   const shown = rule ? findings.filter((f) => f.rule === rule) : findings
 
   return (
-    <Page width="text" className="space-y-8">
-      <div className="space-y-3">
-        <PageHeading title={t('nav.quality')}>{t('nav.quality')}</PageHeading>
-        <p className="text-slate-700 dark:text-slate-300">{t('quality.intro')}</p>
-      </div>
+    <div className="space-y-8">
+      <p className="text-slate-700 dark:text-slate-300">{t('quality.intro')}</p>
 
       <section aria-labelledby={findingsId} className="space-y-3">
         <h2 id={findingsId} className="text-xl font-semibold">
@@ -67,6 +90,6 @@ export function QualityPage() {
         </h2>
         <DateNormalizer />
       </section>
-    </Page>
+    </div>
   )
 }

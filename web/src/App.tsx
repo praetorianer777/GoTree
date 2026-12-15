@@ -61,6 +61,7 @@ function AuthedApp() {
           <Route path="media/:id" element={<MediaPage />} />
           <Route path="relationship" element={<RelationshipPage />} />
           <Route path="quality" element={<QualityPage />} />
+          <Route path="quality/:tab" element={<QualityPage />} />
           <Route path="research" element={<ResearchPage />} />
           <Route path="transcribe" element={<TranscribePage />} />
           <Route path="transcribe/new" element={<TranscriptionPage />} />

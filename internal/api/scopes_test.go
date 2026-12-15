@@ -325,7 +325,7 @@ func TestCompanionAppPresetResolvesRelatives(t *testing.T) {
 	status, body = app("GET", "/api/stories/by-external/entry-1", nil)
 	expect("read the entry back", status, body, http.StatusOK)
 
-	for _, check := range []string{"/api/checks", "/api/map"} {
+	for _, check := range []string{"/api/checks", "/api/missing", "/api/map"} {
 		if status, _ := app("GET", check, nil); status != http.StatusForbidden {
 			t.Errorf("%s without the private flag: %d", check, status)
 		}

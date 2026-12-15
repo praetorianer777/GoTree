@@ -7,6 +7,17 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A "Missing information" tab on the Data quality page (`/quality/missing`) lists everyone in the
+  tree for whom something is missing: sex unknown, no birth date, no birthplace, no parents, no
+  death or burial (only for people who are not living), a birth without a source, or no photo.
+  Each kind shows how many people it affects and can be picked as a filter; names link to the
+  person. Birth date, birthplace, parents, death and birth source gaps can be made into research
+  tasks; they share the origins of the "Worth researching" suggestions, so one gap cannot become
+  two tasks. The API is `GET /api/missing` (`tree:read` and the private flag, like the checks).
+  The Data quality page now has tabs, like Settings (#133).
+
 ### Fixed
 
 - Photos copied from Immich ("Keep a copy in GoTree" and adding photos with a copy) are held to

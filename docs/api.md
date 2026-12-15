@@ -65,7 +65,7 @@ and `media:read`).
 | `media` | media, files, face tags, transcripts, voices, Immich photos | ✓ | ✓ |
 | `heirlooms` | heirlooms | ✓ | ✓ |
 | `research` | research tasks, log and suggestions | ✓ | ✓ |
-| `tree` | tree views, relationships, statistics, map, checks, on this day; `write`: changes that span several areas (adding a relative, applying a transcription, normalizing dates in bulk) | ✓ | ✓ |
+| `tree` | tree views, relationships, statistics, map, checks, missing information, on this day; `write`: changes that span several areas (adding a relative, applying a transcription, normalizing dates in bulk) | ✓ | ✓ |
 | `export` | GEDCOM export and its verification | ✓ | |
 | `import` | GEDCOM and Gramps import | | ✓ |
 | `changes` | the change log; reserved, no endpoint reads it yet | ✓ | |
@@ -104,7 +104,7 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
   sees every photo and recording except those of private stories;
 - operations whose answers cannot be reduced that way need the flag and are marked
   `x-requires-private` in the OpenAPI document: heirlooms, research, transcriptions, citations, the
-  map, checks, date proposals and a person's Immich photos. Without the flag they give
+  map, checks, missing information, date proposals and a person's Immich photos. Without the flag they give
   403 with `"missingScopes": ["private"]`.
 
 Private stories also need the right to edit, as in the browser: a token sees them only with the flag

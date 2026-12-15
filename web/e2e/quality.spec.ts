@@ -59,3 +59,53 @@ test('find contradictions, tidy dates and name a relationship', async ({ page })
   await page.getByRole('button', { name: /Swap/ }).click()
   await expect(page.getByText(`Carl ${surname} is Anna ${surname}’s nephew.`)).toBeVisible()
 })
+
+test('list missing information and make a research task from a gap', async ({ page }) => {
+  await login(page)
+  // Sorted by name, so this test's people come first in the shared database.
+  const surname = unique('Aaagap', page)
+  const api = page.request
+  const anna = await (await api.post('/api/persons', { data: { givenNames: 'Anna', surname, sex: 'F', isLiving: false } })).json()
+  await api.post('/api/events', { data: { personId: anna.id, type: 'BIRT', date: '1850' } })
+  await api.post(`/api/persons/${anna.id}/relatives`, {
+    data: { relation: 'child', person: { givenNames: 'Bruno', surname } },
+  })
+
+  await page.goto('/quality')
+  const tabs = page.getByRole('navigation', { name: 'Data quality sections' })
+  await tabs.getByRole('link', { name: 'Missing information' }).click()
+  await expect(page).toHaveURL('/quality/missing')
+  await expect(tabs.getByRole('link', { name: 'Missing information' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'Data quality' })).toBeVisible()
+
+  const list = page.getByRole('list', { name: 'Everything' })
+  const annaRow = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Anna ${surname}`, exact: true }) })
+  await expect(annaRow).toContainText('No birthplace · No parents · No death or burial · Birth without a source · No photo')
+  const brunoRow = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Bruno ${surname}`, exact: true }) })
+  await expect(brunoRow).toContainText('Sex unknown · No birth date · No birthplace · No photo')
+  await expectAccessible(page)
+
+  // The filter is a radio group: arrow keys move through the kinds.
+  const all = page.getByRole('radio', { name: /^Everything \d+$/ })
+  await all.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: /^Sex unknown \d+$/ })).toBeChecked()
+  await expect(page).toHaveURL('/quality/missing?kind=sex')
+
+  await page.getByRole('radio', { name: /^No death or burial \d+$/ }).check()
+  const deaths = page.getByRole('list', { name: 'No death or burial' })
+  await expect(deaths.getByRole('link', { name: `Bruno ${surname}`, exact: true })).toBeHidden()
+  const row = deaths.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Anna ${surname}`, exact: true }) })
+  await row.getByRole('button', { name: new RegExp(`^Make a task\\s?: Find a record of Anna ${surname}’s death or burial$`) }).click()
+  await expect(row.getByRole('link', { name: /Task created/ })).toBeVisible()
+  await expectAccessible(page)
+
+  // The same gap is no longer suggested on the person's page.
+  await row.getByRole('link', { name: `Anna ${surname}`, exact: true }).click()
+  await expect(page).toHaveURL(`/people/${anna.id}`)
+  const research = page.getByRole('region', { name: 'Research' })
+  await expect(research.getByRole('region', { name: 'To do' }).getByText(`Find a record of Anna ${surname}’s death or burial`)).toBeVisible()
+  const worth = research.getByRole('region', { name: 'Worth researching' }).getByRole('listitem')
+  await expect(worth).toHaveCount(1)
+  await expect(worth).toContainText(`Find a source for Anna ${surname}’s birth`)
+})

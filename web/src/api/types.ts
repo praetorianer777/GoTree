@@ -446,6 +446,22 @@ export interface Finding {
   years?: number
 }
 
+export type GapKind = 'sex' | 'birth_date' | 'birthplace' | 'parents' | 'death' | 'birth_source' | 'photo'
+
+export interface Gap {
+  kind: GapKind
+  /** The origin of the research task for the gap; absent when it cannot become one. */
+  origin?: string
+}
+
+export interface MissingReport {
+  items: { personId: number; gaps: Gap[] }[]
+  counts: Record<GapKind, number>
+  persons: Record<number, PersonRef>
+  /** Origins of gaps that became research tasks, with the task id. */
+  taskIds: Record<string, number>
+}
+
 export interface CheckReport {
   findings: Finding[]
   persons: Record<number, PersonRef>

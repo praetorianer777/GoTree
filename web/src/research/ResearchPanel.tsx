@@ -243,6 +243,7 @@ function Suggestions({ personId, label }: { personId: number; label: string }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['person', personId] })
       void queryClient.invalidateQueries({ queryKey: ['research'] })
+      void queryClient.invalidateQueries({ queryKey: ['missing'] })
     },
   })
   if (items.length === 0) return null

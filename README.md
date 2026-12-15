@@ -18,6 +18,7 @@ SQLite file — no database server, no cloud account.
 - Gramps import (`.gramps` XML or a `.gpkg` package) with shared events, place hierarchy,
   citations, photos and their face regions
 - Relationship calculator ("how is A related to B?")
+- Data quality: contradicting dates, untidy dates and missing information across the tree
 - Single user today, data model ready for multiple users and trees
 
 ## Stack

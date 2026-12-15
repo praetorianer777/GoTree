@@ -39,6 +39,7 @@ import type {
   CheckReport,
   DateChange,
   DateProposals,
+  MissingReport,
   RelationshipReport,
   DayReport,
   ShareInfo,
@@ -163,6 +164,7 @@ export const verifyExport = (version: ExportVersion) => getJSON<VerifyReport>(`/
 
 export const getChecks = (personId: number | null, signal?: AbortSignal) =>
   getJSON<CheckReport>(`/checks${personId ? `?${qs({ person: personId })}` : ''}`, signal)
+export const getMissing = (signal?: AbortSignal) => getJSON<MissingReport>('/missing', signal)
 export const getDateProposals = (signal?: AbortSignal) => getJSON<DateProposals>('/dates/proposals', signal)
 export const normalizeDates = (changes: DateChange[]) =>
   postJSON<{ updated: number; skipped: number }>('/dates/normalize', { changes })
