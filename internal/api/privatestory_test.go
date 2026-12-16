@@ -156,9 +156,10 @@ func TestPrivateStoryCitationsHiddenFromThoseWhoCannotSeeTheStory(t *testing.T) 
 	}
 
 	sw := bearer(t, ts, createScopedToken(c, map[string]any{"name": "sw", "scopes": []string{"sources:write"}}).Token)
+	// Changing a citation needs the private flag (#141), so the hidden link can't be dropped this way.
 	if st, b := sw("PUT", fmt.Sprintf("/api/citations/%d", shared), map[string]any{"sourceId": src, "page": "SHARED2",
-		"links": []map[string]any{{"entityType": "person", "entityId": other}}}); st != http.StatusOK || strings.Contains(string(b), `"story"`) {
-		t.Errorf("PUT citation: %d %s", st, b)
+		"links": []map[string]any{{"entityType": "person", "entityId": other}}}); st != http.StatusForbidden {
+		t.Errorf("PUT citation without the private flag: %d %s", st, b)
 	}
 	if st, b := sw("POST", "/api/citations", map[string]any{"sourceId": src, "page": "x",
 		"links": []map[string]any{{"entityType": "story", "entityId": priv}}}); st != http.StatusUnprocessableEntity {

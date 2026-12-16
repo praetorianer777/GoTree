@@ -152,6 +152,9 @@ func (s *Store) LinkImmich(ctx context.Context, a Actor, personID int64, immichI
 		if err := requireInTree(ctx, tx, "persons", personID, a.TreeID); err != nil {
 			return err
 		}
+		if err := s.checkLivingWrite(ctx, tx, a, personID); err != nil {
+			return err
+		}
 		var other int64
 		err := tx.QueryRowContext(ctx, `SELECT person_id FROM person_immich WHERE tree_id = ? AND immich_person_id = ?`, a.TreeID, immichID).Scan(&other)
 		if err == nil && other != personID {
@@ -190,6 +193,9 @@ func (s *Store) UnlinkImmich(ctx context.Context, a Actor, personID int64) error
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.immichLink(ctx, tx, a, personID)
 		if err != nil {
+			return err
+		}
+		if err := s.checkLivingWrite(ctx, tx, a, personID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM person_immich WHERE person_id = ?`, personID); err != nil {

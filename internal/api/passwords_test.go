@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -120,5 +121,41 @@ func TestAdminResetRevokesTokensAndSeesThem(t *testing.T) {
 	admin.call("GET", path+"/tokens", nil, http.StatusOK, &list)
 	if len(list) != 1 || list[0].RevokedAt == nil {
 		t.Errorf("after the reset %+v", list)
+	}
+}
+
+// Someone holding a session and the password keeps changing it; an admin
+// reset in between must not be undone by a change that was already running.
+func TestPasswordChangeInFlightDoesNotUndoAReset(t *testing.T) {
+	for run := 0; run < 3; run++ {
+		ts := newServer(t, builtFrontend)
+		admin := loggedIn(t, ts)
+		temp := generatedPassword(t)
+		var created store.CreatedUser
+		admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": temp, "treeRole": "editor"}, http.StatusCreated, &created)
+		ada := signInAndChange(t, ts, "ada", temp)
+		var stop atomic.Bool
+		var last atomic.Value
+		last.Store(ada.password)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			cur := ada.password
+			for i := 0; !stop.Load(); i++ {
+				next := fmt.Sprintf("attacker-pass-%d", i)
+				if status, _ := ada.do("POST", "/api/account/password", map[string]string{"currentPassword": cur, "newPassword": next}); status != http.StatusNoContent {
+					return
+				}
+				cur = next
+				last.Store(cur)
+			}
+		}()
+		time.Sleep(300 * time.Millisecond)
+		admin.call("POST", fmt.Sprintf("/api/users/%d/password", created.User.ID), map[string]any{"link": true}, http.StatusOK, nil)
+		stop.Store(true)
+		<-done
+		if status, _ := newClient(t, ts).do("POST", "/api/auth/login", map[string]string{"username": "ada", "password": last.Load().(string)}); status == http.StatusNoContent {
+			t.Fatalf("run %d: the password changed during the reset still signs in", run)
+		}
 	}
 }
