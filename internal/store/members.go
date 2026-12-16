@@ -175,9 +175,13 @@ func (s *Store) RemoveMember(ctx context.Context, a Actor, treeID, userID int64)
 	})
 }
 
+// keepAnOwner returns ErrLastOwner unless the tree has an owner other than
+// userID who can sign in; a disabled owner does not count.
 func keepAnOwner(ctx context.Context, q queryer, treeID, userID int64) error {
 	var others int
-	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM tree_members WHERE tree_id = ? AND role = 'owner' AND user_id <> ?`,
+	if err := q.QueryRowContext(ctx, `
+		SELECT count(*) FROM tree_members m JOIN users u ON u.id = m.user_id
+		WHERE m.tree_id = ? AND m.role = 'owner' AND m.user_id <> ? AND u.disabled_at IS NULL`,
 		treeID, userID).Scan(&others); err != nil {
 		return err
 	}

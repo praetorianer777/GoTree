@@ -145,8 +145,9 @@ temporary password stops working after 72 hours. Resetting a password signs the 
 everywhere and revokes their API tokens. A disabled account is signed out everywhere and its API
 tokens stop working until it is enabled again. GoTree sends no e-mail: pass the link on yourself.
 The last active administrator cannot be demoted, disabled or deleted, nobody can disable or delete
-themselves, a tree always keeps an owner, and an account that is the last owner of a tree cannot be
-deleted until the tree has another owner.
+themselves, and a tree always keeps an owner who can sign in: a disabled owner does not count,
+and the only active owner of a tree cannot be demoted, removed, disabled or deleted until the tree
+has another one.
 
 Tree owners who are not administrators see the members of their tree in the same list, change
 their roles and remove them from the tree, and **add an existing account** by its username; only

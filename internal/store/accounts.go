@@ -338,6 +338,11 @@ func (s *Store) UpdateUser(ctx context.Context, a Actor, id int64, p UserPatch) 
 				return err
 			}
 		}
+		if disabled && before.DisabledAt == nil {
+			if err := keepOwnersOf(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 
 		disabledAt := sql.NullString{String: s.now(), Valid: disabled}
 		if disabled && before.DisabledAt != nil {
@@ -445,16 +450,8 @@ func (s *Store) DeleteUser(ctx context.Context, a Actor, id int64) error {
 				return err
 			}
 		}
-		var lastOwner int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT count(*) FROM tree_members m
-			WHERE m.user_id = ? AND m.role = 'owner'
-				AND (SELECT count(*) FROM tree_members o WHERE o.tree_id = m.tree_id AND o.role = 'owner') = 1`,
-			id).Scan(&lastOwner); err != nil {
+		if err := keepOwnersOf(ctx, tx, id); err != nil {
 			return err
-		}
-		if lastOwner > 0 {
-			return ErrLastOwner
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
 			return err
@@ -772,6 +769,34 @@ func (s *Store) SignOutOtherSessions(ctx context.Context, userID int64, sessionT
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// keepOwnersOf returns ErrLastOwner if userID owns a tree that has no other
+// owner who can sign in.
+func keepOwnersOf(ctx context.Context, q queryer, userID int64) error {
+	var trees []int64
+	rows, err := q.QueryContext(ctx, `SELECT tree_id FROM tree_members WHERE user_id = ? AND role = 'owner'`, userID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		trees = append(trees, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, tree := range trees {
+		if err := keepAnOwner(ctx, q, tree, userID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keepAnAdmin returns ErrLastAdmin unless an active administrator other
