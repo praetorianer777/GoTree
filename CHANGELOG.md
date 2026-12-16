@@ -7,6 +7,16 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Private stories keep their media and titles from tokens without the private flag: such a token
+  can no longer unlink a private story's photo or recording (which made it readable to everyone),
+  link its own medium to a story it cannot see or to an heirloom, or read story titles, heirloom
+  names and living people's event types from media and citation link labels. Viewers and others
+  who cannot see private stories no longer read the citations of private stories on a source, and
+  the citation counts leave them out; replacing a citation's links keeps the links to stories the
+  token cannot see (#140).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

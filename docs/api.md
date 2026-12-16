@@ -97,6 +97,11 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
   with a living partner give 403 with `"missingScopes": ["private"]`. This also keeps it from
   declaring someone dead to read the rest. Adding people, families, children and relatives works;
 - a source lists its citations only with the flag;
+- media and citation links leave out what does not exist for it: links to hidden stories and to
+  heirlooms are not listed, and the label of a living person's event names only the person
+  (`"|Anna Müller"` instead of `"BIRT|Anna Müller"`). Linking a medium or citing in a citation a
+  story it cannot see, or linking a medium to an heirloom, gives 422 "does not exist", and it cannot
+  unlink a medium from such a story;
 - tree views and relationships keep everyone's place in the family: `GET /api/tree/{id}` and
   `GET /api/relationship` show living people by name and sex, and a relationship still says what
   B is to A ("grandmother", "wife") and the people on the way;

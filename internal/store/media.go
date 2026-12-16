@@ -158,7 +158,28 @@ func (s *Store) checkMediaLink(ctx context.Context, q queryer, a Actor, l MediaL
 	} else if err != nil {
 		return err
 	}
+	hidden, err := s.hiddenLinkTarget(ctx, q, a, l.EntityType, l.EntityID)
+	if err != nil {
+		return err
+	}
+	if hidden {
+		return &ValidationError{Fields: map[string]string{"entityId": "does not exist"}}
+	}
 	return nil
+}
+
+// hiddenLinkTarget reports whether a story or heirloom a medium links to
+// does not exist for the actor: heirlooms are for tokens with the private
+// flag only.
+func (s *Store) hiddenLinkTarget(ctx context.Context, q queryer, a Actor, entityType string, id int64) (bool, error) {
+	switch entityType {
+	case "story":
+		hidden, err := s.hiddenStories(ctx, q, a, []int64{id})
+		return hidden[id], err
+	case "heirloom":
+		return a.HidesLiving(), nil
+	}
+	return false, nil
 }
 
 // CreateMedia records a stored file, or returns the existing record when
@@ -400,8 +421,28 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 	if err != nil {
 		return nil, err
 	}
-	for i := range links {
-		l := &links[i]
+	var storyIDs, eventIDs []int64
+	for _, l := range links {
+		switch l.EntityType {
+		case "story":
+			storyIDs = append(storyIDs, l.EntityID)
+		case "event":
+			eventIDs = append(eventIDs, l.EntityID)
+		}
+	}
+	hiddenStory, err := s.hiddenStories(ctx, q, a, storyIDs)
+	if err != nil {
+		return nil, err
+	}
+	livingEvent, err := s.livingEvents(ctx, q, a, eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	shown := links[:0]
+	for i, l := range links {
+		if (l.EntityType == "story" && hiddenStory[l.EntityID]) || (l.EntityType == "heirloom" && a.HidesLiving()) {
+			continue
+		}
 		name := ""
 		if l.PersonID != nil {
 			p := refs[*l.PersonID]
@@ -409,14 +450,19 @@ func (s *Store) mediaLinks(ctx context.Context, q queryer, a Actor, mediaID int6
 		}
 		switch l.EntityType {
 		case "event":
-			l.Label = extra[i] + "|" + name
+			if livingEvent[l.EntityID] {
+				l.Label = "|" + name
+			} else {
+				l.Label = extra[i] + "|" + name
+			}
 		case "source", "heirloom", "story":
 			l.Label = extra[i]
 		default:
 			l.Label = name
 		}
+		shown = append(shown, l)
 	}
-	return links, nil
+	return shown, nil
 }
 
 // ListMedia lists the media of one record in their order, or all media of
@@ -568,8 +614,13 @@ func (s *Store) LinkMedia(ctx context.Context, a Actor, id int64, l MediaLinkInp
 // UnlinkMedia detaches a medium from a record. The file stays in the
 // media list.
 func (s *Store) UnlinkMedia(ctx context.Context, a Actor, id int64, entityType string, entityID int64) error {
-	if err := requireInTree(ctx, s.DB, "media", id, a.TreeID); err != nil {
+	if _, err := s.getMedia(ctx, s.DB, a, id); err != nil {
 		return err
+	}
+	if hidden, err := s.hiddenLinkTarget(ctx, s.DB, a, entityType, entityID); err != nil {
+		return err
+	} else if hidden {
+		return ErrNotFound
 	}
 	res, err := s.DB.ExecContext(ctx, `DELETE FROM media_links WHERE media_id = ? AND entity_type = ? AND entity_id = ?`, id, entityType, entityID)
 	if err != nil {
