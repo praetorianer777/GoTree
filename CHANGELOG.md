@@ -7,6 +7,22 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- When a session ends without "Log out" (it expired, an administrator disabled the account, or
+  "sign out other sessions" was used) and someone else signs in at the same browser, the app no
+  longer shows the previous person's cached people, stories and photos. All cached data except
+  the sign-in state is now dropped whenever the signed-in user or tree changes and after every
+  sign-in, setup or invitation link, so a failed request of the new user cannot leave the old
+  data on screen either (#144).
+- Uploaded photos, documents and thumbnails are no longer cached by the browser for a year
+  (`private, immutable`). They are now sent as `private, no-cache` with an `ETag` or
+  `Last-Modified`, so the browser asks the server before each use and the server checks access
+  every time; an unchanged file costs a 304 without a body. Their URLs name a media id, not the
+  content, and access to them can change, and `Clear-Site-Data` on logout only works over HTTPS.
+  API routes now pass `If-None-Match` and `If-Modified-Since` through instead of dropping them
+  (#144).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

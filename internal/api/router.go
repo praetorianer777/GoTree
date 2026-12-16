@@ -56,7 +56,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(securityHeaders)
 
 	r.Route("/api", func(r chi.Router) {
-		r.Use(middleware.NoCache)
+		r.Use(noCache)
 		// Refuses state-changing requests from other origins (CSRF), based on
 		// Sec-Fetch-Site and Origin; same-origin requests and non-browser
 		// clients pass.
@@ -149,6 +149,20 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusServiceUnavailable
 	}
 	writeJSON(w, status, resp)
+}
+
+// noCache marks API responses as not cacheable. Unlike chi's NoCache it
+// keeps If-None-Match and If-Modified-Since, so media handlers that opt into
+// caching with privateMediaCache can still answer a revalidation with 304.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-cache, no-store, no-transform, must-revalidate, private, max-age=0")
+		h.Set("Expires", "Thu, 01 Jan 1970 00:00:00 GMT")
+		h.Set("Pragma", "no-cache")
+		h.Set("X-Accel-Expires", "0")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {
