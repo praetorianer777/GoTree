@@ -221,7 +221,9 @@ Everything lives in the data directory: the database `gotree.db` and `media/` wi
 files. Administrators can download both as one zip under **Settings → Backup**; the
 database in it is a consistent snapshot taken while GoTree keeps running. Copying the data
 directory works too, but only while GoTree is stopped, since the database may have changes in
-its `-wal` file that a copy taken mid-write would miss.
+its `-wal` file that a copy taken mid-write would miss. `tmp/` and `media/tmp/` hold working
+copies (backup snapshots, uploads and imports in progress); they need no backup and are emptied
+whenever GoTree starts.
 
 To restore, stop GoTree, unzip the backup into an empty data directory (so that `gotree.db` and
 `media/` sit directly in it) and start GoTree again. Thumbnails are not in the backup; they are

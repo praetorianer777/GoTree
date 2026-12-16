@@ -79,7 +79,7 @@ func (s *Store) VerifyExport(ctx context.Context, a Actor, version7 bool, appVer
 	}
 	report.Warnings = append(report.Warnings, doc.Warnings...)
 
-	dir, err := os.MkdirTemp("", "gotree-verify-*")
+	dir, err := os.MkdirTemp(s.TempDir, "gotree-verify-*")
 	if err != nil {
 		return report, err
 	}
