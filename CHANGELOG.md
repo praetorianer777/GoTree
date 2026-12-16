@@ -7,6 +7,20 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- API tokens limited to their own content, or without the private flag, are held to those limits
+  on more writes (#141):
+  - An import with `mode=replace` deletes the whole tree first; it now needs the private flag and
+    is refused for tokens limited to their own content.
+  - `POST /api/dates/normalize` refuses changes to a living person's events without the private
+    flag, before it compares any date, so its counts no longer confirm a guessed birth date.
+  - Changing or deleting a citation, or unlinking it from a fact, needs the private flag, as
+    reading it does.
+  - Adding photos to or removing them from a living person's (or their event's or family's)
+    gallery, tagging or untagging their face, and linking or unlinking them in Immich need the
+    private flag.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

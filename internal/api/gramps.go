@@ -27,6 +27,10 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = store.ImportIntoEmpty
 	}
+	if err := store.CheckImportMode(actorFrom(r), mode); err != nil {
+		writeStoreError(w, s.Log, err)
+		return
+	}
 	// A package or media archive carries every photo of the tree, so it may
 	// be far larger than one uploaded file.
 	limit := s.MaxUpload * 20

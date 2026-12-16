@@ -93,9 +93,12 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
 - stories about or by a living person do not exist for it either, as on such a share link, except
   the ones it created itself: a companion app keeps seeing what it sent, also about living people;
 - it cannot change what it cannot see of a living person: editing, deleting or setting the portrait
-  of a living person, adding, changing or deleting their events, and changing or deleting a family
-  with a living partner give 403 with `"missingScopes": ["private"]`. This also keeps it from
-  declaring someone dead to read the rest. Adding people, families, children and relatives works;
+  of a living person, adding, changing or deleting their events (also through
+  `POST /api/dates/normalize`), changing or deleting a family with a living partner, adding photos
+  to or removing them from a living person's, their events' or their family's gallery, tagging or
+  untagging their face, and linking or unlinking them in Immich give 403 with
+  `"missingScopes": ["private"]`. This also keeps it from declaring someone dead to read the rest.
+  Adding people, families, children and relatives works;
 - a source lists its citations only with the flag;
 - tree views and relationships keep everyone's place in the family: `GET /api/tree/{id}` and
   `GET /api/relationship` show living people by name and sex, and a relationship still says what
@@ -104,8 +107,9 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
   sees every photo and recording except those of private stories;
 - operations whose answers cannot be reduced that way need the flag and are marked
   `x-requires-private` in the OpenAPI document: heirlooms, research, transcriptions, citations, the
-  map, checks, missing information, date proposals and a person's Immich photos. Without the flag they give
-  403 with `"missingScopes": ["private"]`.
+  map, checks, missing information, date proposals and a person's Immich photos. Changing or
+  deleting a citation, and an import with `mode=replace`, which deletes the tree first, need it
+  too. Without the flag they give 403 with `"missingScopes": ["private"]`.
 
 Private stories also need the right to edit, as in the browser: a token sees them only with the flag
 and at least one write scope, and only while its user may edit.
@@ -114,8 +118,8 @@ and at least one write scope, and only while its user may edit.
 delete only the **stories and media it created itself**: a story it sent (also by external id), a
 recording it uploaded with its transcript, speakers, voices, links and face tags. Attaching a
 medium to a story, on upload or later, needs the story to be its own too. Everything else that
-changes existing records, such as editing a person or a family, gives 403 for such a token, and so
-does uploading again a file someone else uploaded first (it is the same medium) to link it or record
+changes existing records, such as editing a person or a family or importing with `mode=replace`,
+gives 403 for such a token, and so does uploading again a file someone else uploaded first (it is the same medium) to link it or record
 a voice on it. Content
 belongs to the token that created it; for a service account it belongs to the account, so a
 replacement token of the same account keeps it. A token of a person's account does not inherit

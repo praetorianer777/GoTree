@@ -158,7 +158,7 @@ func (s *Store) checkMediaLink(ctx context.Context, q queryer, a Actor, l MediaL
 	} else if err != nil {
 		return err
 	}
-	return nil
+	return s.checkLivingRecord(ctx, q, a, l.EntityType, l.EntityID)
 }
 
 // CreateMedia records a stored file, or returns the existing record when
@@ -571,6 +571,9 @@ func (s *Store) UnlinkMedia(ctx context.Context, a Actor, id int64, entityType s
 	if err := requireInTree(ctx, s.DB, "media", id, a.TreeID); err != nil {
 		return err
 	}
+	if err := s.checkLivingRecord(ctx, s.DB, a, entityType, entityID); err != nil {
+		return err
+	}
 	res, err := s.DB.ExecContext(ctx, `DELETE FROM media_links WHERE media_id = ? AND entity_type = ? AND entity_id = ?`, id, entityType, entityID)
 	if err != nil {
 		return err
@@ -589,6 +592,8 @@ func (s *Store) validateRegion(ctx context.Context, q queryer, a Actor, in Regio
 		if err := requireInTree(ctx, q, "persons", *in.PersonID, a.TreeID); errors.Is(err, ErrNotFound) {
 			v.add("personId", "does not exist")
 		} else if err != nil {
+			return err
+		} else if err := s.checkLivingWrite(ctx, q, a, *in.PersonID); err != nil {
 			return err
 		}
 	}
@@ -658,8 +663,14 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 			return err
 		}
 		var oldCrop sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE id = ?`, regionID).Scan(&oldCrop); err != nil {
+		var oldPerson sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256, person_id FROM media_regions WHERE id = ?`, regionID).Scan(&oldCrop, &oldPerson); err != nil {
 			return err
+		}
+		if oldPerson.Valid {
+			if err := s.checkLivingWrite(ctx, tx, a, oldPerson.Int64); err != nil {
+				return err
+			}
 		}
 		// A stored face crop no longer fits a moved box.
 		if _, err := tx.ExecContext(ctx, `
@@ -700,8 +711,14 @@ func (s *Store) DeleteRegion(ctx context.Context, a Actor, regionID int64) (m Me
 			return err
 		}
 		var crop sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256 FROM media_regions WHERE id = ?`, regionID).Scan(&crop); err != nil {
+		var person sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT crop_sha256, person_id FROM media_regions WHERE id = ?`, regionID).Scan(&crop, &person); err != nil {
 			return err
+		}
+		if person.Valid {
+			if err := s.checkLivingWrite(ctx, tx, a, person.Int64); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM media_regions WHERE id = ?`, regionID); err != nil {
 			return err

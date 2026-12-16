@@ -623,6 +623,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -679,6 +680,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -751,6 +753,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -776,6 +779,7 @@
           "Quality"
         ],
         "summary": "Apply date normalisations",
+        "description": "Without the private flag, a change to an event of a living person refuses the whole request with 403 `\"missingScopes\": [\"private\"]`, whether or not its raw date matches.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2333,7 +2337,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -2447,7 +2451,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -4391,6 +4395,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4466,6 +4471,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "Unlinked"

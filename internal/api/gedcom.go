@@ -21,6 +21,10 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = store.ImportIntoEmpty
 	}
+	if err := store.CheckImportMode(actorFrom(r), mode); err != nil {
+		writeStoreError(w, s.Log, err)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, s.MaxUpload+1<<20)
 	mr, err := r.MultipartReader()
 	if err != nil {
