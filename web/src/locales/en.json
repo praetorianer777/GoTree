@@ -1614,6 +1614,7 @@
     "tokensNeedTree": "Add the account to a tree first; a token works in one tree.",
     "tokenNameHint": "Where it is used, e.g. “Phone”. Changes made with it show the account and this name.",
     "tokenTree": "Tree",
+    "yourPasswordHint": "GoTree asks for your password once more, so that someone at your open session cannot do this alone.",
     "personTokensIntro": "Tokens {{name}} created for scripts and apps. Only they can create new ones; you can revoke them. Resetting the password revokes all of them.",
     "noTokens": "No API tokens.",
     "resetDone_one": "The password was reset and {{count}} API token revoked.",

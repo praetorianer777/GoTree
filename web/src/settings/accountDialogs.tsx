@@ -147,6 +147,7 @@ export function InviteDialog({
   const [how, setHow] = useState<'invite' | 'password'>('invite')
   const [password, setPassword] = useState(suggestPassword)
   const [admin, setAdmin] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
   const create = useMutation({
     mutationFn: () =>
       createUser({
@@ -157,6 +158,7 @@ export function InviteDialog({
         password: how === 'password' ? password : '',
         invite: how === 'invite',
         treeRole: tree ? treeRole : '',
+        ...(admin ? { currentPassword } : {}),
       }),
     onSuccess: onCreated,
   })
@@ -235,6 +237,9 @@ export function InviteDialog({
             <p className="text-sm font-medium text-red-700 dark:text-red-400">{fields.password}</p>
           )}
           <AdminCheckbox checked={admin} onChange={setAdmin} hint={t('users.makeAdminHint')} />
+          {admin && (
+            <YourPassword value={currentPassword} onChange={setCurrentPassword} error={fields.currentPassword} />
+          )}
         </Form>
       )}
     </Dialog>
@@ -481,11 +486,13 @@ export function TokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
   const [permissions, setPermissions] = useState<ApiTokenPermissions>(presets.read)
   const [expiresOn, setExpiresOn] = useState('')
   const [treeId, setTreeId] = useState(user.trees[0]?.id ?? 0)
+  const [currentPassword, setCurrentPassword] = useState('')
   const create = useMutation({
-    mutationFn: () => createServiceToken(user.id, { name, ...permissions, expiresOn, treeId }),
+    mutationFn: () => createServiceToken(user.id, { name, ...permissions, expiresOn, treeId, currentPassword }),
     onSuccess: (tok) => {
       setCreated(tok)
       setName('')
+      setCurrentPassword('')
       void queryClient.invalidateQueries({ queryKey: key })
     },
   })
@@ -589,9 +596,34 @@ export function TokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
               onChange={(e) => setExpiresOn(e.target.value)}
               error={fields.expiresOn}
             />
+            <YourPassword value={currentPassword} onChange={setCurrentPassword} error={fields.currentPassword} />
           </Form>
         )}
       </div>
     </Dialog>
+  )
+}
+
+/** The signed-in admin's own password, asked again before a step that grants lasting power. */
+export function YourPassword({
+  value,
+  onChange,
+  error,
+}: {
+  value: string
+  onChange: (value: string) => void
+  error?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <TextField
+      type="password"
+      autoComplete="current-password"
+      label={t('apiTokens.password')}
+      hint={t('users.yourPasswordHint')}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      error={error}
+    />
   )
 }

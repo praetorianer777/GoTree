@@ -169,6 +169,43 @@ func TestDisableAndGuards(t *testing.T) {
 	admin.call("GET", path, nil, http.StatusNotFound, nil)
 }
 
+// A session alone cannot mint a lasting credential or a new administrator:
+// these steps take the admin's password, as /api/tokens does.
+func TestAdminPowersNeedThePassword(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	admin := loggedIn(t, ts)
+	var me authState
+	admin.call("GET", "/api/auth/state", nil, http.StatusOK, &me)
+	var svc store.CreatedUser
+	admin.call("POST", "/api/users", map[string]any{"username": "diary", "kind": "service", "treeRole": "editor"}, http.StatusCreated, &svc)
+	tokens := fmt.Sprintf("/api/users/%d/tokens", svc.User.ID)
+	token := map[string]any{"name": "Phone", "scopes": store.EditAllScopes, "private": true, "treeId": me.Tree.ID}
+	newAdmin := map[string]any{"username": "root2", "password": generatedPassword(t), "role": "admin"}
+	temp := generatedPassword(t)
+	var ada store.CreatedUser
+	admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": temp, "treeRole": "editor"}, http.StatusCreated, &ada)
+	promote := map[string]any{"role": "admin"}
+	adaPath := fmt.Sprintf("/api/users/%d", ada.User.ID)
+
+	for _, pw := range []string{"", "wrong password"} {
+		var errBody errorBody
+		token["currentPassword"], newAdmin["currentPassword"], promote["currentPassword"] = pw, pw, pw
+		admin.call("POST", tokens, token, http.StatusUnprocessableEntity, &errBody)
+		admin.call("POST", "/api/users", newAdmin, http.StatusUnprocessableEntity, &errBody)
+		admin.call("PATCH", adaPath, promote, http.StatusUnprocessableEntity, &errBody)
+		if errBody.Fields["currentPassword"] == "" {
+			t.Errorf("password %q: %+v", pw, errBody)
+		}
+	}
+	token["currentPassword"], newAdmin["currentPassword"], promote["currentPassword"] = admin.password, admin.password, admin.password
+	admin.call("POST", tokens, token, http.StatusCreated, nil)
+	admin.call("POST", "/api/users", newAdmin, http.StatusCreated, nil)
+	admin.call("PATCH", adaPath, promote, http.StatusOK, nil)
+	// Steps that grant no admin power need no password.
+	admin.call("POST", "/api/users", map[string]any{"username": "bob", "password": generatedPassword(t), "treeRole": "viewer"}, http.StatusCreated, nil)
+	admin.call("PATCH", adaPath, map[string]any{"role": "user"}, http.StatusOK, nil)
+}
+
 func TestTreeMembers(t *testing.T) {
 	ts := newServer(t, builtFrontend)
 	admin := loggedIn(t, ts)
@@ -217,7 +254,7 @@ func TestServiceAccountTokens(t *testing.T) {
 
 	tokens := fmt.Sprintf("/api/users/%d/tokens", created.User.ID)
 	var tok store.ServiceToken
-	admin.call("POST", tokens, map[string]any{"name": "Phone", "scopes": store.EditAllScopes, "private": true, "treeId": me.Tree.ID}, http.StatusCreated, &tok)
+	admin.call("POST", tokens, map[string]any{"name": "Phone", "scopes": store.EditAllScopes, "private": true, "treeId": me.Tree.ID, "currentPassword": admin.password}, http.StatusCreated, &tok)
 	if tok.Token == "" {
 		t.Fatal("no token")
 	}

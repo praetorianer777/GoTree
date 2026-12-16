@@ -29,28 +29,39 @@ type newAPIToken struct {
 	CurrentPassword string `json:"currentPassword"`
 }
 
+// confirmPassword checks the signed-in user's password before a step a
+// hijacked session must not be able to take alone, under the login
+// throttle. It writes the error response and returns false if the
+// password is wrong.
+func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	user := sessionFrom(r.Context()).User
+	try, ok := s.throttle.reserve(s.clientIP(r), user.Username)
+	if !ok {
+		tooManyAttempts(w)
+		return false
+	}
+	match, err := s.Store.CheckPassword(r.Context(), user.ID, password)
+	if err != nil {
+		try.release()
+		writeStoreError(w, s.Log, err)
+		return false
+	}
+	if !match {
+		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: map[string]string{"currentPassword": "is not your current password"}})
+		return false
+	}
+	try.succeed()
+	return true
+}
+
 func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	var in newAPIToken
 	if !decode(w, r, &in) {
 		return
 	}
-	user := sessionFrom(r.Context()).User
-	try, ok := s.throttle.reserve(s.clientIP(r), user.Username)
-	if !ok {
-		tooManyAttempts(w)
+	if !s.confirmPassword(w, r, in.CurrentPassword) {
 		return
 	}
-	match, err := s.Store.CheckPassword(r.Context(), user.ID, in.CurrentPassword)
-	if err != nil {
-		try.release()
-		writeStoreError(w, s.Log, err)
-		return
-	}
-	if !match {
-		writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "invalid input", Fields: map[string]string{"currentPassword": "is not your current password"}})
-		return
-	}
-	try.succeed()
 	t, err := s.Store.CreateAPIToken(r.Context(), actorFrom(r), in.APITokenInput)
 	if err == nil {
 		s.Log.Info("API token created", "user", sessionFrom(r.Context()).User.Username, "token", t.Name, "scopes", t.Scopes.String(), "private", t.Private)

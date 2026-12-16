@@ -1026,12 +1026,16 @@ export interface NewUserInput {
   password: string
   invite: boolean
   treeRole: TreeRole | ''
+  /** The admin's own password; needed to create an administrator. */
+  currentPassword?: string
 }
 
 export interface UserPatch {
   displayName?: string
   role?: 'admin' | 'user'
   disabled?: boolean
+  /** The admin's own password; needed to make someone an administrator. */
+  currentPassword?: string
 }
 
 export interface ServiceToken extends ApiToken {

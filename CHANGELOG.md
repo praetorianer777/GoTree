@@ -7,6 +7,37 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Creating an administrator, making someone an administrator and creating a service account's API
+  token now ask for the administrator's own password again, like creating your own token, so a
+  hijacked session alone cannot mint a lasting credential or a new admin (#163).
+- A sign-in now ends 90 days after it started however often it is used; before, a session used at
+  least once a month never expired (#163).
+- Only instance administrators can set or change the Immich address. Tree owners who are not
+  administrators may still replace the key, test the connection and remove the settings; before,
+  they could point the server at internal hosts and tell from the test which ones answered (#163).
+- Photos listed for a person linked to Immich stop being viewable through GoTree as soon as the
+  person is unlinked, linked to someone else or deleted, or a replacing import removes them; before,
+  they stayed viewable for up to six hours (#163).
+- A share link limited to one person's descendants no longer shows family stories about nobody
+  (no linked person, no author), neither by address nor under "on this day" (#163).
+- Backup snapshots and the export check now write their copy of the database to `tmp/` in the
+  data directory instead of the system's temp directory, and GoTree empties `tmp/` and `media/tmp/`
+  on start, so copies and partial uploads left by a crash do not linger (#163).
+- A failed login logs the username only if the account exists, and otherwise a fingerprint of what
+  was typed, so a password typed into the username field does not end up in the log (#163).
+- GEDCOM and Gramps imports keep a repository URL only if it is http(s) (or a bare host, which gets
+  `https://`); anything else, such as `javascript:`, goes into the repository's notes (#163).
+- A tree must keep an owner who can sign in: disabled owners no longer count, and the only active
+  owner of a tree cannot be disabled (#163).
+
+### Fixed
+
+- Upgrading no longer makes the password of the administrator created from
+  `GOTREE_ADMIN_PASSWORD` expire after 72 hours if it was never replaced: migration 00018 had
+  given it an expiry, which locked out installs whose only administrator it was (#163).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

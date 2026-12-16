@@ -1614,6 +1614,7 @@
     "tokensNeedTree": "Füge das Konto zuerst einem Stammbaum hinzu; ein Token gilt in einem Stammbaum.",
     "tokenNameHint": "Wo es genutzt wird, z. B. „Handy“. Änderungen damit zeigen das Konto und diesen Namen.",
     "tokenTree": "Stammbaum",
+    "yourPasswordHint": "GoTree fragt noch einmal nach deinem Passwort, damit niemand diesen Schritt allein mit deiner offenen Sitzung ausführen kann.",
     "personTokensIntro": "Tokens, die {{name}} für Skripte und Apps erstellt hat. Neue kann nur die Person selbst erstellen; du kannst sie widerrufen. Ein Zurücksetzen des Passworts widerruft alle.",
     "noTokens": "Keine API-Tokens.",
     "resetDone_one": "Das Passwort wurde zurückgesetzt und {{count}} API-Token widerrufen.",

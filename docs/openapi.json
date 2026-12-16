@@ -8371,7 +8371,7 @@
           "Users"
         ],
         "summary": "Create an account",
-        "description": "A person with a temporary password or an invitation link, or a service account. Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "A person with a temporary password or an invitation link, or a service account. Creating an administrator also takes `currentPassword`. Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -8463,7 +8463,7 @@
           "Users"
         ],
         "summary": "Change an account",
-        "description": "Display name, instance role, disabled. The last active administrator cannot be demoted or disabled, nor can you disable yourself (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "Display name, instance role, disabled. Making someone an administrator also takes `currentPassword`. The only active owner of a tree cannot be disabled (409). The last active administrator cannot be demoted or disabled, nor can you disable yourself (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -8680,7 +8680,7 @@
           "Users"
         ],
         "summary": "Create an API token for a service account",
-        "description": "The response includes `token`, shown only this once. The token acts with at most the account's role in the tree. Only for service accounts (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "The response includes `token`, shown only this once. Takes the calling administrator's `currentPassword`. The token acts with at most the account's role in the tree. Only for service accounts (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -13676,6 +13676,10 @@
               "viewer"
             ],
             "description": "Make the account a member of the caller's current tree. A service account cannot be owner."
+          },
+          "currentPassword": {
+            "type": "string",
+            "description": "The calling administrator's own password; required when `role` is `admin` (422 if wrong, throttled like login)."
           }
         }
       },
@@ -13707,6 +13711,10 @@
           "disabled": {
             "type": "boolean",
             "description": "Disabling ends the account's sessions; its API tokens fail until it is enabled again."
+          },
+          "currentPassword": {
+            "type": "string",
+            "description": "The calling administrator's own password; required to make someone an administrator (422 if wrong, throttled like login)."
           }
         }
       },
@@ -13750,6 +13758,10 @@
                 "type": "integer",
                 "format": "int64",
                 "description": "A tree the service account is a member of."
+              },
+              "currentPassword": {
+                "type": "string",
+                "description": "The calling administrator's own password, as for `POST /api/tokens` (422 if wrong, throttled like login)."
               }
             }
           }

@@ -1,5 +1,5 @@
 import { expect, request, test, type Browser, type Page } from '@playwright/test'
-import { expectAccessible, login, unique } from './helpers'
+import { adminPassword, expectAccessible, login, unique } from './helpers'
 
 function password() {
   return `pw-${crypto.randomUUID()}`
@@ -35,6 +35,7 @@ async function invite(
   await dialog.getByLabel(/^Role in/).selectOption(role)
   if (how === 'password') await dialog.getByLabel('Set a temporary password').check()
   if (admin) await dialog.getByLabel(/^Administrator/).check()
+  if (admin) await dialog.getByLabel(/^Your password/).fill(adminPassword)
   await expectAccessible(page)
   await dialog.getByRole('button', { name: /^Create (invitation|account)/ }).click()
   const secret = dialog.getByLabel(how === 'invite' ? 'Link' : 'Temporary password', { exact: true })
@@ -222,6 +223,7 @@ test('a service account works only through its API token', async ({ page, baseUR
   const tokens = page.getByRole('dialog', { name: 'API tokens of Voice diary' })
   await tokens.getByLabel(/^Name/).fill('Phone')
   await tokens.getByLabel('Edit everything').check()
+  await tokens.getByLabel(/^Your password/).fill(adminPassword)
   await expectAccessible(page)
   await tokens.getByRole('button', { name: /Create token/ }).click()
   const token = await tokens.getByLabel('API token', { exact: true }).inputValue()
