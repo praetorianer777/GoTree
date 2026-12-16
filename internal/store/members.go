@@ -155,8 +155,9 @@ func (s *Store) SetMemberRole(ctx context.Context, a Actor, treeID, userID int64
 	return m, err
 }
 
-// RemoveMember takes an account out of the tree; its API tokens for the
-// tree stop working. The last owner stays.
+// RemoveMember takes an account out of the tree and revokes its API tokens
+// for the tree, so adding the account back does not revive them. The last
+// owner stays.
 func (s *Store) RemoveMember(ctx context.Context, a Actor, treeID, userID int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.member(ctx, tx, treeID, userID)
@@ -169,6 +170,9 @@ func (s *Store) RemoveMember(ctx context.Context, a Actor, treeID, userID int64)
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM tree_members WHERE tree_id = ? AND user_id = ?`, treeID, userID); err != nil {
+			return err
+		}
+		if _, err := s.revokeTreeTokens(ctx, tx, a, userID, treeID); err != nil {
 			return err
 		}
 		return s.logChange(ctx, tx, memberActor(a, treeID), "tree_member", userID, "delete", memberAudit{before.Username, before.Role}, nil)

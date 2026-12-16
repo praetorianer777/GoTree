@@ -145,7 +145,9 @@ one, or a reset link valid 72 hours, which also stops the old password), see and
 API tokens, make or remove administrators, disable and enable accounts, remove them from the tree
 and delete them. Until a user replaces a temporary password, they can do nothing else, and a
 temporary password stops working after 72 hours. Resetting a password signs the person out
-everywhere and revokes their API tokens. A disabled account is signed out everywhere and its API
+everywhere and revokes their API tokens; their share links and calendar addresses keep working,
+because relatives use them, and the reset says how many there are so they can be checked under
+Sharing. Removing someone from a tree revokes their API tokens for it. A disabled account is signed out everywhere and its API
 tokens stop working until it is enabled again. GoTree sends no e-mail: pass the link on yourself.
 Creating an administrator, making someone one and creating a service account's token ask for the
 administrator's own password again, as creating your own API token does. The last active
@@ -285,6 +287,11 @@ the `[Unreleased]` section of `CHANGELOG.md` into the release, updates `VERSION`
 tags. `./release.sh --dry-run` shows what it would do. Pushing the tag
 (`git push origin main --follow-tags`) triggers the release workflow, which publishes binaries
 for Linux, macOS and Windows and a multi-arch Docker image.
+
+The binaries and the image carry a build provenance attestation, which ties them to the workflow
+run and the commit they were built from. Check a download with
+`gh attestation verify gotree-vX.Y.Z-linux-amd64 -R praetorianer777/GoTree`, the image with
+`gh attestation verify oci://ghcr.io/praetorianer777/gotree:X.Y.Z -R praetorianer777/GoTree`.
 
 ## License
 

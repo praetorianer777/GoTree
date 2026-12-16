@@ -77,7 +77,7 @@ func (s *Server) immichRoutes(r chi.Router) {
 	// living people that GoTree does not hold.
 	r.Route("/persons/{id}/immich", func(r chi.Router) {
 		read := s.allow(need(store.ScopePersonsRead, store.ScopeMediaRead).withPrivate())
-		write := s.need(store.ScopePersonsWrite, store.ScopeMediaRead)
+		write := s.allow(need(store.ScopePersonsWrite, store.ScopeMediaRead).withPrivate())
 		r.With(read).Get("/", s.getPersonImmich)
 		r.With(write).Put("/", s.linkPersonImmich)
 		r.With(write).Delete("/", s.unlinkPersonImmich)

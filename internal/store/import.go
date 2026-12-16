@@ -200,27 +200,65 @@ func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document,
 	return report, err
 }
 
+// CheckImportMode fails unless mode is a valid import mode the actor may
+// use. A replace deletes the whole tree first, living people and other
+// people's stories included, so a token needs the private flag for it and
+// must not be limited to its own content.
+func CheckImportMode(a Actor, mode string) error {
+	if mode != ImportIntoEmpty && mode != ImportReplace {
+		return &ValidationError{Fields: map[string]string{"mode": "must be empty or replace"}}
+	}
+	if mode == ImportReplace && a.Token != nil {
+		if a.Token.OwnContentOnly {
+			return ErrNotOwnContent
+		}
+		if !a.Token.Private {
+			return ErrNeedsPrivate
+		}
+	}
+	return nil
+}
+
+// CheckImport refuses an import the actor may not run or the tree cannot
+// take, with the errors the import itself would return. Handlers call it
+// before reading an upload, so that an import bound to fail costs nothing;
+// the import checks again in its transaction.
+func (s *Store) CheckImport(ctx context.Context, a Actor, mode string) error {
+	if err := CheckImportMode(a, mode); err != nil {
+		return err
+	}
+	if mode == ImportReplace {
+		return nil
+	}
+	return checkTreeEmpty(ctx, s.DB, a.TreeID)
+}
+
+func checkTreeEmpty(ctx context.Context, q queryer, treeID int64) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `
+		SELECT (SELECT count(*) FROM persons WHERE tree_id = ?) + (SELECT count(*) FROM families WHERE tree_id = ?)
+			+ (SELECT count(*) FROM sources WHERE tree_id = ?)`, treeID, treeID, treeID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrTreeNotEmpty
+	}
+	return nil
+}
+
 // importInto runs an import in one transaction: it checks the mode, empties
 // the tree for a replace, and records the import in the change log.
 func (s *Store) importInto(ctx context.Context, a Actor, mode string, report *ImportReport, run func(tx *sql.Tx) error) error {
-	if mode != ImportIntoEmpty && mode != ImportReplace {
-		return &ValidationError{Fields: map[string]string{"mode": "must be empty or replace"}}
+	if err := CheckImportMode(a, mode); err != nil {
+		return err
 	}
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		if mode == ImportReplace {
 			if err := clearTree(ctx, tx, a.TreeID); err != nil {
 				return err
 			}
-		} else {
-			var n int
-			if err := tx.QueryRowContext(ctx, `
-				SELECT (SELECT count(*) FROM persons WHERE tree_id = ?) + (SELECT count(*) FROM families WHERE tree_id = ?)
-					+ (SELECT count(*) FROM sources WHERE tree_id = ?)`, a.TreeID, a.TreeID, a.TreeID).Scan(&n); err != nil {
-				return err
-			}
-			if n > 0 {
-				return ErrTreeNotEmpty
-			}
+		} else if err := checkTreeEmpty(ctx, tx, a.TreeID); err != nil {
+			return err
 		}
 		if err := run(tx); err != nil {
 			return err

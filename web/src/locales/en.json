@@ -1618,7 +1618,12 @@
     "personTokensIntro": "Tokens {{name}} created for scripts and apps. Only they can create new ones; you can revoke them. Resetting the password revokes all of them.",
     "noTokens": "No API tokens.",
     "resetDone_one": "The password was reset and {{count}} API token revoked.",
-    "resetDone_other": "The password was reset and {{count}} API tokens revoked."
+    "resetDone_other": "The password was reset and {{count}} API tokens revoked.",
+    "resetLeavesSharing": "They created {{links}} and {{feeds}} that still work. A reset leaves these alone because relatives may rely on them; check them on the Sharing page and withdraw any that should stop working.",
+    "shareLinkCount_one": "{{count}} share link",
+    "shareLinkCount_other": "{{count}} share links",
+    "calendarFeedCount_one": "{{count}} calendar address",
+    "calendarFeedCount_other": "{{count}} calendar addresses"
   },
   "serverError": {
     "required": "is required",

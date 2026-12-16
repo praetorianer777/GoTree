@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, setup } from '../api/client'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
+import { clearUserData } from '../lib/queryClient'
 import { AuthCard } from './AuthCard'
 import { FormError } from './FormError'
 
@@ -18,7 +19,10 @@ export function SetupPage() {
 
   const mutation = useMutation({
     mutationFn: setup,
-    onSuccess: (state) => queryClient.setQueryData(['auth'], state),
+    onSuccess: (state) => {
+      clearUserData(queryClient)
+      queryClient.setQueryData(['auth'], state)
+    },
   })
   const fields = mutation.error instanceof ApiError ? mutation.error.fields : {}
   const formError =

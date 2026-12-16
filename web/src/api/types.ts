@@ -1010,6 +1010,10 @@ export interface ResetResult {
   link?: AccountLink
   /** How many of the person's API tokens the reset revoked. */
   revokedTokens: number
+  /** The person's share links that still work; a reset leaves them alone. */
+  shareLinks: number
+  /** The person's calendar feeds that still work; a reset leaves them alone. */
+  calendarFeeds: number
 }
 
 export interface AccountLink {

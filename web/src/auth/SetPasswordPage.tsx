@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { getAccountLink, redeemAccountLink } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
+import { clearUserData } from '../lib/queryClient'
 import { AuthCard } from './AuthCard'
 import { FormError } from './FormError'
 
@@ -25,6 +26,7 @@ export function SetPasswordPage() {
   const mutation = useMutation({
     mutationFn: () => redeemAccountLink(token, password),
     onSuccess: (state) => {
+      clearUserData(queryClient)
       queryClient.setQueryData(['auth'], state)
       void navigate('/', { replace: true })
     },

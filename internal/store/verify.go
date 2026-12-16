@@ -38,18 +38,35 @@ var countQueries = []struct{ kind, query string }{
 	{"places", `SELECT count(*) FROM places WHERE tree_id = ?`},
 	{"sources", `SELECT count(*) FROM sources WHERE tree_id = ?`},
 	{"repositories", `SELECT count(*) FROM repositories WHERE tree_id = ?`},
-	{"citations", `SELECT count(*) FROM citations WHERE tree_id = ?`},
+	{"citations", `SELECT count(*) FROM citations c WHERE tree_id = ?` + notOnlyPrivate},
 	{"heirlooms", `SELECT count(*) FROM heirlooms WHERE tree_id = ?`},
 	{"custody", `SELECT count(*) FROM heirloom_custody c JOIN heirlooms h ON h.id = c.heirloom_id WHERE h.tree_id = ?`},
-	{"stories", `SELECT count(*) FROM stories WHERE tree_id = ?`},
-	{"story links", `SELECT count(*) FROM story_links l JOIN stories s ON s.id = l.story_id WHERE s.tree_id = ?`},
+	{"stories", `SELECT count(*) FROM stories s WHERE tree_id = ?` + notPrivate},
+	{"story links", `SELECT count(*) FROM story_links l JOIN stories s ON s.id = l.story_id WHERE s.tree_id = ?` + notPrivate},
 }
 
-func (s *Store) treeCounts(ctx context.Context, treeID int64) (map[string]int, error) {
+// The markers below stand in the count queries for what an export leaves
+// out for those who may not see private stories; treeCounts fills them in.
+const (
+	notPrivate     = "/*notPrivate*/"
+	notOnlyPrivate = "/*notOnlyPrivate*/"
+)
+
+// treeCounts counts the records of a tree; with seesPrivate false, as the
+// export of someone who may not see private stories has them: without
+// private stories, their links, and citations that support only them.
+func (s *Store) treeCounts(ctx context.Context, treeID int64, seesPrivate bool) (map[string]int, error) {
 	out := map[string]int{}
+	cond := strings.NewReplacer(notPrivate, "", notOnlyPrivate, "")
+	if !seesPrivate {
+		cond = strings.NewReplacer(notPrivate, ` AND s.privacy <> 'private'`, notOnlyPrivate, ` AND (
+			NOT EXISTS (SELECT 1 FROM citation_links l WHERE l.citation_id = c.id) OR EXISTS (
+			SELECT 1 FROM citation_links l LEFT JOIN stories st ON l.entity_type = 'story' AND st.id = l.entity_id
+			WHERE l.citation_id = c.id AND (l.entity_type <> 'story' OR st.privacy <> 'private')))`)
+	}
 	for _, c := range countQueries {
 		var n int
-		if err := s.DB.QueryRowContext(ctx, c.query, treeID).Scan(&n); err != nil {
+		if err := s.DB.QueryRowContext(ctx, cond.Replace(c.query), treeID).Scan(&n); err != nil {
 			return nil, err
 		}
 		out[c.kind] = n
@@ -59,8 +76,14 @@ func (s *Store) treeCounts(ctx context.Context, treeID int64) (map[string]int, e
 
 // VerifyExport exports the whole tree, imports the file into a throwaway
 // database and compares what arrived with what was there, so a lossy
-// export is noticed before the file is relied on.
+// export is noticed before the file is relied on. A token without the
+// private flag gets ErrNeedsPrivate: its export reduces living people to
+// their names, so the counts would show losses that are none, and the
+// tree's counts would tell it what it may not see.
 func (s *Store) VerifyExport(ctx context.Context, a Actor, version7 bool, appVersion string) (VerifyReport, error) {
+	if a.HidesLiving() {
+		return VerifyReport{}, ErrNeedsPrivate
+	}
 	report := VerifyReport{Version: "5.5.1", Warnings: []gedcom.Warning{}, Dropped: []TagStat{}}
 	if version7 {
 		report.Version = "7.0"
@@ -115,11 +138,11 @@ func (s *Store) VerifyExport(ctx context.Context, a Actor, version7 bool, appVer
 		report.Dropped = append(report.Dropped, t)
 	}
 
-	before, err := s.treeCounts(ctx, a.TreeID)
+	before, err := s.treeCounts(ctx, a.TreeID, a.SeesPrivate())
 	if err != nil {
 		return report, err
 	}
-	after, err := tmp.treeCounts(ctx, treeID)
+	after, err := tmp.treeCounts(ctx, treeID, true)
 	if err != nil {
 		return report, err
 	}

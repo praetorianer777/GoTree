@@ -242,6 +242,31 @@ func TestTreeMembers(t *testing.T) {
 	admin.call("GET", "/api/trees/999/members", nil, http.StatusNotFound, nil)
 }
 
+// Removing a member revokes their tokens for the tree, so adding them
+// back later does not bring a lost or stolen token back to life.
+func TestRemovingAMemberRevokesTheirTokens(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	admin := loggedIn(t, ts)
+	temp := generatedPassword(t)
+	var created store.CreatedUser
+	admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": temp, "treeRole": "editor"}, http.StatusCreated, &created)
+	ada := signInAndChange(t, ts, "ada", temp)
+	tok := bearer(t, ts, createToken(ada, "Laptop", "edit").Token)
+	if status, _ := tok("GET", "/api/persons", nil); status != http.StatusOK {
+		t.Fatalf("token before removal: %d", status)
+	}
+	admin.call("DELETE", fmt.Sprintf("/api/trees/1/members/%d", created.User.ID), nil, http.StatusNoContent, nil)
+	admin.call("POST", "/api/trees/1/members", map[string]any{"username": "ada", "role": "editor"}, http.StatusCreated, nil)
+	if status, body := tok("POST", "/api/persons", map[string]any{"givenNames": "Revived"}); status != http.StatusUnauthorized {
+		t.Errorf("token after removing and re-adding: %d %s", status, body)
+	}
+	var list []store.ServiceToken
+	admin.call("GET", fmt.Sprintf("/api/users/%d/tokens", created.User.ID), nil, http.StatusOK, &list)
+	if len(list) != 1 || list[0].RevokedAt == nil {
+		t.Errorf("tokens after removal %+v", list)
+	}
+}
+
 func TestServiceAccountTokens(t *testing.T) {
 	ts := newServer(t, builtFrontend)
 	admin := loggedIn(t, ts)

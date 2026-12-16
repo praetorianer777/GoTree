@@ -429,6 +429,14 @@ export function ResetPasswordDialog({
           <p role="status" className="font-medium text-green-800 dark:text-green-300">
             {t('users.resetDone', { count: reset.data.revokedTokens })}
           </p>
+          {reset.data.shareLinks + reset.data.calendarFeeds > 0 && (
+            <p>
+              {t('users.resetLeavesSharing', {
+                links: t('users.shareLinkCount', { count: reset.data.shareLinks }),
+                feeds: t('users.calendarFeedCount', { count: reset.data.calendarFeeds }),
+              })}
+            </p>
+          )}
           <OneTimeSecret
             name={nameOf(user)}
             link={reset.data.link}
