@@ -7,6 +7,13 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- A password change that was already running when an administrator reset the account (on the
+  Users page or with `gotree reset-password`) no longer undoes the reset: the change now only
+  succeeds if the password it checked is still the account's password, and otherwise fails with
+  "is not your current password" (#143).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
