@@ -439,6 +439,27 @@ func storyVisible(a Actor) string {
 	return ` AND (st.privacy = 'family' OR ` + a.ownedBy("st.created_by_token") + `)`
 }
 
+// hiddenStories returns which of the stories do not exist for the actor:
+// private stories it may not see, stories about living people hidden from
+// it, and ids of no story in its tree.
+func (s *Store) hiddenStories(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]bool, error) {
+	hidden := map[int64]bool{}
+	if a.SeesPrivate() {
+		return hidden, nil
+	}
+	for _, id := range ids {
+		if _, done := hidden[id]; done {
+			continue
+		}
+		_, err := s.getStory(ctx, q, a, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		hidden[id] = err != nil
+	}
+	return hidden, nil
+}
+
 func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Story, error) {
 	var st Story
 	var place, author sql.NullInt64

@@ -211,9 +211,8 @@ func (s *Server) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// mediaFile serves the original. Content-addressed files never change, so
-// they may be cached for good; range requests let players seek. A linked
-// photo comes from Immich.
+// mediaFile serves the original; range requests let players seek. A linked
+// photo comes from Immich. See privateMediaCache for the caching.
 func (s *Server) mediaFile(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -243,7 +242,8 @@ func (s *Server) mediaFile(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	h := w.Header()
 	h.Set("Content-Type", m.Mime)
-	h.Set("Cache-Control", "private, max-age=31536000, immutable")
+	h.Set("Cache-Control", privateMediaCache)
+	h.Set("ETag", `"`+m.SHA256+`"`)
 	// Only types that cannot run scripts are accepted, but in case a
 	// browser thinks otherwise the file gets no powers. Chrome's PDF
 	// viewer does not run in a sandboxed document, so PDFs skip that.
@@ -259,6 +259,16 @@ func (s *Server) mediaFile(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", disposition, safeFilename(m)))
 	http.ServeContent(w, r, "", parseTime(m.CreatedAt), f)
 }
+
+// privateMediaCache lets the browser keep media but makes it ask the server
+// before every use. The URLs name a media id, not the content, and who may
+// see a photo changes: it is made private, its person turns living, a
+// member is removed, a share link is revoked, or another person signs in
+// at the same browser. Clear-Site-Data on logout does not help there,
+// because browsers ignore it over plain HTTP and it never runs when a
+// session simply expires. A revalidation that still has access costs a
+// 304 without a body.
+const privateMediaCache = "private, no-cache"
 
 func safeFilename(m store.Media) string {
 	name := m.OriginalName
