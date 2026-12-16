@@ -107,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 			// Without the private flag the export reduces living people to
 			// their names.
 			r.With(s.need(store.ScopeExportRead)).Get("/export/gedcom", s.exportGEDCOM)
-			r.With(s.need(store.ScopeExportRead)).Get("/export/verify", s.verifyExport)
+			r.With(s.allow(need(store.ScopeExportRead).withPrivate())).Get("/export/verify", s.verifyExport)
 			s.shareLinkRoutes(r)
 			s.calendarFeedRoutes(r)
 			s.researchRoutes(r)

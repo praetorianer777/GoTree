@@ -89,7 +89,8 @@ A request the token lacks a scope for gets 403. The body names what is missing, 
   no dates, events, notes, other names, citations or portrait. That holds wherever a person appears,
   also in the answers to changes, in face tags, voices and transcript speakers. Their events give
   404, a name search finds them only by the name it shows (not by a nickname or other name), and a
-  GEDCOM export reduces them to their names and leaves out heirlooms;
+  GEDCOM export reduces them to their names and leaves out heirlooms and the media that only they
+  have. The export check (`GET /api/export/verify`) needs the flag;
 - stories about or by a living person do not exist for it either, as on such a share link, except
   the ones it created itself: a companion app keeps seeing what it sent, also about living people;
 - it cannot change what it cannot see of a living person: editing, deleting or setting the portrait

@@ -7,6 +7,14 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- An export that leaves living people out, or keeps only their names, also leaves out their photos
+  and recordings: it now keeps only the media that an exported record points at, so a GEDZIP no
+  longer contains the photo of a living person. The export check no longer shows people who may
+  not see private stories how many there are, nor reports their absence as a loss; API tokens need
+  the private flag for it (#142).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
