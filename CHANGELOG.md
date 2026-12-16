@@ -7,6 +7,14 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- The release workflow builds in a job without write access and publishes from a separate job
+  that runs no third-party code. The checkout no longer keeps the token, npm install scripts are
+  skipped, and nothing is restored from the Actions cache, which CI jobs on `main` can write to.
+  Binaries and the Docker image now get a build provenance attestation; the README shows how to
+  check one with `gh attestation verify` (#161).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
