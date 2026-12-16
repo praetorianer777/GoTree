@@ -9289,7 +9289,7 @@
           "Users"
         ],
         "summary": "Remove a member",
-        "description": "The member's API tokens for the tree stop working. The last owner stays (409). For owners of the tree and instance administrators; other members get 403, non-members 404. Only with a session cookie; a bearer token gets 403.",
+        "description": "Revokes the member's API tokens for the tree, so adding them back does not revive them. The last owner stays (409). For owners of the tree and instance administrators; other members get 403, non-members 404. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -13728,6 +13728,14 @@
           "revokedTokens": {
             "type": "integer",
             "description": "How many of the person's API tokens the reset revoked."
+          },
+          "shareLinks": {
+            "type": "integer",
+            "description": "How many share links the person created that still work. A reset leaves them alone; owners withdraw them under Sharing."
+          },
+          "calendarFeeds": {
+            "type": "integer",
+            "description": "How many calendar feeds the person created that still work. A reset leaves them alone; owners withdraw them under Sharing."
           }
         }
       },

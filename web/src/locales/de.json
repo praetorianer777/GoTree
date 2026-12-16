@@ -1615,7 +1615,12 @@
     "personTokensIntro": "Tokens, die {{name}} für Skripte und Apps erstellt hat. Neue kann nur die Person selbst erstellen; du kannst sie widerrufen. Ein Zurücksetzen des Passworts widerruft alle.",
     "noTokens": "Keine API-Tokens.",
     "resetDone_one": "Das Passwort wurde zurückgesetzt und {{count}} API-Token widerrufen.",
-    "resetDone_other": "Das Passwort wurde zurückgesetzt und {{count}} API-Tokens widerrufen."
+    "resetDone_other": "Das Passwort wurde zurückgesetzt und {{count}} API-Tokens widerrufen.",
+    "resetLeavesSharing": "Diese Person hat {{links}} und {{feeds}} erstellt, die weiterhin funktionieren. Das Zurücksetzen lässt sie bestehen, weil Verwandte sie nutzen könnten; prüfe sie auf der Seite „Teilen“ und zieh alle zurück, die nicht mehr funktionieren sollen.",
+    "shareLinkCount_one": "{{count}} Freigabelink",
+    "shareLinkCount_other": "{{count}} Freigabelinks",
+    "calendarFeedCount_one": "{{count}} Kalenderadresse",
+    "calendarFeedCount_other": "{{count}} Kalenderadressen"
   },
   "serverError": {
     "required": "ist erforderlich",

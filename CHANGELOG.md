@@ -7,6 +7,15 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Removing someone from a tree now revokes their API tokens for that tree (each revocation is in
+  the change log). Before, the tokens only stopped working while the person was not a member, and
+  adding them back made the old tokens work again with their old permissions (#145).
+- An administrator's password reset now says how many share links and calendar addresses the
+  person created that still work. The reset leaves them alone, since relatives use them; they can
+  be withdrawn under Sharing (#145).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

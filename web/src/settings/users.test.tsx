@@ -408,6 +408,18 @@ describe('people & access', () => {
     expect(within(dialog).getByLabelText('Temporary password')).toHaveValue('temporary-12')
   })
 
+  it('tells the admin which share links and calendar addresses a reset leaves working', async () => {
+    mockApi({
+      ...routes,
+      'POST /api/users/2/password': () => [200, { revokedTokens: 0, shareLinks: 2, calendarFeeds: 1 }],
+    })
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Reset password' }))
+    const dialog = screen.getByRole('dialog', { name: 'Reset the password of tom' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Reset password/ }))
+    expect(await within(dialog).findByText(/They created 2 share links and 1 calendar address that still work/)).toBeInTheDocument()
+  })
+
   it("shows a person's API tokens and revokes one", async () => {
     let revoked = false
     const personal = {
