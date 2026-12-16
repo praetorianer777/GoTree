@@ -37,6 +37,7 @@ type Server struct {
 	tokenThrottle *loginThrottle
 	immichOnce    sync.Once
 	immichCache   *immichState
+	heavy         chan struct{}
 }
 
 // Handler builds the complete HTTP handler.
@@ -48,6 +49,9 @@ func (s *Server) Handler() http.Handler {
 	// does not lock its owner out of the browser.
 	if s.tokenThrottle == nil {
 		s.tokenThrottle = newLoginThrottle()
+	}
+	if s.heavy == nil {
+		s.heavy = make(chan struct{}, 1)
 	}
 
 	r := chi.NewRouter()
