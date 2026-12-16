@@ -2,7 +2,12 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -136,7 +141,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	u, err := s.Store.Authenticate(r.Context(), in.Username, in.Password)
 	switch {
 	case errors.Is(err, store.ErrBadCredentials):
-		s.Log.Warn("failed login", "user", in.Username, "ip", ip)
+		s.Log.Warn("failed login", s.attemptedUser(r.Context(), in.Username), "ip", ip)
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	case errors.Is(err, store.ErrAccountDisabled):
@@ -160,6 +165,29 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// unknownUserKey keys the fingerprints of unknown usernames in the log. It
+// is random per process so the log cannot be searched for guessed names,
+// yet repeated attempts with one name still look alike.
+var unknownUserKey = func() []byte {
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		panic(err)
+	}
+	return k
+}()
+
+// attemptedUser is how a failed login names its username in the log: as
+// typed if it is an account, otherwise only as a fingerprint, because
+// people type their password into the username field.
+func (s *Server) attemptedUser(ctx context.Context, username string) slog.Attr {
+	if u, err := s.Store.UserByUsername(ctx, username); err == nil {
+		return slog.String("user", u.Username)
+	}
+	mac := hmac.New(sha256.New, unknownUserKey)
+	mac.Write([]byte(username))
+	return slog.String("unknownUser", hex.EncodeToString(mac.Sum(nil))[:12])
+}
+
 func tooManyAttempts(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "900")
 	writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
@@ -173,8 +201,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, s.cookie(r, "", -1))
-	// Media is served "private, immutable"; without this the next person at
-	// a shared computer could still open it from the browser cache.
+	// Media is revalidated before every use anyway (privateMediaCache);
+	// this also drops the copies themselves where the browser honours it,
+	// which is only in a secure context.
 	w.Header().Set("Clear-Site-Data", `"cache"`)
 	w.WriteHeader(http.StatusNoContent)
 }

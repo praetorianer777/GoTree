@@ -650,6 +650,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -706,6 +707,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -778,6 +780,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -803,6 +806,7 @@
           "Quality"
         ],
         "summary": "Apply date normalisations",
+        "description": "Without the private flag, a change to an event of a living person refuses the whole request with 403 `\"missingScopes\": [\"private\"]`, whether or not its raw date matches.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1280,6 +1284,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -1296,8 +1301,15 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
-        }
+        },
+        "description": "Exports the tree, imports the result into a scratch database and compares the counts. Owners and editors only (403 for viewers), as it re-imports the whole tree; one check or import runs at a time (503)."
       }
     },
     "/api/families": {
@@ -2139,7 +2151,7 @@
           "Immich"
         ],
         "summary": "Set the Immich address and API key",
-        "description": "Owner of the tree or instance admin, with a session cookie only (a bearer token gets 403). The address must be http or https; a trailing `/api` is dropped. An empty `apiKey` keeps the stored key, but only for the same address. Surrounding whitespace in the key is ignored, so it can come straight from a file:\n\n```sh\njq -n --arg url http://immich:2283 --rawfile key immich.key '{url: $url, apiKey: $key}' |\n  curl -fsS -b cookies.txt -X PUT -H 'Content-Type: application/json' --data-binary @- \"$GOTREE/api/immich/settings\"\n```",
+        "description": "Owner of the tree or instance admin, with a session cookie only (a bearer token gets 403). Only instance admins may set or change the address; an owner who is not one may only replace the key for the stored address, and otherwise gets 403 with a `url` field error. The address must be http or https; a trailing `/api` is dropped. An empty `apiKey` keeps the stored key, but only for the same address. Surrounding whitespace in the key is ignored, so it can come straight from a file:\n\n```sh\njq -n --arg url http://immich:2283 --rawfile key immich.key '{url: $url, apiKey: $key}' |\n  curl -fsS -b cookies.txt -X PUT -H 'Content-Type: application/json' --data-binary @- \"$GOTREE/api/immich/settings\"\n```",
         "security": [
           {
             "cookieAuth": []
@@ -2360,7 +2372,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -2432,6 +2444,9 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
         },
         "requestBody": {
@@ -2474,7 +2489,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -2546,6 +2561,9 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
         },
         "requestBody": {
@@ -4418,6 +4436,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4493,6 +4512,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "Unlinked"
@@ -8398,7 +8418,7 @@
           "Users"
         ],
         "summary": "Create an account",
-        "description": "A person with a temporary password or an invitation link, or a service account. Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "A person with a temporary password or an invitation link, or a service account. Creating an administrator also takes `currentPassword`. Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -8490,7 +8510,7 @@
           "Users"
         ],
         "summary": "Change an account",
-        "description": "Display name, instance role, disabled. The last active administrator cannot be demoted or disabled, nor can you disable yourself (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "Display name, instance role, disabled. Making someone an administrator also takes `currentPassword`. The only active owner of a tree cannot be disabled (409). The last active administrator cannot be demoted or disabled, nor can you disable yourself (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -8707,7 +8727,7 @@
           "Users"
         ],
         "summary": "Create an API token for a service account",
-        "description": "The response includes `token`, shown only this once. The token acts with at most the account's role in the tree. Only for service accounts (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
+        "description": "The response includes `token`, shown only this once. Takes the calling administrator's `currentPassword`. The token acts with at most the account's role in the tree. Only for service accounts (409). Instance administrators only. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -9316,7 +9336,7 @@
           "Users"
         ],
         "summary": "Remove a member",
-        "description": "The member's API tokens for the tree stop working. The last owner stays (409). For owners of the tree and instance administrators; other members get 403, non-members 404. Only with a session cookie; a bearer token gets 403.",
+        "description": "Revokes the member's API tokens for the tree, so adding them back does not revive them. The last owner stays (409). For owners of the tree and instance administrators; other members get 403, non-members 404. Only with a session cookie; a bearer token gets 403.",
         "security": [
           {
             "cookieAuth": []
@@ -9447,6 +9467,23 @@
       },
       "Conflict": {
         "description": "Conflict, e.g. still in use or already applied.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Busy": {
+        "description": "Another import or export check is running; one runs at a time. Try again after the seconds in `Retry-After`.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -10975,6 +11012,10 @@
           "canManage": {
             "type": "boolean",
             "description": "Whether the caller may change the settings."
+          },
+          "canChangeUrl": {
+            "type": "boolean",
+            "description": "Whether the caller may change the address: instance admins only."
           },
           "url": {
             "type": "string",
@@ -13707,6 +13748,10 @@
               "viewer"
             ],
             "description": "Make the account a member of the caller's current tree. A service account cannot be owner."
+          },
+          "currentPassword": {
+            "type": "string",
+            "description": "The calling administrator's own password; required when `role` is `admin` (422 if wrong, throttled like login)."
           }
         }
       },
@@ -13738,6 +13783,10 @@
           "disabled": {
             "type": "boolean",
             "description": "Disabling ends the account's sessions; its API tokens fail until it is enabled again."
+          },
+          "currentPassword": {
+            "type": "string",
+            "description": "The calling administrator's own password; required to make someone an administrator (422 if wrong, throttled like login)."
           }
         }
       },
@@ -13763,6 +13812,14 @@
           "revokedTokens": {
             "type": "integer",
             "description": "How many of the person's API tokens the reset revoked."
+          },
+          "shareLinks": {
+            "type": "integer",
+            "description": "How many share links the person created that still work. A reset leaves them alone; owners withdraw them under Sharing."
+          },
+          "calendarFeeds": {
+            "type": "integer",
+            "description": "How many calendar feeds the person created that still work. A reset leaves them alone; owners withdraw them under Sharing."
           }
         }
       },
@@ -13781,6 +13838,10 @@
                 "type": "integer",
                 "format": "int64",
                 "description": "A tree the service account is a member of."
+              },
+              "currentPassword": {
+                "type": "string",
+                "description": "The calling administrator's own password, as for `POST /api/tokens` (422 if wrong, throttled like login)."
               }
             }
           }

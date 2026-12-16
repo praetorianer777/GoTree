@@ -439,6 +439,27 @@ func storyVisible(a Actor) string {
 	return ` AND (st.privacy = 'family' OR ` + a.ownedBy("st.created_by_token") + `)`
 }
 
+// hiddenStories returns which of the stories do not exist for the actor:
+// private stories it may not see, stories about living people hidden from
+// it, and ids of no story in its tree.
+func (s *Store) hiddenStories(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]bool, error) {
+	hidden := map[int64]bool{}
+	if a.SeesPrivate() {
+		return hidden, nil
+	}
+	for _, id := range ids {
+		if _, done := hidden[id]; done {
+			continue
+		}
+		_, err := s.getStory(ctx, q, a, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		hidden[id] = err != nil
+	}
+	return hidden, nil
+}
+
 func (s *Store) getStory(ctx context.Context, q queryer, a Actor, id int64) (Story, error) {
 	var st Story
 	var place, author sql.NullInt64
@@ -688,8 +709,8 @@ type DayStory struct {
 }
 
 // storiesOnDay lists stories dated exactly to month and day that the actor
-// may see and for which show accepts every linked person and the author.
-func (s *Store) storiesOnDay(ctx context.Context, a Actor, month, day int, show func(int64) bool) ([]DayStory, error) {
+// may see and that shown accepts, given whom they are about and the author.
+func (s *Store) storiesOnDay(ctx context.Context, a Actor, month, day int, shown func([]StoryLink, sql.NullInt64) bool) ([]DayStory, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT st.id, st.title, st.date_sort / 10000, st.kind, st.author_person_id FROM stories st
 		WHERE st.tree_id = ? AND st.date_exact = 1 AND st.date_sort % 10000 = ?`+storyVisible(a)+`
@@ -723,7 +744,7 @@ func (s *Store) storiesOnDay(ctx context.Context, a Actor, month, day int, show 
 	}
 	out := []DayStory{}
 	for i, d := range list {
-		if storyShown(links[d.ID], authors[i], show) {
+		if shown(links[d.ID], authors[i]) {
 			out = append(out, d)
 		}
 	}
@@ -753,7 +774,7 @@ func hidesStory(a Actor, links []StoryLink, author *PersonRef) bool {
 }
 
 // storyShown reports whether show accepts everyone a story is about and
-// its author.
+// its author. A story about nobody passes.
 func storyShown(links []StoryLink, author sql.NullInt64, show func(int64) bool) bool {
 	if author.Valid && !show(author.Int64) {
 		return false
@@ -766,4 +787,18 @@ func storyShown(links []StoryLink, author sql.NullInt64, show func(int64) bool) 
 		}
 	}
 	return true
+}
+
+// storyAboutAnyone reports whether a story names an author or anyone it is
+// about.
+func storyAboutAnyone(links []StoryLink, author sql.NullInt64) bool {
+	if author.Valid {
+		return true
+	}
+	for _, l := range links {
+		if len(l.Persons) > 0 {
+			return true
+		}
+	}
+	return false
 }

@@ -1391,7 +1391,9 @@
       "removeTitle": "Immich entfernen",
       "removeConfirm": "Immich-Adresse und Schlüssel vergessen? Verknüpfungen mit Immich-Personen und die aus Immich hinzugefügten Fotos bleiben, verknüpfte Fotos lassen sich aber erst wieder zeigen, wenn Immich wieder eingerichtet ist; Kopien in GoTree bleiben sichtbar.",
       "configuredReadOnly": "Immich ist für diesen Stammbaum eingerichtet. Nur der Eigentümer des Stammbaums oder ein Administrator kann Adresse und Schlüssel ändern.",
-      "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten."
+      "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten.",
+      "urlAdminOnly": "Nur ein Administrator kann die Adresse ändern, weil GoTree Anfragen an sie schickt.",
+      "notConfiguredOwner": "Immich ist für diesen Stammbaum nicht eingerichtet. Bitte einen Administrator, die Adresse einzutragen; danach kannst du den Schlüssel hier verwalten."
     },
     "person": {
       "title": "Fotos in Immich",
@@ -1615,10 +1617,16 @@
     "tokensNeedTree": "Füge das Konto zuerst einem Stammbaum hinzu; ein Token gilt in einem Stammbaum.",
     "tokenNameHint": "Wo es genutzt wird, z. B. „Handy“. Änderungen damit zeigen das Konto und diesen Namen.",
     "tokenTree": "Stammbaum",
+    "yourPasswordHint": "GoTree fragt noch einmal nach deinem Passwort, damit niemand diesen Schritt allein mit deiner offenen Sitzung ausführen kann.",
     "personTokensIntro": "Tokens, die {{name}} für Skripte und Apps erstellt hat. Neue kann nur die Person selbst erstellen; du kannst sie widerrufen. Ein Zurücksetzen des Passworts widerruft alle.",
     "noTokens": "Keine API-Tokens.",
     "resetDone_one": "Das Passwort wurde zurückgesetzt und {{count}} API-Token widerrufen.",
-    "resetDone_other": "Das Passwort wurde zurückgesetzt und {{count}} API-Tokens widerrufen."
+    "resetDone_other": "Das Passwort wurde zurückgesetzt und {{count}} API-Tokens widerrufen.",
+    "resetLeavesSharing": "Diese Person hat {{links}} und {{feeds}} erstellt, die weiterhin funktionieren. Das Zurücksetzen lässt sie bestehen, weil Verwandte sie nutzen könnten; prüfe sie auf der Seite „Teilen“ und zieh alle zurück, die nicht mehr funktionieren sollen.",
+    "shareLinkCount_one": "{{count}} Freigabelink",
+    "shareLinkCount_other": "{{count}} Freigabelinks",
+    "calendarFeedCount_one": "{{count}} Kalenderadresse",
+    "calendarFeedCount_other": "{{count}} Kalenderadressen"
   },
   "serverError": {
     "required": "ist erforderlich",

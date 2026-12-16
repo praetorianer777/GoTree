@@ -44,16 +44,33 @@ func (s *Server) getUser(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// newUser creates an account; creating an administrator also takes the
+// password of the admin who does it.
+type newUser struct {
+	store.NewUserInput
+	CurrentPassword string `json:"currentPassword"`
+}
+
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
-	var in store.NewUserInput
+	var in newUser
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := s.Store.CreateUser(r.Context(), actorFrom(r), in)
+	if in.Role == store.UserRoleAdmin && !s.confirmPassword(w, r, in.CurrentPassword) {
+		return
+	}
+	out, err := s.Store.CreateUser(r.Context(), actorFrom(r), in.NewUserInput)
 	if err == nil {
 		s.Log.Info("user created", "by", sessionFrom(r.Context()).User.Username, "user", out.User.Username, "kind", out.User.Kind)
 	}
 	s.respond(w, http.StatusCreated, out, err)
+}
+
+// userPatch changes an account; making it an administrator also takes the
+// password of the admin who does it.
+type userPatch struct {
+	store.UserPatch
+	CurrentPassword string `json:"currentPassword"`
 }
 
 func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
@@ -61,11 +78,21 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var p store.UserPatch
+	var p userPatch
 	if !decode(w, r, &p) {
 		return
 	}
-	u, err := s.Store.UpdateUser(r.Context(), actorFrom(r), id, p)
+	if p.Role != nil && *p.Role == store.UserRoleAdmin {
+		before, err := s.Store.GetUser(r.Context(), id)
+		if err != nil {
+			writeStoreError(w, s.Log, err)
+			return
+		}
+		if before.Role != store.UserRoleAdmin && !s.confirmPassword(w, r, p.CurrentPassword) {
+			return
+		}
+	}
+	u, err := s.Store.UpdateUser(r.Context(), actorFrom(r), id, p.UserPatch)
 	s.respond(w, http.StatusOK, u, err)
 }
 
@@ -106,16 +133,26 @@ func (s *Server) listServiceTokens(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// newServiceToken is a service account's token request with the admin's
+// password, for the same reason as newAPIToken.
+type newServiceToken struct {
+	store.ServiceTokenInput
+	CurrentPassword string `json:"currentPassword"`
+}
+
 func (s *Server) createServiceToken(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	var in store.ServiceTokenInput
+	var in newServiceToken
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := s.Store.CreateServiceToken(r.Context(), actorFrom(r), id, in)
+	if !s.confirmPassword(w, r, in.CurrentPassword) {
+		return
+	}
+	t, err := s.Store.CreateServiceToken(r.Context(), actorFrom(r), id, in.ServiceTokenInput)
 	if err == nil {
 		s.Log.Info("service token created", "by", sessionFrom(r.Context()).User.Username, "account", id, "token", t.Name, "scopes", t.Scopes.String(), "private", t.Private)
 	}

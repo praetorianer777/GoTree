@@ -279,6 +279,26 @@ describe('people & access', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('a tree needs an owner')
   })
 
+  it('asks for the password when the new account is an administrator', async () => {
+    let sent: unknown
+    mockApi({
+      ...routes,
+      'POST /api/users': (body) => {
+        sent = body
+        return [201, { user: { ...base, id: 4, username: 'mia', role: 'admin' }, link: { token: 't', purpose: 'invite', expiresAt: '' } }]
+      },
+    })
+    renderApp('/settings/people')
+    fireEvent.click(await screen.findByRole('button', { name: '+ Invite someone' }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite someone' })
+    fireEvent.change(within(dialog).getByLabelText(/^Username/), { target: { value: 'mia' } })
+    expect(within(dialog).queryByLabelText(/^Your password/)).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('checkbox'))
+    fireEvent.change(within(dialog).getByLabelText(/^Your password/), { target: { value: 'my-own-password' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Create invitation/ }))
+    await waitFor(() => expect(sent).toMatchObject({ role: 'admin', currentPassword: 'my-own-password' }))
+  })
+
   it('invites someone with access to the tree and shows the link once', async () => {
     let sent: unknown
     mockApi({
@@ -382,8 +402,22 @@ describe('people & access', () => {
     renderApp('/settings/people')
     fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Make administrator' }))
     const dialog = screen.getByRole('dialog', { name: 'Make administrator' })
+    fireEvent.change(within(dialog).getByLabelText(/^Your password/), { target: { value: 'my-own-password' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Make administrator' }))
-    await waitFor(() => expect(patched).toEqual({ role: 'admin' }))
+    await waitFor(() => expect(patched).toEqual({ role: 'admin', currentPassword: 'my-own-password' }))
+  })
+
+  it('asks for the password again before making someone an administrator', async () => {
+    mockApi({
+      ...routes,
+      'PATCH /api/users/2': [422, { error: 'invalid input', fields: { currentPassword: 'is not your current password' } }],
+    })
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Make administrator' }))
+    const dialog = screen.getByRole('dialog', { name: 'Make administrator' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make administrator' }))
+    expect(await within(dialog).findByText('is not your current password')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('resets a password with a temporary one and shows it once', async () => {
@@ -406,6 +440,18 @@ describe('people & access', () => {
     await waitFor(() => expect(sent).toEqual({ password: 'temporary-12' }))
     expect(await within(dialog).findByText('The password was reset and 1 API token revoked.')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Temporary password')).toHaveValue('temporary-12')
+  })
+
+  it('tells the admin which share links and calendar addresses a reset leaves working', async () => {
+    mockApi({
+      ...routes,
+      'POST /api/users/2/password': () => [200, { revokedTokens: 0, shareLinks: 2, calendarFeeds: 1 }],
+    })
+    renderApp('/settings/people')
+    fireEvent.click(within(await openMenu('Tom Example')).getByRole('menuitem', { name: 'Reset password' }))
+    const dialog = screen.getByRole('dialog', { name: 'Reset the password of tom' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Reset password/ }))
+    expect(await within(dialog).findByText(/They created 2 share links and 1 calendar address that still work/)).toBeInTheDocument()
   })
 
   it("shows a person's API tokens and revokes one", async () => {
@@ -567,9 +613,10 @@ describe('service accounts', () => {
     dialog = await screen.findByRole('dialog', { name: 'API tokens of scanner' })
     expect(within(dialog).queryByLabelText('Edit everything')).not.toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Phone' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Your password/), { target: { value: 'my-own-password' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /Create token/ }))
     expect(await within(dialog).findByLabelText('API token')).toHaveValue('gotree_svc')
-    expect(sent).toEqual({ ...presets.read, name: 'Phone', expiresOn: '', treeId: 1 })
+    expect(sent).toEqual({ ...presets.read, name: 'Phone', expiresOn: '', treeId: 1, currentPassword: 'my-own-password' })
   })
 })
 

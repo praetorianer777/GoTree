@@ -102,3 +102,17 @@ func readZip(t *testing.T, f *zip.File) []byte {
 	}
 	return b
 }
+
+// The snapshot holds password hashes and the Immich key, so it is written
+// to the data directory's temp dir, not the system's.
+func TestBackupSnapshotStaysInTheDataDir(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	testServers[ts].Store.TempDir = filepath.Join(t.TempDir(), "missing")
+	if status, _ := c.do("GET", "/api/backup", nil); status != http.StatusInternalServerError {
+		t.Errorf("backup without its temp dir: %d", status)
+	}
+	if status, _ := c.do("GET", "/api/export/verify", nil); status != http.StatusInternalServerError {
+		t.Errorf("export check without its temp dir: %d", status)
+	}
+}

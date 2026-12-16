@@ -107,6 +107,9 @@ admin has to choose a new password right after signing in for the first time, so
 environment stops working; remove it from the environment afterwards. It is only read while there
 is no account yet.
 
+A sign-in lasts 30 days from the last visit, and at most 90 days from when it started; then GoTree
+asks for the password again.
+
 Failed logins are throttled: 10 failures within 15 minutes from one client address (for IPv6, one
 /64 network) block further attempts from there for the rest of that window, and 30 failures for one
 username from all addresses together block that username, except from addresses where it signed in
@@ -157,11 +160,16 @@ one, or a reset link valid 72 hours, which also stops the old password), see and
 API tokens, make or remove administrators, disable and enable accounts, remove them from the tree
 and delete them. Until a user replaces a temporary password, they can do nothing else, and a
 temporary password stops working after 72 hours. Resetting a password signs the person out
-everywhere and revokes their API tokens. A disabled account is signed out everywhere and its API
+everywhere and revokes their API tokens; their share links and calendar addresses keep working,
+because relatives use them, and the reset says how many there are so they can be checked under
+Sharing. Removing someone from a tree revokes their API tokens for it. A disabled account is signed out everywhere and its API
 tokens stop working until it is enabled again. GoTree sends no e-mail: pass the link on yourself.
-The last active administrator cannot be demoted, disabled or deleted, nobody can disable or delete
-themselves, a tree always keeps an owner, and an account that is the last owner of a tree cannot be
-deleted until the tree has another owner.
+Creating an administrator, making someone one and creating a service account's token ask for the
+administrator's own password again, as creating your own API token does. The last active
+administrator cannot be demoted, disabled or deleted, nobody can disable or delete
+themselves, and a tree always keeps an owner who can sign in: a disabled owner does not count,
+and the only active owner of a tree cannot be demoted, removed, disabled or deleted until the tree
+has another one.
 
 Tree owners who are not administrators see the members of their tree in the same list, change
 their roles and remove them from the tree, and **add an existing account** by its username; only
@@ -225,8 +233,9 @@ else GoTree shows comes from your own server.
 
 GoTree can show the photos of a person from your own [Immich](https://immich.app) and add the ones
 you choose, with Immich's face boxes as face tags. Added photos stay in Immich and are linked, not
-copied, unless you ask GoTree to keep a copy; backups contain only their details. Set the address and a read-only API key
-under **Settings → Apps & integrations**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
+copied, unless you ask GoTree to keep a copy; backups contain only their details. An administrator
+sets the address and a read-only API key under **Settings → Apps & integrations** (tree owners may
+replace the key, not the address); [docs/immich.md](docs/immich.md) lists the key permissions and shows
 how to set the key from a file with curl.
 
 ### Backup and restore
@@ -235,7 +244,9 @@ Everything lives in the data directory: the database `gotree.db` and `media/` wi
 files. Administrators can download both as one zip under **Settings → Backup**; the
 database in it is a consistent snapshot taken while GoTree keeps running. Copying the data
 directory works too, but only while GoTree is stopped, since the database may have changes in
-its `-wal` file that a copy taken mid-write would miss.
+its `-wal` file that a copy taken mid-write would miss. `tmp/` and `media/tmp/` hold working
+copies (backup snapshots, uploads and imports in progress); they need no backup and are emptied
+whenever GoTree starts.
 
 To restore, stop GoTree, unzip the backup into an empty data directory (so that `gotree.db` and
 `media/` sit directly in it) and start GoTree again. Thumbnails are not in the backup; they are

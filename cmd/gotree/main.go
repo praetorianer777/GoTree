@@ -62,6 +62,21 @@ func runCommand(name string, args []string) int {
 	}
 }
 
+// clearTemp removes the database copies and partial uploads that a crash
+// or restart left behind, and creates an empty, owner-only temp directory.
+func clearTemp(cfg config.Config, files media.Files) error {
+	if err := files.ClearTemp(); err != nil {
+		return fmt.Errorf("clear media temp dir: %w", err)
+	}
+	if err := os.RemoveAll(cfg.TempDir()); err != nil {
+		return fmt.Errorf("clear temp dir: %w", err)
+	}
+	if err := os.Mkdir(cfg.TempDir(), 0o700); err != nil {
+		return fmt.Errorf("create temp dir: %w", err)
+	}
+	return nil
+}
+
 func run(log *slog.Logger) error {
 	cfg, err := config.FromOS()
 	if err != nil {
@@ -80,7 +95,12 @@ func run(log *slog.Logger) error {
 	}
 	defer conn.Close()
 
+	files := media.Files{Root: cfg.MediaDir()}
+	if err := clearTemp(cfg, files); err != nil {
+		return err
+	}
 	st := store.New(conn)
+	st.TempDir = cfg.TempDir()
 	if err := bootstrapAdmin(ctx, st, cfg, log); err != nil {
 		return err
 	}
@@ -99,7 +119,7 @@ func run(log *slog.Logger) error {
 		Addr: cfg.ListenAddr,
 		Handler: (&api.Server{
 			Store:          st,
-			Files:          media.Files{Root: cfg.MediaDir()},
+			Files:          files,
 			MaxUpload:      int64(cfg.MaxUploadMB) << 20,
 			Version:        version,
 			Frontend:       web.Dist(),

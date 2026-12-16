@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -120,5 +121,64 @@ func TestAdminResetRevokesTokensAndSeesThem(t *testing.T) {
 	admin.call("GET", path+"/tokens", nil, http.StatusOK, &list)
 	if len(list) != 1 || list[0].RevokedAt == nil {
 		t.Errorf("after the reset %+v", list)
+	}
+}
+
+// A reset leaves the person's share links and calendar addresses working,
+// since relatives use them, but tells the admin they exist.
+func TestAdminResetReportsSharingThatStillWorks(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	admin := loggedIn(t, ts)
+	var created store.CreatedUser
+	temp := generatedPassword(t)
+	admin.call("POST", "/api/users", map[string]any{"username": "olga", "password": temp, "treeRole": "owner"}, http.StatusCreated, &created)
+	olga := signInAndChange(t, ts, "olga", temp)
+	var withdrawn store.ShareLink
+	olga.call("POST", "/api/share-links", map[string]any{"label": "Cousins", "scope": "tree", "privacy": "living_names", "expiresOn": ""}, http.StatusCreated, nil)
+	olga.call("POST", "/api/share-links", map[string]any{"label": "Old", "scope": "tree", "privacy": "deceased", "expiresOn": ""}, http.StatusCreated, &withdrawn)
+	olga.call("DELETE", fmt.Sprintf("/api/share-links/%d", withdrawn.ID), nil, http.StatusNoContent, nil)
+	olga.call("POST", "/api/calendar-feeds", map[string]any{"label": "Phone", "includeLiving": true}, http.StatusCreated, nil)
+	admin.call("POST", "/api/share-links", map[string]any{"label": "Admin's", "scope": "tree", "privacy": "deceased", "expiresOn": ""}, http.StatusCreated, nil)
+
+	var reset store.ResetResult
+	admin.call("POST", fmt.Sprintf("/api/users/%d/password", created.User.ID), map[string]any{"link": true}, http.StatusOK, &reset)
+	if reset.ShareLinks != 1 || reset.CalendarFeeds != 1 {
+		t.Errorf("reset %+v, want 1 share link and 1 calendar feed", reset)
+	}
+}
+
+// Someone holding a session and the password keeps changing it; an admin
+// reset in between must not be undone by a change that was already running.
+func TestPasswordChangeInFlightDoesNotUndoAReset(t *testing.T) {
+	for run := 0; run < 3; run++ {
+		ts := newServer(t, builtFrontend)
+		admin := loggedIn(t, ts)
+		temp := generatedPassword(t)
+		var created store.CreatedUser
+		admin.call("POST", "/api/users", map[string]any{"username": "ada", "password": temp, "treeRole": "editor"}, http.StatusCreated, &created)
+		ada := signInAndChange(t, ts, "ada", temp)
+		var stop atomic.Bool
+		var last atomic.Value
+		last.Store(ada.password)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			cur := ada.password
+			for i := 0; !stop.Load(); i++ {
+				next := fmt.Sprintf("attacker-pass-%d", i)
+				if status, _ := ada.do("POST", "/api/account/password", map[string]string{"currentPassword": cur, "newPassword": next}); status != http.StatusNoContent {
+					return
+				}
+				cur = next
+				last.Store(cur)
+			}
+		}()
+		time.Sleep(300 * time.Millisecond)
+		admin.call("POST", fmt.Sprintf("/api/users/%d/password", created.User.ID), map[string]any{"link": true}, http.StatusOK, nil)
+		stop.Store(true)
+		<-done
+		if status, _ := newClient(t, ts).do("POST", "/api/auth/login", map[string]string{"username": "ada", "password": last.Load().(string)}); status == http.StatusNoContent {
+			t.Fatalf("run %d: the password changed during the reset still signs in", run)
+		}
 	}
 }

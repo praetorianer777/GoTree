@@ -39,6 +39,12 @@ func (c Config) MediaDir() string {
 	return filepath.Join(c.DataDir, "media")
 }
 
+// TempDir holds working copies of the database inside DataDir. Nothing in
+// it outlives a request, so it is emptied at startup.
+func (c Config) TempDir() string {
+	return filepath.Join(c.DataDir, "tmp")
+}
+
 // DBPath is the location of the SQLite database inside DataDir.
 func (c Config) DBPath() string {
 	return filepath.Join(c.DataDir, "gotree.db")
