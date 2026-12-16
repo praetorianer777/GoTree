@@ -269,3 +269,128 @@ func TestVerifyExport(t *testing.T) {
 		}
 	}
 }
+
+// Issue #142: an export that leaves living people out, or keeps only their
+// names, also leaves out their photos.
+func TestExportLeavesOutLivingPeoplesMedia(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	old := mustPerson(t, s, a, "Old", "Weber")
+	if _, err := s.CreateEvent(ctx, a, EventInput{PersonID: &old.ID, Type: "DEAT", Date: "1920"}); err != nil {
+		t.Fatal(err)
+	}
+	young, err := s.CreatePerson(ctx, a, PersonInput{GivenNames: "Young", Surname: "Weber", IsLiving: ptr(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPhoto, _, err := s.CreateMedia(ctx, a, newMedia(0), &MediaLinkInput{EntityType: "person", EntityID: old.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	youngPhoto, _, err := s.CreateMedia(ctx, a, newMedia(1), &MediaLinkInput{EntityType: "person", EntityID: young.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for privacy, want := range map[string][]string{
+		PrivacyAll:            {oldPhoto.SHA256, youngPhoto.SHA256},
+		PrivacyExcludeLiving:  {oldPhoto.SHA256},
+		PrivacyLivingNameOnly: {oldPhoto.SHA256},
+	} {
+		ex, err := s.ExportGEDCOM(ctx, a, ExportOptions{Version7: true, WithMedia: true, Privacy: privacy})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, m := range ex.Media {
+			got = append(got, strings.TrimSuffix(strings.TrimPrefix(m.Path, "media/"), ".jpg"))
+		}
+		sort.Strings(got)
+		sort.Strings(want)
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: media files %v, want %v", privacy, got, want)
+		}
+		if ex.Counts["media"] != len(want) {
+			t.Errorf("%s: %d media records, want %d", privacy, ex.Counts["media"], len(want))
+		}
+	}
+}
+
+// Issue #142: kept extension tags and shared-event participants that point
+// at a living person do not name them in an export that leaves them out.
+func TestExportPrivacyKeptPointersAndParticipants(t *testing.T) {
+	doc, err := gedcom.Parse([]byte(`0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Old /Weber/
+1 DEAT
+2 DATE 1920
+1 BAPM
+2 DATE 1850
+2 ASSO @I2@
+3 ROLE GODP
+1 _GODP @I2@
+0 @I2@ INDI
+1 NAME Young /Living/
+1 BIRT
+2 DATE 1990
+0 TRLR
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newStore(t)
+	a := setup(t, s)
+	if _, err := s.ImportGEDCOM(ctx, a, doc, ImportIntoEmpty); err != nil {
+		t.Fatal(err)
+	}
+	young := personXref(findPerson(t, s, a, "Young").ID)
+	for _, v7 := range []bool{false, true} {
+		all := exportText(t, s, a, ExportOptions{Version7: v7, Privacy: PrivacyAll})
+		if !strings.Contains(all, "1 _GODP @"+young+"@") || !strings.Contains(all, "ASSO @"+young+"@") {
+			t.Fatalf("v7=%v: the full export should keep both pointers:\n%s", v7, all)
+		}
+		if out := exportText(t, s, a, ExportOptions{Version7: v7, Privacy: PrivacyExcludeLiving}); strings.Contains(out, "@"+young+"@") {
+			t.Errorf("v7=%v: exclude-living export points at the living person:\n%s", v7, out)
+		}
+		nameOnly := exportText(t, s, a, ExportOptions{Version7: v7, Privacy: PrivacyLivingNameOnly})
+		if !strings.Contains(nameOnly, "1 _GODP @"+young+"@") || !strings.Contains(nameOnly, "ASSO @"+young+"@") {
+			t.Errorf("v7=%v: name-only export should keep the pointers to a person it names:\n%s", v7, nameOnly)
+		}
+	}
+}
+
+// Issue #142: the export check counts only what the actor may see.
+func TestVerifyExportCountsWhatTheActorSees(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	src, err := s.CreateSource(ctx, a, SourceInput{Title: "Diary"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"p1", "p2"} {
+		if _, err := s.CreateStory(ctx, a, StoryInput{Title: title, Text: "x", Privacy: StoryPrivate,
+			AddCitations: []NewCitation{{SourceID: src.ID, Page: "1"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	viewer := a
+	viewer.Role = RoleViewer
+	r, err := s.VerifyExport(ctx, viewer, true, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range r.Rows {
+		if row.Tree != row.RoundTrip {
+			t.Errorf("viewer: %+v", row)
+		}
+	}
+	if !r.OK {
+		t.Errorf("viewer: false loss %+v", r)
+	}
+	token := a
+	token.Token = &TokenLimits{ID: 1}
+	if _, err := s.VerifyExport(ctx, token, true, "test"); err != ErrNeedsPrivate {
+		t.Errorf("token without the private flag: %v", err)
+	}
+}

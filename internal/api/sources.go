@@ -24,12 +24,14 @@ func (s *Server) sourceRoutes(r chi.Router) {
 		r.With(write).Delete("/{id}", s.deleteSource)
 	})
 	r.Route("/citations", func(r chi.Router) {
-		// A citation is attached to facts, which may be living people's.
+		// A citation is attached to facts, which may be living people's; a
+		// token that cannot read one cannot change it either.
+		writePrivate := s.allow(need(store.ScopeSourcesWrite).withPrivate())
 		r.With(write).Post("/", s.createCitation)
 		r.With(s.allow(need(store.ScopeSourcesRead).withPrivate())).Get("/{id}", s.getCitation)
-		r.With(write).Put("/{id}", s.updateCitation)
-		r.With(write).Delete("/{id}", s.deleteCitation)
-		r.With(write).Delete("/{id}/links/{type}/{entityID}", s.unlinkCitation)
+		r.With(writePrivate).Put("/{id}", s.updateCitation)
+		r.With(writePrivate).Delete("/{id}", s.deleteCitation)
+		r.With(writePrivate).Delete("/{id}/links/{type}/{entityID}", s.unlinkCitation)
 	})
 }
 

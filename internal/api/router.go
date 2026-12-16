@@ -37,6 +37,7 @@ type Server struct {
 	tokenThrottle *loginThrottle
 	immichOnce    sync.Once
 	immichCache   *immichState
+	heavy         chan struct{}
 }
 
 // Handler builds the complete HTTP handler.
@@ -48,6 +49,9 @@ func (s *Server) Handler() http.Handler {
 	// does not lock its owner out of the browser.
 	if s.tokenThrottle == nil {
 		s.tokenThrottle = newLoginThrottle()
+	}
+	if s.heavy == nil {
+		s.heavy = make(chan struct{}, 1)
 	}
 
 	r := chi.NewRouter()
@@ -107,7 +111,7 @@ func (s *Server) Handler() http.Handler {
 			// Without the private flag the export reduces living people to
 			// their names.
 			r.With(s.need(store.ScopeExportRead)).Get("/export/gedcom", s.exportGEDCOM)
-			r.With(s.need(store.ScopeExportRead)).Get("/export/verify", s.verifyExport)
+			r.With(s.allow(need(store.ScopeExportRead).withPrivate())).Get("/export/verify", s.verifyExport)
 			s.shareLinkRoutes(r)
 			s.calendarFeedRoutes(r)
 			s.researchRoutes(r)

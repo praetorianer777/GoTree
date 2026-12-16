@@ -623,6 +623,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -679,6 +680,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -751,6 +753,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "No content."
@@ -776,6 +779,7 @@
           "Quality"
         ],
         "summary": "Apply date normalisations",
+        "description": "Without the private flag, a change to an event of a living person refuses the whole request with 403 `\"missingScopes\": [\"private\"]`, whether or not its raw date matches.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1253,6 +1257,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -1269,8 +1274,15 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
-        }
+        },
+        "description": "Exports the tree, imports the result into a scratch database and compares the counts. Owners and editors only (403 for viewers), as it re-imports the whole tree; one check or import runs at a time (503)."
       }
     },
     "/api/families": {
@@ -2333,7 +2345,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -2405,6 +2417,9 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
         },
         "requestBody": {
@@ -2447,7 +2462,7 @@
                 "replace"
               ]
             },
-            "description": "empty (default): only into an empty tree; replace: replace the tree's contents."
+            "description": "empty (default): only into an empty tree; replace: replace the tree's contents. An API token needs the private flag for replace and must not be limited to its own content (403)."
           }
         ],
         "security": [
@@ -2519,6 +2534,9 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
           }
         },
         "requestBody": {
@@ -4391,6 +4409,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "200": {
             "description": "OK",
@@ -4466,6 +4485,7 @@
             "cookieAuth": []
           }
         ],
+        "x-requires-private": true,
         "responses": {
           "204": {
             "description": "Unlinked"
@@ -9420,6 +9440,23 @@
       },
       "Conflict": {
         "description": "Conflict, e.g. still in use or already applied.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Busy": {
+        "description": "Another import or export check is running; one runs at a time. Try again after the seconds in `Retry-After`.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
