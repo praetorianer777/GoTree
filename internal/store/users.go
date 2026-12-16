@@ -73,6 +73,10 @@ func (s Session) Actor() Actor {
 // SessionTTL is how long a session stays valid without being used.
 const SessionTTL = 30 * 24 * time.Hour
 
+// SessionMaxAge is how long a session lasts however often it is used, so
+// a stolen cookie value cannot be kept alive for good.
+const SessionMaxAge = 90 * 24 * time.Hour
+
 // MinPasswordLength is the shortest accepted password.
 const MinPasswordLength = 10
 
@@ -264,7 +268,8 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, userAgent strin
 }
 
 // SessionByToken resolves a cookie token. Expired and unknown tokens give
-// ErrNotFound. Using a session extends it, at most once a minute.
+// ErrNotFound. Using a session extends it, at most once a minute, but not
+// past SessionMaxAge from its start.
 func (s *Store) SessionByToken(ctx context.Context, token string) (Session, error) {
 	if token == "" {
 		return Session{}, ErrNotFound
@@ -275,13 +280,13 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 	var sess Session
 	var treeID sql.NullInt64
 	var treeRole sql.NullString
-	var lastSeen, expires string
+	var created, lastSeen, expires string
 	// A session whose tree is gone, or that started before the user had any,
 	// falls back to the user's first tree, so being added to a tree takes
 	// effect without signing in again.
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT u.id, u.username, u.display_name, u.role, u.kind, u.must_change_password,
-			coalesce(m.tree_id, f.tree_id), coalesce(m.role, f.role), s.last_seen_at, s.expires_at
+			coalesce(m.tree_id, f.tree_id), coalesce(m.role, f.role), s.created_at, s.last_seen_at, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		LEFT JOIN tree_members m ON m.tree_id = s.tree_id AND m.user_id = s.user_id
@@ -289,7 +294,7 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 			AND f.tree_id = (SELECT min(tree_id) FROM tree_members WHERE user_id = s.user_id)
 		WHERE s.token_hash = ? AND u.disabled_at IS NULL`, h).Scan(
 		&sess.User.ID, &sess.User.Username, &sess.User.DisplayName, &sess.User.Role, &sess.User.Kind,
-		&sess.MustChangePassword, &treeID, &treeRole, &lastSeen, &expires)
+		&sess.MustChangePassword, &treeID, &treeRole, &created, &lastSeen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNotFound
 	}
@@ -297,7 +302,9 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 		return Session{}, err
 	}
 	exp, err := time.Parse(time.RFC3339Nano, expires)
-	if err != nil || !now.Before(exp) {
+	start, err2 := time.Parse(time.RFC3339Nano, created)
+	end := start.Add(SessionMaxAge)
+	if err != nil || err2 != nil || !now.Before(exp) || !now.Before(end) {
 		_, _ = s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, h)
 		return Session{}, ErrNotFound
 	}
@@ -306,8 +313,12 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (Session, erro
 	}
 
 	if seen, err := time.Parse(time.RFC3339Nano, lastSeen); err == nil && now.Sub(seen) > time.Minute {
+		next := now.Add(SessionTTL)
+		if next.After(end) {
+			next = end
+		}
 		_, _ = s.DB.ExecContext(ctx, `UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?`,
-			now.Format(time.RFC3339Nano), now.Add(SessionTTL).Format(time.RFC3339Nano), h)
+			now.Format(time.RFC3339Nano), next.Format(time.RFC3339Nano), h)
 	}
 	return sess, nil
 }

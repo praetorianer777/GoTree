@@ -92,6 +92,9 @@ admin has to choose a new password right after signing in for the first time, so
 environment stops working; remove it from the environment afterwards. It is only read while there
 is no account yet.
 
+A sign-in lasts 30 days from the last visit, and at most 90 days from when it started; then GoTree
+asks for the password again.
+
 Failed logins are throttled: 10 failures within 15 minutes from one client address (for IPv6, one
 /64 network) block further attempts from there for the rest of that window, and 30 failures for one
 username from all addresses together block that username, except from addresses where it signed in
