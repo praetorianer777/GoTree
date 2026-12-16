@@ -96,6 +96,15 @@ func (s *Server) addToZip(zw *zip.Writer, m store.MediaFile) error {
 }
 
 func (s *Server) verifyExport(w http.ResponseWriter, r *http.Request) {
+	if !actorFrom(r).CanEdit() {
+		writeError(w, http.StatusForbidden, "only owners and editors can check the export")
+		return
+	}
+	release, ok := s.startHeavy(w)
+	if !ok {
+		return
+	}
+	defer release()
 	report, err := s.Store.VerifyExport(r.Context(), actorFrom(r), r.URL.Query().Get("version") == "7.0", s.Version)
 	s.respond(w, http.StatusOK, report, err)
 }
