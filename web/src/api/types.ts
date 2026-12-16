@@ -918,6 +918,8 @@ export interface StoryInput {
 export interface ImmichSettings {
   configured: boolean
   canManage: boolean
+  /** Only administrators choose the address; owners may replace the key or remove the settings. */
+  canChangeUrl: boolean
   /** The address and the last four characters of the key; only for those who may change them. */
   url?: string
   keyHint?: string

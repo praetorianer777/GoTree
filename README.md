@@ -211,8 +211,9 @@ else GoTree shows comes from your own server.
 
 GoTree can show the photos of a person from your own [Immich](https://immich.app) and add the ones
 you choose, with Immich's face boxes as face tags. Added photos stay in Immich and are linked, not
-copied, unless you ask GoTree to keep a copy; backups contain only their details. Set the address and a read-only API key
-under **Settings → Apps & integrations**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
+copied, unless you ask GoTree to keep a copy; backups contain only their details. An administrator
+sets the address and a read-only API key under **Settings → Apps & integrations** (tree owners may
+replace the key, not the address); [docs/immich.md](docs/immich.md) lists the key permissions and shows
 how to set the key from a file with curl.
 
 ### Backup and restore

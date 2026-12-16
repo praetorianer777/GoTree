@@ -2112,7 +2112,7 @@
           "Immich"
         ],
         "summary": "Set the Immich address and API key",
-        "description": "Owner of the tree or instance admin, with a session cookie only (a bearer token gets 403). The address must be http or https; a trailing `/api` is dropped. An empty `apiKey` keeps the stored key, but only for the same address. Surrounding whitespace in the key is ignored, so it can come straight from a file:\n\n```sh\njq -n --arg url http://immich:2283 --rawfile key immich.key '{url: $url, apiKey: $key}' |\n  curl -fsS -b cookies.txt -X PUT -H 'Content-Type: application/json' --data-binary @- \"$GOTREE/api/immich/settings\"\n```",
+        "description": "Owner of the tree or instance admin, with a session cookie only (a bearer token gets 403). Only instance admins may set or change the address; an owner who is not one may only replace the key for the stored address, and otherwise gets 403 with a `url` field error. The address must be http or https; a trailing `/api` is dropped. An empty `apiKey` keeps the stored key, but only for the same address. Surrounding whitespace in the key is ignored, so it can come straight from a file:\n\n```sh\njq -n --arg url http://immich:2283 --rawfile key immich.key '{url: $url, apiKey: $key}' |\n  curl -fsS -b cookies.txt -X PUT -H 'Content-Type: application/json' --data-binary @- \"$GOTREE/api/immich/settings\"\n```",
         "security": [
           {
             "cookieAuth": []
@@ -10944,6 +10944,10 @@
           "canManage": {
             "type": "boolean",
             "description": "Whether the caller may change the settings."
+          },
+          "canChangeUrl": {
+            "type": "boolean",
+            "description": "Whether the caller may change the address: instance admins only."
           },
           "url": {
             "type": "string",

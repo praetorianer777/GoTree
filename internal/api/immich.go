@@ -149,6 +149,14 @@ func canManageImmich(r *http.Request) bool {
 	return sess.TreeRole == store.RoleOwner || (sess.TokenID == 0 && sess.User.Role == store.UserRoleAdmin)
 }
 
+// canChangeImmichURL: instance admins only. The server sends requests to
+// whatever address is set and reports how they went, which would let an
+// owner map hosts and ports on the server's network.
+func canChangeImmichURL(r *http.Request) bool {
+	sess := sessionFrom(r.Context())
+	return sess.TokenID == 0 && sess.User.Role == store.UserRoleAdmin
+}
+
 func (s *Server) immichClient(ctx context.Context, a store.Actor) (immich.Client, error) {
 	cfg, err := s.Store.ImmichConfig(ctx, a)
 	if errors.Is(err, store.ErrNotFound) {
@@ -227,18 +235,21 @@ func (st *immichState) forgetSeen(tree int64) {
 }
 
 type immichSettingsView struct {
-	Configured bool   `json:"configured"`
-	CanManage  bool   `json:"canManage"`
-	URL        string `json:"url,omitempty"`
-	KeyHint    string `json:"keyHint,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
+	Configured bool `json:"configured"`
+	CanManage  bool `json:"canManage"`
+	// CanChangeURL is false for owners who are not administrators: they
+	// may replace the key or remove the settings, but not the address.
+	CanChangeURL bool   `json:"canChangeUrl"`
+	URL          string `json:"url,omitempty"`
+	KeyHint      string `json:"keyHint,omitempty"`
+	UpdatedAt    string `json:"updatedAt,omitempty"`
 	// Permissions the key needs, and the one that only adds the version.
 	Permissions        []string `json:"permissions"`
 	OptionalPermission string   `json:"optionalPermission"`
 }
 
 func (s *Server) immichSettingsView(r *http.Request) (immichSettingsView, error) {
-	v := immichSettingsView{CanManage: canManageImmich(r), Permissions: immich.Permissions, OptionalPermission: immich.OptionalPermission}
+	v := immichSettingsView{CanManage: canManageImmich(r), CanChangeURL: canChangeImmichURL(r), Permissions: immich.Permissions, OptionalPermission: immich.OptionalPermission}
 	cfg, err := s.Store.ImmichConfig(r.Context(), actorFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		return v, nil
@@ -280,6 +291,17 @@ func (s *Server) putImmichSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := actorFrom(r)
+	if !canChangeImmichURL(r) {
+		cfg, err := s.Store.ImmichConfig(r.Context(), a)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStoreError(w, s.Log, err)
+			return
+		}
+		if err != nil || cfg.URL != url {
+			writeJSON(w, http.StatusForbidden, errorBody{Error: "only an administrator can change the Immich address", Fields: map[string]string{"url": "only an administrator can change the address"}})
+			return
+		}
+	}
 	if _, err := s.Store.SetImmichConfig(r.Context(), a, url, in.APIKey); err != nil {
 		writeStoreError(w, s.Log, err)
 		return

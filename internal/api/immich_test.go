@@ -672,3 +672,33 @@ func TestImmichPreviewsEndWithTheLink(t *testing.T) {
 		}
 	}
 }
+
+// An owner who is no administrator could otherwise point the server at
+// internal hosts and read from the test result which ones answer.
+func TestOnlyAdminsChooseTheImmichAddress(t *testing.T) {
+	c, fake, _, _ := setUpImmich(t)
+	temp := generatedPassword(t)
+	c.call("POST", "/api/users", map[string]any{"username": "olga", "password": temp, "treeRole": "owner"}, http.StatusCreated, nil)
+	olga := signInAndChange(t, httptestServerOf(c), "olga", temp)
+
+	var v immichSettingsView
+	olga.call("GET", "/api/immich/settings", nil, http.StatusOK, &v)
+	if !v.CanManage || v.CanChangeURL || v.URL != fake.URL {
+		t.Errorf("owner view: %+v", v)
+	}
+	var errBody errorBody
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": "http://127.0.0.1:6379", "apiKey": "x"}, http.StatusForbidden, &errBody)
+	if errBody.Fields["url"] == "" {
+		t.Errorf("owner changes the address: %+v", errBody)
+	}
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusOK, nil)
+	olga.call("POST", "/api/immich/test", nil, http.StatusOK, nil)
+	olga.call("DELETE", "/api/immich/settings", nil, http.StatusNoContent, nil)
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusForbidden, nil)
+
+	c.call("GET", "/api/immich/settings", nil, http.StatusOK, &v)
+	if !v.CanChangeURL {
+		t.Errorf("admin view: %+v", v)
+	}
+	c.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusOK, nil)
+}

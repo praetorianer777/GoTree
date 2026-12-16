@@ -1388,7 +1388,9 @@
       "removeTitle": "Immich entfernen",
       "removeConfirm": "Immich-Adresse und Schlüssel vergessen? Verknüpfungen mit Immich-Personen und die aus Immich hinzugefügten Fotos bleiben, verknüpfte Fotos lassen sich aber erst wieder zeigen, wenn Immich wieder eingerichtet ist; Kopien in GoTree bleiben sichtbar.",
       "configuredReadOnly": "Immich ist für diesen Stammbaum eingerichtet. Nur der Eigentümer des Stammbaums oder ein Administrator kann Adresse und Schlüssel ändern.",
-      "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten."
+      "notConfiguredReadOnly": "Immich ist für diesen Stammbaum nicht eingerichtet. Der Eigentümer des Stammbaums oder ein Administrator kann es hier einrichten.",
+      "urlAdminOnly": "Nur ein Administrator kann die Adresse ändern, weil GoTree Anfragen an sie schickt.",
+      "notConfiguredOwner": "Immich ist für diesen Stammbaum nicht eingerichtet. Bitte einen Administrator, die Adresse einzutragen; danach kannst du den Schlüssel hier verwalten."
     },
     "person": {
       "title": "Fotos in Immich",

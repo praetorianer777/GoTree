@@ -1388,7 +1388,9 @@
       "removeTitle": "Remove Immich",
       "removeConfirm": "Forget the Immich address and key? Links to Immich people stay, and so do the photos added from Immich, but linked photos cannot be shown until Immich is set up again; copies kept in GoTree still show.",
       "configuredReadOnly": "Immich is set up for this tree. Only the tree's owner or an admin can change the address or key.",
-      "notConfiguredReadOnly": "Immich is not set up for this tree. The tree's owner or an admin can set it up here."
+      "notConfiguredReadOnly": "Immich is not set up for this tree. The tree's owner or an admin can set it up here.",
+      "urlAdminOnly": "Only an administrator can change the address, because GoTree sends requests to it.",
+      "notConfiguredOwner": "Immich is not set up for this tree. Ask an administrator to enter its address; then you can manage the key here."
     },
     "person": {
       "title": "Photos in Immich",
