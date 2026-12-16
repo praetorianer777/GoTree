@@ -261,10 +261,21 @@ func (s *Store) validateSource(ctx context.Context, q queryer, a Actor, in Sourc
 	return v.err()
 }
 
-const sourceColumns = `
+// sourceColumns are the columns scanSource reads. The citation count leaves
+// out, for those who may not see private stories, the citations that
+// support only private stories.
+func sourceColumns(a Actor) string {
+	hidden := ""
+	if !a.SeesPrivate() {
+		hidden = ` AND (NOT EXISTS (SELECT 1 FROM citation_links l WHERE l.citation_id = c.id) OR EXISTS (
+			SELECT 1 FROM citation_links l LEFT JOIN stories st ON l.entity_type = 'story' AND st.id = l.entity_id
+			WHERE l.citation_id = c.id AND (l.entity_type <> 'story' OR st.privacy = 'family' OR ` + a.ownedBy("st.created_by_token") + `)))`
+	}
+	return `
 	s.id, s.title, s.author, s.publication, s.call_number, s.notes, s.created_at, s.updated_at,
-	(SELECT count(*) FROM citations c WHERE c.source_id = s.id),
+	(SELECT count(*) FROM citations c WHERE c.source_id = s.id` + hidden + `),
 	r.id, r.name, r.address, r.url, r.notes, r.created_at, r.updated_at`
+}
 
 func scanSource(sc scanner) (Source, error) {
 	var src Source
@@ -295,7 +306,7 @@ func (s *Store) ListSources(ctx context.Context, a Actor, q string, limit int) (
 		args = append(args, like, like)
 	}
 	args = append(args, limit)
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+sourceColumns+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+sourceColumns(a)+`
 		FROM sources s LEFT JOIN repositories r ON r.id = s.repository_id
 		WHERE s.tree_id = ?`+filter+` ORDER BY s.title COLLATE NOCASE LIMIT ?`, args...)
 	if err != nil {
@@ -314,7 +325,7 @@ func (s *Store) ListSources(ctx context.Context, a Actor, q string, limit int) (
 }
 
 func getSource(ctx context.Context, q queryer, a Actor, id int64) (Source, error) {
-	src, err := scanSource(q.QueryRowContext(ctx, `SELECT `+sourceColumns+`
+	src, err := scanSource(q.QueryRowContext(ctx, `SELECT `+sourceColumns(a)+`
 		FROM sources s LEFT JOIN repositories r ON r.id = s.repository_id
 		WHERE s.id = ? AND s.tree_id = ?`, id, a.TreeID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -437,6 +448,12 @@ func (s *Store) validateCitation(ctx context.Context, q queryer, a Actor, in Cit
 			v.add("links", "a cited "+l.EntityType+" does not exist")
 		} else if err != nil {
 			return err
+		} else if l.EntityType == "story" {
+			hidden, err := s.hiddenStories(ctx, q, a, []int64{l.EntityID})
+			if err != nil {
+				return err
+			}
+			v.check(!hidden[l.EntityID], "links", "a cited story does not exist")
 		}
 	}
 	return v.err()
@@ -513,7 +530,7 @@ func (s *Store) UpdateCitation(ctx context.Context, a Actor, id int64, in Citati
 			in.SourceID, in.Page, in.Quality, in.Text, in.Notes, s.now(), nullID(a.UserID), id, a.TreeID); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM citation_links WHERE citation_id = ?`, id); err != nil {
+		if err := s.deleteVisibleLinks(ctx, tx, a, id); err != nil {
 			return err
 		}
 		if err := writeLinks(ctx, tx, id, in.Links); err != nil {
@@ -544,6 +561,44 @@ func (s *Store) DeleteCitation(ctx context.Context, a Actor, id int64) error {
 // GetCitation returns one citation with its links.
 func (s *Store) GetCitation(ctx context.Context, a Actor, id int64) (Citation, error) {
 	return s.getCitation(ctx, s.DB, a, id)
+}
+
+// deleteVisibleLinks removes the links of a citation that the actor sees;
+// links to stories it cannot see are not its to replace.
+func (s *Store) deleteVisibleLinks(ctx context.Context, tx *sql.Tx, a Actor, citationID int64) error {
+	var storyIDs []int64
+	if !a.SeesPrivate() {
+		rows, err := tx.QueryContext(ctx, `SELECT entity_id FROM citation_links WHERE citation_id = ? AND entity_type = 'story'`, citationID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			storyIDs = append(storyIDs, id)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	hidden, err := s.hiddenStories(ctx, tx, a, storyIDs)
+	if err != nil {
+		return err
+	}
+	keep := []int64{}
+	for id, h := range hidden {
+		if h {
+			keep = append(keep, id)
+		}
+	}
+	_, err = tx.ExecContext(ctx, `DELETE FROM citation_links WHERE citation_id = ?
+		AND NOT (entity_type = 'story' AND entity_id IN (`+placeholders(len(keep))+`))`,
+		append([]any{citationID}, int64Args(keep)...)...)
+	return err
 }
 
 func writeLinks(ctx context.Context, tx *sql.Tx, citationID int64, links []LinkInput) error {
@@ -649,7 +704,29 @@ func (s *Store) loadCitations(ctx context.Context, q queryer, a Actor, where str
 	if err != nil {
 		return nil, err
 	}
+	var storyIDs, eventIDs []int64
 	for _, r := range found {
+		switch r.link.EntityType {
+		case "story":
+			storyIDs = append(storyIDs, r.link.EntityID)
+		case "event":
+			eventIDs = append(eventIDs, r.link.EntityID)
+		}
+	}
+	hiddenStory, err := s.hiddenStories(ctx, q, a, storyIDs)
+	if err != nil {
+		return nil, err
+	}
+	livingEvent, err := s.livingEvents(ctx, q, a, eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	dropped := map[int64]bool{}
+	for _, r := range found {
+		if r.link.EntityType == "story" && hiddenStory[r.link.EntityID] {
+			dropped[r.citationID] = true
+			continue
+		}
 		name := ""
 		if r.link.PersonID != nil {
 			p := refs[*r.link.PersonID]
@@ -663,13 +740,57 @@ func (s *Store) loadCitations(ctx context.Context, q queryer, a Actor, where str
 			if custom != "" {
 				typ = typ + ":" + custom
 			}
+			if livingEvent[r.link.EntityID] {
+				typ = ""
+			}
 			label = typ + "|" + name
 		}
 		r.link.Label = label
 		c := &cits[index[r.citationID]]
 		c.Links = append(c.Links, r.link)
 	}
-	return cits, nil
+	if len(dropped) == 0 {
+		return cits, nil
+	}
+	// A citation that supports only stories the actor cannot see is part of
+	// those stories.
+	kept := cits[:0]
+	for _, c := range cits {
+		if !dropped[c.ID] || len(c.Links) > 0 {
+			kept = append(kept, c)
+		}
+	}
+	return kept, nil
+}
+
+// livingEvents returns which of the events have a living principal, for an
+// actor that hides living people; their type must not show in labels, as
+// the events themselves do not exist for it.
+func (s *Store) livingEvents(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]bool, error) {
+	living := map[int64]bool{}
+	if !a.HidesLiving() {
+		return living, nil
+	}
+	for _, id := range ids {
+		if _, done := living[id]; done {
+			continue
+		}
+		var person, family sql.NullInt64
+		err := q.QueryRowContext(ctx, `SELECT person_id, family_id FROM events WHERE id = ?`, id).Scan(&person, &family)
+		if errors.Is(err, sql.ErrNoRows) {
+			living[id] = false
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		err = s.checkLivingEvent(ctx, q, a, ptrID(person), ptrID(family))
+		if err != nil && !errors.Is(err, ErrNeedsPrivate) {
+			return nil, err
+		}
+		living[id] = err != nil
+	}
+	return living, nil
 }
 
 // citationRefs returns, per entity id, the citations supporting entities of

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -150,7 +151,7 @@ func TestGrampsSpoolKeepsOnlyReferencedFiles(t *testing.T) {
 	db := &gramps.Database{Objects: []gramps.Object{{}}}
 	db.Objects[0].File.Src = "photos/karl.jpg"
 	dir := t.TempDir()
-	sp := newGrampsSpool(dir, db, 1<<20, 3<<19)
+	sp := newGrampsSpool(context.Background(), dir, db, 1<<20, 3<<19)
 	add := func(name string, data []byte) error {
 		return sp.add(name, int64(len(data)), bytes.NewReader(data))
 	}

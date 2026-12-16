@@ -1,6 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { getAuthState } from '../api/client'
 import { exportUrl, verifyExport, type ExportVersion, type Privacy } from '../api/endpoints'
 import { Button } from '../components/Button'
 import { Choice } from '../components/Choice'
@@ -11,6 +12,10 @@ export function ExportSection() {
   const [privacy, setPrivacy] = useState<Privacy>('all')
   const [format, setFormat] = useState<'ged' | 'gedzip'>('ged')
   const verify = useMutation({ mutationFn: () => verifyExport(version) })
+  const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
+  // The check re-imports the whole tree on the server, so only those who
+  // may edit the tree can run it.
+  const canCheck = auth.data?.tree?.role === 'owner' || auth.data?.tree?.role === 'editor'
 
   return (
     <section aria-labelledby="export-heading" className="space-y-5">
@@ -54,9 +59,11 @@ export function ExportSection() {
         >
           {t('transfer.download')}
         </a>
-        <Button variant="secondary" busy={verify.isPending} onClick={() => verify.mutate()}>
-          {t('transfer.check')}
-        </Button>
+        {canCheck && (
+          <Button variant="secondary" busy={verify.isPending} onClick={() => verify.mutate()}>
+            {t('transfer.check')}
+          </Button>
+        )}
       </div>
       <p role="status" className="text-sm text-slate-600 dark:text-slate-400">
         {verify.isPending ? t('transfer.checking') : ''}

@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -16,6 +17,7 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+	"golang.org/x/sync/semaphore"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -31,6 +33,13 @@ var ErrTooManyPixels = fmt.Errorf("the image has more than %d megapixels", MaxPi
 // rendering makes concurrent requests for the same thumbnail share one
 // render instead of each decoding the full image.
 var rendering singleflight.Group
+
+// decoding bounds the pixels being decoded at once. A decoded image takes
+// 4 to 8 bytes per pixel, so without a bound a gallery of large photos
+// opening at once could exhaust the memory of a small server. Weighing
+// renders by pixels rather than counting them lets many phone photos
+// render side by side, while the largest image accepted renders alone.
+var decoding = semaphore.NewWeighted(MaxPixels)
 
 // ThumbSizes are the sizes thumbnails are rendered in (longest side).
 var ThumbSizes = []int{128, 256, 512, 1024}
@@ -123,6 +132,11 @@ func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) 
 	if err := CheckPixels(cfg.Width, cfg.Height); err != nil {
 		return nil, err
 	}
+	pixels := int64(cfg.Width) * int64(cfg.Height)
+	if err := decoding.Acquire(context.Background(), pixels); err != nil {
+		return nil, err
+	}
+	defer decoding.Release(pixels)
 	img, _, err := image.Decode(io.MultiReader(&head, r))
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)

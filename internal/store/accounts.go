@@ -751,9 +751,19 @@ func (s *Store) ChangePassword(ctx context.Context, a Actor, sessionToken string
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = 0, password_expires_at = NULL, updated_at = ? WHERE id = ?`,
-			string(b), s.now(), a.UserID); err != nil {
+		// The hash was verified before the transaction; an admin reset that
+		// committed in between must win over this change.
+		res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, must_change_password = 0, password_expires_at = NULL, updated_at = ? WHERE id = ? AND password_hash = ?`,
+			string(b), s.now(), a.UserID, hash)
+		if err != nil {
 			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			var v validator
+			v.check(false, "currentPassword", "is not your current password")
+			return v.err()
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`, a.UserID, hashToken(sessionToken)); err != nil {
 			return err

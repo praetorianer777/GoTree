@@ -142,11 +142,11 @@ func TestVerifyExportNeedsPrivateFlag(t *testing.T) {
 	ts := newServer(t, builtFrontend)
 	c := loggedIn(t, ts)
 	mustID(t, c, "/api/stories", map[string]any{"title": "p1", "text": "x", "privacy": "private"})
-	plain := bearer(t, ts, createScopedToken(c, map[string]any{"name": "ex", "scopes": []string{"export:read"}}).Token)
+	plain := bearer(t, ts, createScopedToken(c, map[string]any{"name": "ex", "scopes": []string{"export:read", "stories:write"}}).Token)
 	if status, body := plain("GET", "/api/export/verify", nil); status != http.StatusForbidden || !strings.Contains(string(body), `"private"`) {
 		t.Errorf("without the private flag: %d %s", status, body)
 	}
-	private := bearer(t, ts, createScopedToken(c, map[string]any{"name": "exp", "scopes": []string{"export:read"}, "private": true}).Token)
+	private := bearer(t, ts, createScopedToken(c, map[string]any{"name": "exp", "scopes": []string{"export:read", "stories:write"}, "private": true}).Token)
 	if status, body := private("GET", "/api/export/verify", nil); status != http.StatusOK || !strings.Contains(string(body), `"ok":true`) {
 		t.Errorf("with the private flag: %d %s", status, body)
 	}

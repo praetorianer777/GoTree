@@ -14,6 +14,41 @@ and the versioning [Semantic Versioning](https://semver.org/).
   longer contains the photo of a living person. The export check no longer shows people who may
   not see private stories how many there are, nor reports their absence as a loss; API tokens need
   the private flag for it (#142).
+- Private stories keep their media and titles from tokens without the private flag: such a token
+  can no longer unlink a private story's photo or recording (which made it readable to everyone),
+  link its own medium to a story it cannot see or to an heirloom, or read story titles, heirloom
+  names and living people's event types from media and citation link labels. Viewers and others
+  who cannot see private stories no longer read the citations of private stories on a source, and
+  the citation counts leave them out; replacing a citation's links keeps the links to stories the
+  token cannot see (#140).
+- API tokens limited to their own content, or without the private flag, are held to those limits
+  on more writes (#141):
+  - An import with `mode=replace` deletes the whole tree first; it now needs the private flag and
+    is refused for tokens limited to their own content.
+  - `POST /api/dates/normalize` refuses changes to a living person's events without the private
+    flag, before it compares any date, so its counts no longer confirm a guessed birth date.
+  - Changing or deleting a citation, or unlinking it from a fact, needs the private flag, as
+    reading it does.
+  - Adding photos to or removing them from a living person's (or their event's or family's)
+    gallery, tagging or untagging their face, and linking or unlinking them in Immich need the
+    private flag.
+- A password change that was already running when an administrator reset the account (on the
+  Users page or with `gotree reset-password`) no longer undoes the reset: the change now only
+  succeeds if the password it checked is still the account's password, and otherwise fails with
+  "is not your current password" (#143).
+- Imports, the export check and thumbnail renders can no longer tie up the server. Matching the
+  media of a Gramps import to its objects no longer compares every file with every object, which
+  let one upload of a few megabytes keep a core busy for minutes. Both importers refuse a tree
+  that already has data before reading the upload, and stop when the client goes away. One import
+  or export check runs at a time; another one is answered with 503 and `Retry-After`. Thumbnails
+  are rendered together only up to 150 megapixels in all, so a gallery of large photos cannot
+  exhaust memory. The export check (`GET /api/export/verify`) is now for owners and editors only;
+  the Import & export page hides it from viewers (#162).
+- The release workflow builds in a job without write access and publishes from a separate job
+  that runs no third-party code. The checkout no longer keeps the token, npm install scripts are
+  skipped, and nothing is restored from the Actions cache, which CI jobs on `main` can write to.
+  Binaries and the Docker image now get a build provenance attestation; the README shows how to
+  check one with `gh attestation verify` (#161).
 
 ## [0.5.0] - 2026-12-16
 
