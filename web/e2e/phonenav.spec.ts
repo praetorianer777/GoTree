@@ -90,10 +90,12 @@ test.describe('phone navigation', () => {
         ...(await sheet(page).getByRole('link').all()),
         sheet(page).getByRole('button', { name: 'Close' }),
       ]
+      // The sheet slides in; measured mid-transition a 44px target can come out at 43.99998.
+      await sheet(page).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
       for (const target of targets) {
         const box = await target.boundingBox()
-        expect(box?.height, await target.innerText()).toBeGreaterThanOrEqual(44)
-        expect(box?.width).toBeGreaterThanOrEqual(44)
+        expect(Math.round(box?.height ?? 0), await target.innerText()).toBeGreaterThanOrEqual(44)
+        expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
       }
       await expectAccessible(page)
       await page.keyboard.press('Escape')
