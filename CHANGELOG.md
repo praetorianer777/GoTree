@@ -13,6 +13,19 @@ and the versioning [Semantic Versioning](https://semver.org/).
   Users page or with `gotree reset-password`) no longer undoes the reset: the change now only
   succeeds if the password it checked is still the account's password, and otherwise fails with
   "is not your current password" (#143).
+- Imports, the export check and thumbnail renders can no longer tie up the server. Matching the
+  media of a Gramps import to its objects no longer compares every file with every object, which
+  let one upload of a few megabytes keep a core busy for minutes. Both importers refuse a tree
+  that already has data before reading the upload, and stop when the client goes away. One import
+  or export check runs at a time; another one is answered with 503 and `Retry-After`. Thumbnails
+  are rendered together only up to 150 megapixels in all, so a gallery of large photos cannot
+  exhaust memory. The export check (`GET /api/export/verify`) is now for owners and editors only;
+  the Import & export page hides it from viewers (#162).
+- The release workflow builds in a job without write access and publishes from a separate job
+  that runs no third-party code. The checkout no longer keeps the token, npm install scripts are
+  skipped, and nothing is restored from the Actions cache, which CI jobs on `main` can write to.
+  Binaries and the Docker image now get a build provenance attestation; the README shows how to
+  check one with `gh attestation verify` (#161).
 
 ## [0.5.0] - 2026-12-16
 

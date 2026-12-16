@@ -149,7 +149,7 @@ func TestGrampsImportEndpoint(t *testing.T) {
 	}); status != http.StatusUnprocessableEntity {
 		t.Errorf("broken media zip: %d", status)
 	}
-	if status, _, _ := c.uploadParts("/api/import/gramps", map[string][2]string{"other": {"x", "y"}}); status != http.StatusBadRequest {
+	if status, _, _ := c.uploadParts("/api/import/gramps?mode=replace", map[string][2]string{"other": {"x", "y"}}); status != http.StatusBadRequest {
 		t.Errorf("no file: %d", status)
 	}
 }

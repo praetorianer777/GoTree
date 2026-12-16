@@ -277,6 +277,11 @@ tags. `./release.sh --dry-run` shows what it would do. Pushing the tag
 (`git push origin main --follow-tags`) triggers the release workflow, which publishes binaries
 for Linux, macOS and Windows and a multi-arch Docker image.
 
+The binaries and the image carry a build provenance attestation, which ties them to the workflow
+run and the commit they were built from. Check a download with
+`gh attestation verify gotree-vX.Y.Z-linux-amd64 -R praetorianer777/GoTree`, the image with
+`gh attestation verify oci://ghcr.io/praetorianer777/gotree:X.Y.Z -R praetorianer777/GoTree`.
+
 ## License
 
 [AGPL-3.0](LICENSE)
