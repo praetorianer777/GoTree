@@ -123,3 +123,35 @@ func TestRemoveUnusedLeavesHeldFiles(t *testing.T) {
 		t.Fatalf("an unused file was kept: %v", err)
 	}
 }
+
+// Renders wait while the pixels already being decoded add up to MaxPixels,
+// so a burst of large images cannot exhaust memory together.
+func TestRenderWaitsForDecodingBudget(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	if err := decoding.Acquire(t.Context(), MaxPixels-63); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := RenderJPEG(bytes.NewReader(buf.Bytes()), 128, 1, nil)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		decoding.Release(MaxPixels - 63)
+		t.Fatalf("rendered past the budget: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	decoding.Release(MaxPixels - 63)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the render did not start once the budget was free")
+	}
+}
