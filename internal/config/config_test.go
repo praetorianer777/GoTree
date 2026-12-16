@@ -21,7 +21,7 @@ func TestLoad(t *testing.T) {
 		wantAddr string
 		wantErr  bool
 	}{
-		{name: "defaults", wantDir: "data", wantAddr: ":8080"},
+		{name: "defaults", wantDir: "data", wantAddr: "127.0.0.1:8080"},
 		{
 			name:     "environment",
 			env:      map[string]string{"GOTREE_DATA_DIR": "/srv/tree", "GOTREE_LISTEN_ADDR": "127.0.0.1:9000"},

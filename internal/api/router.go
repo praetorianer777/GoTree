@@ -32,6 +32,10 @@ type Server struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client; see clientIP.
 	TrustedProxies []netip.Prefix
+	// SetupCode must be entered on the setup screen when it is opened from
+	// another machine (see NewSetupCode). Left empty, a random code nobody
+	// knows is used, so setup works only from the server's own machine.
+	SetupCode string
 
 	throttle      *loginThrottle
 	tokenThrottle *loginThrottle
@@ -43,6 +47,9 @@ type Server struct {
 func (s *Server) Handler() http.Handler {
 	if s.throttle == nil {
 		s.throttle = newLoginThrottle()
+	}
+	if s.SetupCode == "" {
+		s.SetupCode = NewSetupCode()
 	}
 	// Separate from the login throttle, so a script with a stale token
 	// does not lock its owner out of the browser.

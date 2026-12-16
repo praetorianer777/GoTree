@@ -112,6 +112,13 @@ func (s *Store) NeedsSetup(ctx context.Context) (bool, error) {
 // Setup creates the first admin and the first tree. It fails with
 // ErrSetupDone once any user exists, so it cannot be used to add accounts.
 func (s *Store) Setup(ctx context.Context, in SetupInput) (User, error) {
+	// Checked again in the transaction; this cheap read keeps requests
+	// after setup from costing a bcrypt hash and the write lock.
+	if need, err := s.NeedsSetup(ctx); err != nil {
+		return User{}, err
+	} else if !need {
+		return User{}, ErrSetupDone
+	}
 	in.Username = strings.TrimSpace(in.Username)
 	in.DisplayName = strings.TrimSpace(in.DisplayName)
 	in.TreeName = strings.TrimSpace(in.TreeName)

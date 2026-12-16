@@ -30,10 +30,16 @@ SQLite file — no database server, no cloud account.
 ## Running
 
 ```bash
-docker run -d -p 8080:8080 -v gotree-data:/data ghcr.io/praetorianer777/gotree
+docker run -d --name gotree -p 127.0.0.1:8080:8080 -v gotree-data:/data ghcr.io/praetorianer777/gotree
 ```
 
-or download a binary from the releases page and run `./gotree`. Open http://localhost:8080.
+or download a binary from the releases page and run `./gotree`. Open http://localhost:8080. Both
+listen on this machine only (`127.0.0.1`); see the warning below before you open GoTree to other
+machines.
+
+Because of Docker's port mapping, a browser on the host does not reach the container as a local
+client, so the setup screen asks for a setup code. GoTree prints it to its log at startup:
+`docker logs gotree` shows a line with `setupCode=XXXX-XXXX`.
 
 Image tags: `latest` and `X.Y.Z` / `X.Y` are releases; `edge` is the newest commit on `main` that
 passed CI (also as `sha-<commit>`), reporting a version like `0.1.0-dev+3c7d404`. Use `edge` to try
@@ -55,11 +61,14 @@ docker compose up -d
 lists them commented out.
 
 > [!WARNING]
-> A fresh GoTree lets whoever opens it first create the admin account. The compose file therefore
-> publishes the port on `127.0.0.1` only, and `docker run -p 8080:8080` above is meant for your
-> own machine. Before you make GoTree reachable from other machines, finish the setup in the
-> browser or set `GOTREE_ADMIN_PASSWORD`, and serve it over https through a reverse proxy (see
-> below); then set `GOTREE_BIND=0.0.0.0`, or point the proxy at `127.0.0.1:8080`.
+> A fresh GoTree lets whoever completes the setup first become its administrator. The commands
+> above and the compose file therefore listen on `127.0.0.1` only, and setup from any other
+> address (including through a reverse proxy or Docker's port mapping) needs the setup code from
+> the server log. Before you make GoTree reachable from other machines, finish the setup or set
+> `GOTREE_ADMIN_PASSWORD`, and serve it over https through a reverse proxy (see below); then set
+> `GOTREE_BIND=0.0.0.0` (or `-listen :8080` for the binary), or point the proxy at
+> `127.0.0.1:8080`. Docker publishes ports past host firewalls such as ufw, so `-p 8080:8080`
+> without an address is reachable from the network even when the firewall says otherwise.
 
 To update, pull the new image and recreate the container; the data stays in the volume:
 
@@ -80,12 +89,18 @@ command outside Docker. It reads the settings the same way as the server, so pas
 | Setting | Flag | Environment | Default |
 |---|---|---|---|
 | Data directory (database, media) | `-data-dir` | `GOTREE_DATA_DIR` | `./data` (`/data` in Docker) |
-| Listen address | `-listen` | `GOTREE_LISTEN_ADDR` | `:8080` |
+| Listen address | `-listen` | `GOTREE_LISTEN_ADDR` | `127.0.0.1:8080` (`:8080` inside the Docker image) |
 | First admin account (only used while there is none) | | `GOTREE_ADMIN_USER`, `GOTREE_ADMIN_PASSWORD` or `GOTREE_ADMIN_PASSWORD_FILE` | `admin`, unset |
 | Largest upload (MB) | | `GOTREE_MAX_UPLOAD_MB` | `100` |
 | Reverse proxies whose `X-Forwarded-For` is believed | | `GOTREE_TRUSTED_PROXIES` | none |
 
 On first start GoTree asks you in the browser to create the admin account and name your tree.
+Opened on the server's own machine (`localhost`), that is all. From any other address, and through
+a reverse proxy (any request with `X-Forwarded-For`, `X-Real-IP` or `Forwarded`), the setup screen
+also asks for a setup code: GoTree prints a new one to its log at every start while no account
+exists (`setupCode=XXXX-XXXX`), so only someone who can read the server log can claim a fresh
+instance. Setup attempts count against the login throttle below, and once an account exists
+`/api/auth/setup` answers 409.
 For unattended installs, set `GOTREE_ADMIN_PASSWORD` instead, or `GOTREE_ADMIN_PASSWORD_FILE` with
 the path of a file that holds it (such as a Docker secret; a trailing line break is ignored). This
 admin has to choose a new password right after signing in for the first time, so the one from the

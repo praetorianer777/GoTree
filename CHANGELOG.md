@@ -14,6 +14,16 @@ and the versioning [Semantic Versioning](https://semver.org/).
   skipped, and nothing is restored from the Actions cache, which CI jobs on `main` can write to.
   Binaries and the Docker image now get a build provenance attestation; the README shows how to
   check one with `gh attestation verify` (#161).
+- A fresh instance can no longer be claimed from the network by whoever opens it first. The binary
+  now listens on `127.0.0.1:8080` by default (the Docker image keeps `:8080` inside the
+  container, and compose still publishes it on `127.0.0.1`), and the README's `docker run` line
+  publishes on `127.0.0.1` too. Setup from anywhere but the server's own machine, including
+  through a reverse proxy or Docker's port mapping, needs a setup code that GoTree prints to its
+  log at startup while no account exists; the setup screen asks for it. Use `-listen :8080` or
+  `GOTREE_LISTEN_ADDR=:8080` to listen on every interface again (#146).
+- `POST /api/auth/setup` answers 409 before validating or hashing anything once an account exists,
+  and its attempts count against the login throttle, so it can no longer be used to burn CPU on
+  bcrypt hashes (#146).
 
 ## [0.5.0] - 2026-12-16
 

@@ -172,7 +172,7 @@
           "Auth"
         ],
         "summary": "First-run setup",
-        "description": "Creates the first (admin) user and tree, and logs in (sets the gotree_session cookie).",
+        "description": "Creates the first (admin) user and tree, and logs in (sets the gotree_session cookie). A request that does not come straight from the server's own machine (another address, or any request with X-Forwarded-For, X-Real-IP or Forwarded) also needs setupCode, which the server prints to its log at startup while no account exists. Attempts count against the login throttle; once an account exists the answer is 409 before anything else is checked.",
         "requestBody": {
           "required": true,
           "content": {
@@ -210,6 +210,33 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "The setup code is missing or wrong (code setup_code, field setupCode).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts from this address (shared with the login throttle).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -9662,6 +9689,10 @@
           "setupRequired": {
             "type": "boolean"
           },
+          "setupCodeRequired": {
+            "type": "boolean",
+            "description": "Setup is required and this request does not come from the server's own machine, so setup needs setupCode."
+          },
           "user": {
             "oneOf": [
               {
@@ -12481,6 +12512,10 @@
           "treeName": {
             "type": "string",
             "maxLength": 200
+          },
+          "setupCode": {
+            "type": "string",
+            "description": "The code from the server log, such as K7QM-2XRD; case, spaces and dashes are ignored. Needed unless the request comes from the server's own machine."
           }
         },
         "required": [

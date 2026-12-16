@@ -87,6 +87,13 @@ func run(log *slog.Logger) error {
 	if err := st.PruneSessions(ctx); err != nil {
 		return err
 	}
+	setupCode := api.NewSetupCode()
+	if need, err := st.NeedsSetup(ctx); err != nil {
+		return err
+	} else if need {
+		log.Warn("GoTree is not set up yet: open it in a browser to create the administrator. "+
+			"Opened from another machine, the setup screen asks for this setup code", "setupCode", setupCode)
+	}
 
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
@@ -98,6 +105,7 @@ func run(log *slog.Logger) error {
 			Frontend:       web.Dist(),
 			Log:            log,
 			TrustedProxies: cfg.TrustedProxies,
+			SetupCode:      setupCode,
 		}).Handler(),
 		// No ReadTimeout or WriteTimeout: they would cut off large uploads,
 		// imports, backups and streamed audio. Request bodies get a deadline
