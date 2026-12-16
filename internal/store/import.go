@@ -447,8 +447,9 @@ func (im *importer) repository(ctx context.Context, r *gedcom.Node) error {
 	if strings.TrimSpace(name) == "" {
 		name = "Repository " + r.Xref
 	}
-	if url != "" && !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		url = "https://" + url
+	url, note := repositoryURL(url)
+	if note != "" {
+		notes = append(notes, note)
 	}
 	res, err := im.tx.ExecContext(ctx, `
 		INSERT INTO repositories (tree_id, name, address, url, notes, gedcom_xref, extra_json, created_at, updated_at, created_by, updated_by)
@@ -461,6 +462,24 @@ func (im *importer) repository(ctx context.Context, r *gedcom.Node) error {
 	im.report.Counts["repositories"]++
 	im.mapped("REPO")
 	return nil
+}
+
+// repositoryURL makes an imported repository address into what the API
+// accepts: http(s) as is, a bare host with https:// in front. Anything
+// with another scheme, such as javascript:, goes to the notes instead.
+func repositoryURL(raw string) (url, note string) {
+	url = strings.TrimSpace(raw)
+	lower := strings.ToLower(url)
+	switch {
+	case url == "":
+		return "", ""
+	case strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://"):
+		return url, ""
+	}
+	if i := strings.IndexAny(url, ":/"); i >= 0 && url[i] == ':' && !strings.Contains(url[:i], ".") {
+		return "", "Link: " + url
+	}
+	return "https://" + url, ""
 }
 
 func flattenAddress(n *gedcom.Node) string {
