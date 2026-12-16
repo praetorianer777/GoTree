@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -183,4 +184,22 @@ func TestViewerCannotWrite(t *testing.T) {
 	}
 	c.call("GET", "/api/persons", nil, http.StatusOK, nil)
 	c.call("POST", "/api/persons", map[string]string{"givenNames": "After"}, http.StatusForbidden, nil)
+}
+
+// A password typed into the username field must not end up in the log.
+func TestFailedLoginLogsOnlyKnownUsernames(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	loggedIn(t, ts)
+	var buf bytes.Buffer
+	testServers[ts].Log = slog.New(slog.NewTextHandler(&buf, nil))
+	c := newClient(t, ts)
+	c.call("POST", "/api/auth/login", map[string]string{"username": "my-secret-password", "password": "x"}, http.StatusUnauthorized, nil)
+	c.call("POST", "/api/auth/login", map[string]string{"username": "admin", "password": "wrong-password"}, http.StatusUnauthorized, nil)
+	log := buf.String()
+	if strings.Contains(log, "my-secret-password") || !strings.Contains(log, "unknownUser=") {
+		t.Errorf("unknown username logged as typed:\n%s", log)
+	}
+	if !strings.Contains(log, "user=admin") {
+		t.Errorf("known username not logged:\n%s", log)
+	}
 }
