@@ -207,9 +207,18 @@ func (st *immichState) wasSeen(tree int64, id string) bool {
 
 func (st *immichState) forget(tree int64) {
 	st.mu.Lock()
-	defer st.mu.Unlock()
 	delete(st.people, tree)
 	delete(st.clients, tree)
+	st.mu.Unlock()
+	st.forgetSeen(tree)
+}
+
+// forgetSeen drops what the tree was allowed to see. Call it whenever a
+// link to an Immich person goes away, or the photos listed for that person
+// would stay viewable for up to seenTTL.
+func (st *immichState) forgetSeen(tree int64) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
 	for k := range st.seen {
 		if k.tree == tree {
 			delete(st.seen, k)
@@ -463,12 +472,17 @@ func (s *Server) linkPersonImmich(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
+	// Linking replaces an earlier link of the person.
+	s.state().forgetSeen(a.TreeID)
 	s.respond(w, http.StatusOK, l, err)
 }
 
 func (s *Server) unlinkPersonImmich(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
-		s.noContent(w, s.Store.UnlinkImmich(r.Context(), actorFrom(r), id))
+		a := actorFrom(r)
+		err := s.Store.UnlinkImmich(r.Context(), a, id)
+		s.state().forgetSeen(a.TreeID)
+		s.noContent(w, err)
 	}
 }
 

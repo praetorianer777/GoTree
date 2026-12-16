@@ -73,6 +73,8 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	report, err := s.Store.ImportGEDCOM(r.Context(), actorFrom(r), doc, mode)
+	// A replace drops every person, and with them their Immich links.
+	s.state().forgetSeen(actorFrom(r).TreeID)
 	if errors.Is(err, store.ErrTreeNotEmpty) {
 		writeError(w, http.StatusConflict, err.Error())
 		return

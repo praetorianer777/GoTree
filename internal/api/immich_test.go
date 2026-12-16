@@ -649,3 +649,26 @@ func TestShareLinksShowLinkedPortraits(t *testing.T) {
 		t.Errorf("kept face crop while Immich is down: %d", status)
 	}
 }
+
+// Once a person is unlinked or deleted, the photos listed for them are no
+// longer previewable through GoTree.
+func TestImmichPreviewsEndWithTheLink(t *testing.T) {
+	const garden = "aaaaaaaa-0000-4000-8000-000000000002"
+	c, _, anna, _ := setUpImmich(t)
+	base := fmt.Sprintf("/api/persons/%d/immich", anna.ID)
+	for _, gone := range []string{"unlink", "delete"} {
+		c.call("PUT", base, map[string]string{"immichPersonId": immichAnna}, http.StatusOK, nil)
+		c.call("GET", base+"/assets", nil, http.StatusOK, nil)
+		if status, _ := c.do("GET", "/api/immich/assets/"+garden+"/preview", nil); status != http.StatusOK {
+			t.Fatalf("preview while linked: %d", status)
+		}
+		if gone == "unlink" {
+			c.call("DELETE", base, nil, http.StatusNoContent, nil)
+		} else {
+			c.call("DELETE", fmt.Sprintf("/api/persons/%d", anna.ID), nil, http.StatusNoContent, nil)
+		}
+		if status, _ := c.do("GET", "/api/immich/assets/"+garden+"/preview", nil); status != http.StatusNotFound {
+			t.Errorf("preview after %s: %d", gone, status)
+		}
+	}
+}

@@ -138,6 +138,8 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	report, err := s.Store.ImportGramps(r.Context(), actorFrom(r), db, files, mode)
+	// A replace drops every person, and with them their Immich links.
+	s.state().forgetSeen(actorFrom(r).TreeID)
 	if errors.Is(err, store.ErrTreeNotEmpty) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
