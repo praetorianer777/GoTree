@@ -96,7 +96,26 @@ func TestMediaUpload(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "sandbox") || resp.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("file response: %d bytes, headers %v", len(got), resp.Header)
 	}
+	// Access can change while the URL stays the same, so the browser has to
+	// ask every time; an unchanged file costs a 304.
+	if cc := resp.Header.Get("Cache-Control"); cc != "private, no-cache" {
+		t.Errorf("file Cache-Control %q, want private, no-cache", cc)
+	}
+	etag := resp.Header.Get("ETag")
+	if etag == "" {
+		t.Fatal("file has no ETag")
+	}
 	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/api/media/%d/file", c.base, m.ID), nil)
+	req.Header.Set("If-None-Match", etag)
+	resp, err = c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotModified {
+		t.Errorf("revalidation: %d, want 304", resp.StatusCode)
+	}
+	req, _ = http.NewRequest("GET", fmt.Sprintf("%s/api/media/%d/file", c.base, m.ID), nil)
 	req.Header.Set("Range", "bytes=0-9")
 	resp, err = c.http.Do(req)
 	if err != nil {
@@ -116,6 +135,19 @@ func TestMediaUpload(t *testing.T) {
 	resp.Body.Close()
 	if err != nil || cfg.Width != 128 || cfg.Height != 85 {
 		t.Errorf("thumb: %+v %v", cfg, err)
+	}
+	if cc := resp.Header.Get("Cache-Control"); cc != "private, no-cache" {
+		t.Errorf("thumb Cache-Control %q, want private, no-cache", cc)
+	}
+	req, _ = http.NewRequest("GET", fmt.Sprintf("%s/api/media/%d/thumb?size=128", c.base, m.ID), nil)
+	req.Header.Set("If-Modified-Since", resp.Header.Get("Last-Modified"))
+	resp, err = c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotModified {
+		t.Errorf("thumb revalidation: %d, want 304", resp.StatusCode)
 	}
 
 	// Face tag and portrait.

@@ -147,6 +147,27 @@ func TestSetupAndAuthentication(t *testing.T) {
 	}
 }
 
+// A session used every day still ends SessionMaxAge after it started.
+func TestSessionsHaveAnAbsoluteLifetime(t *testing.T) {
+	s := newStore(t)
+	admin := setup(t, s)
+	start := time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC)
+	now := start
+	s.Now = func() time.Time { return now }
+	token, err := s.CreateSession(ctx, admin.UserID, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ; now.Before(start.Add(SessionMaxAge)); now = now.Add(24 * time.Hour) {
+		if _, err := s.SessionByToken(ctx, token); err != nil {
+			t.Fatalf("day %d: %v", int(now.Sub(start).Hours()/24), err)
+		}
+	}
+	if _, err := s.SessionByToken(ctx, token); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after %v: %v, want ErrNotFound", SessionMaxAge, err)
+	}
+}
+
 func TestPersonsAndSearch(t *testing.T) {
 	s := newStore(t)
 	a := setup(t, s)

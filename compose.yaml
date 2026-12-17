@@ -5,8 +5,10 @@
 # the newest build from main), GOTREE_PORT the host port and GOTREE_BIND the
 # host address; all can go in a .env file next to this one.
 #
-# The port is published on 127.0.0.1 only: a fresh GoTree lets whoever opens it
-# first create the admin account. Finish the setup (or set
+# The port is published on 127.0.0.1 only: a fresh GoTree lets whoever completes
+# the setup first become its administrator. Through the port mapping the setup
+# screen asks for the setup code that `docker compose logs gotree` shows
+# (setupCode=XXXX-XXXX). Finish the setup (or set
 # GOTREE_ADMIN_PASSWORD below) before you expose it, then either put a reverse
 # proxy with TLS in front of it on this host, or set GOTREE_BIND=0.0.0.0 to
 # publish the port on every interface.

@@ -428,6 +428,14 @@ func (s *Store) ApplyDates(ctx context.Context, a Actor, changes []DateChange) (
 		}
 		defer update.Close()
 		now := s.now()
+		// Checked for every change before any is matched against its stored
+		// date, so neither an error nor the counts tell whether a guessed
+		// date of a living person was right.
+		for _, c := range changes {
+			if err := s.checkLivingRecord(ctx, tx, a, "event", c.EventID); err != nil {
+				return err
+			}
+		}
 		for _, c := range changes {
 			date, key, keyEnd, qual := parseDate(c.Date)
 			r, err := update.ExecContext(ctx, c.Date, date, key, keyEnd, qual, now, nullID(a.UserID), c.EventID, a.TreeID, c.Raw)

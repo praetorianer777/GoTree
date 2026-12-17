@@ -192,6 +192,32 @@ func (s *Store) checkLivingEvent(ctx context.Context, q queryer, a Actor, person
 	return s.checkLivingWrite(ctx, q, a, ids...)
 }
 
+// checkLivingRecord is checkLivingWrite for the people a person, event or
+// family record belongs to; other records belong to no one.
+func (s *Store) checkLivingRecord(ctx context.Context, q queryer, a Actor, entityType string, id int64) error {
+	if !a.HidesLiving() {
+		return nil
+	}
+	switch entityType {
+	case "person":
+		return s.checkLivingWrite(ctx, q, a, id)
+	case "family":
+		return s.checkLivingEvent(ctx, q, a, nil, &id)
+	case "event":
+		var personID, familyID sql.NullInt64
+		err := q.QueryRowContext(ctx, `SELECT person_id, family_id FROM events WHERE id = ? AND tree_id = ?`, id, a.TreeID).
+			Scan(&personID, &familyID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.checkLivingEvent(ctx, q, a, ptrID(personID), ptrID(familyID))
+	}
+	return nil
+}
+
 // checkLivingFamily is checkLivingWrite for the partners of a family.
 func (s *Store) checkLivingFamily(ctx context.Context, q queryer, a Actor, partners ...*int64) error {
 	var ids []int64

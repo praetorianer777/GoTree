@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -107,4 +108,46 @@ func TestExportEndpoints(t *testing.T) {
 		t.Errorf("verify: %+v", report)
 	}
 	c.call("GET", "/api/export/gedcom?privacy=nobody", nil, http.StatusUnprocessableEntity, nil)
+}
+
+// Issue #142: a GEDZIP that leaves living people out carries no photo of
+// theirs.
+func TestGedzipLeavesOutLivingPeoplesPhotos(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	anna := mustID(t, c, "/api/persons", map[string]any{"givenNames": "Anna", "surname": "Living", "isLiving": true})
+	if status, body := c.upload(fmt.Sprintf("/api/media?entityType=person&entityId=%d", anna), "anna.png", pngBytes(t)); status != http.StatusCreated {
+		t.Fatalf("upload %d %s", status, body)
+	}
+	for _, privacy := range []string{"exclude-living", "name-only"} {
+		status, body := c.do("GET", "/api/export/gedcom?format=gedzip&version=7.0&privacy="+privacy, nil)
+		if status != http.StatusOK {
+			t.Fatalf("export %d %s", status, body)
+		}
+		zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range zr.File {
+			if strings.HasPrefix(f.Name, "media/") {
+				t.Errorf("%s: the zip has the living person's photo %s", privacy, f.Name)
+			}
+		}
+	}
+}
+
+// Issue #142: the export check needs the private flag; without it the
+// counts would tell a token what it may not see.
+func TestVerifyExportNeedsPrivateFlag(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	mustID(t, c, "/api/stories", map[string]any{"title": "p1", "text": "x", "privacy": "private"})
+	plain := bearer(t, ts, createScopedToken(c, map[string]any{"name": "ex", "scopes": []string{"export:read", "stories:write"}}).Token)
+	if status, body := plain("GET", "/api/export/verify", nil); status != http.StatusForbidden || !strings.Contains(string(body), `"private"`) {
+		t.Errorf("without the private flag: %d %s", status, body)
+	}
+	private := bearer(t, ts, createScopedToken(c, map[string]any{"name": "exp", "scopes": []string{"export:read", "stories:write"}, "private": true}).Token)
+	if status, body := private("GET", "/api/export/verify", nil); status != http.StatusOK || !strings.Contains(string(body), `"ok":true`) {
+		t.Errorf("with the private flag: %d %s", status, body)
+	}
 }

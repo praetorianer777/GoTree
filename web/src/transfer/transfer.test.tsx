@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { ImportReport } from '../api/types'
 import { axeViolations } from '../test/axe'
-import { mockApi, renderApp } from '../test/render'
+import { loggedInState, mockApi, renderApp } from '../test/render'
 
 const report: ImportReport = {
   format: 'gramps',
@@ -56,5 +56,22 @@ describe('Gramps import', () => {
     expect(screen.queryByLabelText('Media files (optional)')).not.toBeInTheDocument()
     await user.upload(input, new File(['0 HEAD'], 'tree.ged'))
     expect(screen.queryByLabelText('Media files (optional)')).not.toBeInTheDocument()
+  })
+})
+
+describe('Export check', () => {
+  it('is offered to those who may edit the tree only', async () => {
+    mockApi({ 'GET /api/persons': [200, { items: [], total: 0 }] })
+    const { unmount } = renderApp('/import-export')
+    expect(await screen.findByRole('button', { name: 'Check the export' })).toBeInTheDocument()
+    unmount()
+
+    mockApi({
+      'GET /api/auth/state': [200, { ...loggedInState, tree: { ...loggedInState.tree!, role: 'viewer' } }],
+      'GET /api/persons': [200, { items: [], total: 0 }],
+    })
+    renderApp('/import-export')
+    expect(await screen.findByRole('link', { name: 'Download' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Check the export' })).not.toBeInTheDocument()
   })
 })

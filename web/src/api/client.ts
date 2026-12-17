@@ -99,6 +99,8 @@ export interface User {
 
 export interface AuthState {
   setupRequired: boolean
+  /** Setup from another machine needs the code the server printed to its log. */
+  setupCodeRequired?: boolean
   user: User | null
   tree: { id: number; name: string; role: 'owner' | 'editor' | 'viewer' } | null
   /** Signed in with a password an administrator chose; a new one comes first. */
@@ -111,6 +113,7 @@ export interface SetupInput {
   username: string
   password: string
   treeName: string
+  setupCode?: string
 }
 
 export const setup = (input: SetupInput) => postJSON<AuthState>('/auth/setup', input)
