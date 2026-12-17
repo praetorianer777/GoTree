@@ -295,21 +295,9 @@ func (s *Store) MissingInfo(ctx context.Context, a Actor) (MissingReport, error)
 	return rep, err
 }
 
-// personRefsChunked stays below SQLite's limit on bound parameters.
+// personRefsChunked is personRefs outside a transaction.
 func (s *Store) personRefsChunked(ctx context.Context, a Actor, ids []int64) (map[int64]PersonRef, error) {
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	out := map[int64]PersonRef{}
-	for chunk := range slices.Chunk(ids, 500) {
-		refs, err := s.personRefs(ctx, s.DB, a, chunk)
-		if err != nil {
-			return nil, err
-		}
-		for id, r := range refs {
-			out[id] = r
-		}
-	}
-	return out, nil
+	return s.personRefs(ctx, s.DB, a, ids)
 }
 
 // DateProposal suggests a GEDCOM form for an event date.
