@@ -151,3 +151,46 @@ func TestVerifyExportNeedsPrivateFlag(t *testing.T) {
 		t.Errorf("with the private flag: %d %s", status, body)
 	}
 }
+
+// Issue #151: importing a GEDZIP archive brings its photos along, linked
+// to the people they belong to.
+func TestGedzipImportKeepsMedia(t *testing.T) {
+	c := loggedIn(t, newServer(t, builtFrontend))
+	anna := mustID(t, c, "/api/persons", map[string]any{"givenNames": "Anna", "surname": "Müller", "isLiving": false})
+	if status, body := c.upload(fmt.Sprintf("/api/media?entityType=person&entityId=%d", anna), "anna.png", pngBytes(t)); status != http.StatusCreated {
+		t.Fatalf("upload %d %s", status, body)
+	}
+	status, archive := c.do("GET", "/api/export/gedcom?format=gedzip&version=7.0", nil)
+	if status != http.StatusOK {
+		t.Fatalf("export %d", status)
+	}
+
+	other := loggedIn(t, newServer(t, builtFrontend))
+	status, body := other.upload("/api/import/gedcom", "tree.gdz", archive)
+	if status != http.StatusOK {
+		t.Fatalf("import %d %s", status, body)
+	}
+	var report store.ImportReport
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Counts["media"] != 1 || len(report.MissingMedia) != 0 {
+		t.Errorf("report %v missing %v", report.Counts, report.MissingMedia)
+	}
+	var list struct {
+		Items []struct {
+			ID int64 `json:"id"`
+		} `json:"items"`
+	}
+	other.call("GET", "/api/persons?q=Anna", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 {
+		t.Fatalf("persons %+v", list)
+	}
+	var media []struct {
+		ID int64 `json:"id"`
+	}
+	other.call("GET", fmt.Sprintf("/api/media?entityType=person&entityId=%d", list.Items[0].ID), nil, http.StatusOK, &media)
+	if len(media) != 1 {
+		t.Errorf("Anna's media after the import: %+v", media)
+	}
+}

@@ -499,7 +499,7 @@
     "importTitle": "Stammbaum importieren",
     "importIntro": "Hol deinen Stammbaum aus einem anderen Programm herüber. GEDCOM ist das Austauschformat der Genealogieprogramme: Exportiere aus Ancestry, MyHeritage, FamilySearch, webtrees oder RootsMagic und importiere die Datei hier. Aus Gramps importierst du besser dessen eigenes Format, das mehr erhält und die Fotos mitbringen kann. Nichts geht verloren: Was GoTree nicht nutzt, wird aufbewahrt und beim Export zurückgeschrieben oder im Bericht aufgeführt.",
     "file": "Zu importierende Datei",
-    "fileHint": "Eine GEDCOM-Datei (.ged oder eine .zip / .gdz, die eine enthält; GEDCOM 5.5, 5.5.1 und 7.0), eine Gramps-XML-Datei (.gramps) oder ein Gramps-Paket mit seinen Medien (.gpkg).",
+    "fileHint": "Eine GEDCOM-Datei (.ged oder eine .zip / .gdz, die eine samt Fotos enthält; GEDCOM 5.5, 5.5.1 und 7.0), eine Gramps-XML-Datei (.gramps) oder ein Gramps-Paket mit seinen Medien (.gpkg).",
     "mediaFile": "Mediendateien (optional)",
     "mediaHint": "Eine .gramps-Datei enthält keine Fotos. Füge ein Zip des Medienordners oder den Medienexport von Gramps Web hinzu; Dateien werden über den Namen oder ihre Prüfsumme zugeordnet.",
     "importButton": "Importieren",

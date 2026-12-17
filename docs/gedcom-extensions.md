@@ -25,6 +25,37 @@ partners or has no `PEDI` value.
 or name) as `disputed` or `disproven`. GoTree keeps such facts instead of deleting them; programs
 that do not know the tag still see the fact itself.
 
+## _union
+
+`FAM._UNION <type>` — what kind of couple the family is: `married` or `partners` (living together
+without being married). Left out when unknown. Without it, GoTree reads a family with a `MARR` event
+as married.
+
+## Participants in GEDCOM 5.5.1
+
+GEDCOM 5.5.1 has no participants of an event. GoTree writes them as `ASSO` on the record whose event
+it is, the person or (outside the standard) the family, with `RELA <role> (<event tag>)`:
+
+```
+0 @F1@ FAM
+1 MARR
+2 DATE 1870
+1 ASSO @I5@
+2 RELA witness (MARR)
+2 NOTE Brother of the bride.
+```
+
+The second event of a type is `(CENS 2)`, the third `(CENS 3)`; a role of its own is
+`other: midwife (BIRT)`. GEDCOM 7 has `ASSO` with `ROLE` on the event itself; a role it has no word
+for, such as `informant`, or a role of its own is `ROLE OTHER` with the role as `PHRASE`.
+
+## Dates in GEDCOM 7
+
+GEDCOM 7 has neither dual years nor `INT`. A date with dual years is written without them, with its
+5.5.1 form as `PHRASE` (`DATE ABT 1750` / `PHRASE ABT 1750/51`); an `INT` date as the date with
+its interpretation as `PHRASE`. A date that is not valid GEDCOM is an empty `DATE` with the text as
+`PHRASE`, and comes back as a date phrase `(…)`.
+
 ## _heirloom
 
 `0 @H1@ _HEIRLOOM` — an object handed down in the family, as a record of its own:

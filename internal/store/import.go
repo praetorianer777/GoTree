@@ -10,8 +10,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/praetorianer777/gotree/internal/gedcom"
+	"github.com/praetorianer777/gotree/internal/gendate"
 )
 
 // Import modes.
@@ -122,8 +125,14 @@ type importer struct {
 	families map[string]int64
 	sources  map[string]int64
 	repos    map[string]int64
+	// oldRepos are the archives the tree had before, by lower-case name.
+	oldRepos map[string]int64
 	notes    map[string]string
 	places   map[string]int64
+	// media maps OBJE records whose files came with the upload to the
+	// media they became; files holds those files by OBJE xref.
+	media map[string]int64
+	files map[string]NewMedia
 	// pedigree[child][family] is the FAMC.PEDI relation of a child.
 	pedigree map[string]map[string]string
 	deferred []deferredParticipant
@@ -141,10 +150,11 @@ type deferredStoryLink struct {
 }
 
 type deferredParticipant struct {
-	eventID int64
-	xref    string
-	role    string
-	line    int
+	eventID          int64
+	xref             string
+	role, customRole string
+	notes            string
+	line             int
 }
 
 func (im *importer) tag(path, outcome, reason string) {
@@ -174,6 +184,15 @@ func (im *importer) broken(n *gedcom.Node, what string) {
 // ImportGEDCOM loads a parsed GEDCOM file into the actor's tree, in one
 // transaction: either everything is imported or nothing.
 func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document, mode string) (ImportReport, error) {
+	return s.ImportGEDCOMWithMedia(ctx, a, doc, nil, mode)
+}
+
+// ImportGEDCOMWithMedia imports a GEDCOM file that came with its media
+// files, as in a GEDZIP archive: files holds the stored files by the xref
+// of their OBJE record. With files nil, OBJE records are left out as for a
+// plain GEDCOM file; otherwise an OBJE record without a file is reported
+// as missing.
+func (s *Store) ImportGEDCOMWithMedia(ctx context.Context, a Actor, doc *gedcom.Document, files map[string]NewMedia, mode string) (ImportReport, error) {
 	started := s.Now()
 	report := ImportReport{
 		Format: "gedcom", Version: doc.Version, Encoding: doc.Encoding, Source: doc.Source,
@@ -188,7 +207,7 @@ func (s *Store) ImportGEDCOM(ctx context.Context, a Actor, doc *gedcom.Document,
 			s: s, tx: tx, a: a, doc: doc, now: s.now(), report: &report, tags: map[string]*TagStat{},
 			persons: map[string]int64{}, families: map[string]int64{}, sources: map[string]int64{},
 			repos: map[string]int64{}, notes: map[string]string{}, places: map[string]int64{},
-			pedigree: map[string]map[string]string{},
+			pedigree: map[string]map[string]string{}, media: map[string]int64{}, files: files, oldRepos: map[string]int64{},
 		}
 		if err := im.prepare(ctx); err != nil {
 			return err
@@ -307,13 +326,51 @@ func (im *importer) prepare(ctx context.Context) error {
 	}
 	if im.insertEvent, err = im.tx.PrepareContext(ctx, `
 		INSERT INTO events (tree_id, person_id, family_id, type, custom_label, date_raw, date, date_sort, date_sort_end,
-			date_qualifier, place_id, description, notes, sort_order, extra_json, created_at, updated_at, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+			date_qualifier, place_id, description, notes, status, status_reason, sort_order, extra_json,
+			created_at, updated_at, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
 		return err
 	}
 	if im.insertName, err = im.tx.PrepareContext(ctx, `
-		INSERT INTO person_names (person_id, type, given_names, surname, name_prefix, name_suffix, nickname, sort_order)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+		INSERT INTO person_names (person_id, type, given_names, surname, name_prefix, name_suffix, nickname, status, status_reason, sort_order)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+		return err
+	}
+	// A tree imported into may hold places and archives already (an
+	// "empty" tree has no people, families or sources); the import uses
+	// them instead of adding the same ones again.
+	rows, err := im.tx.QueryContext(ctx, `SELECT id, coalesce(parent_id, 0), name FROM places WHERE tree_id = ?`, im.a.TreeID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id, parent int64
+		var name string
+		if err := rows.Scan(&id, &parent, &name); err != nil {
+			rows.Close()
+			return err
+		}
+		im.places[placeKey(parent, name)] = id
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = im.tx.QueryContext(ctx, `SELECT id, name FROM repositories WHERE tree_id = ? ORDER BY id DESC`, im.a.TreeID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			rows.Close()
+			return err
+		}
+		im.oldRepos[strings.ToLower(name)] = id
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return err
 	}
 	im.insertFTS, err = im.tx.PrepareContext(ctx, `INSERT INTO persons_fts (rowid, names) VALUES (?, ?)`)
@@ -342,6 +399,11 @@ func (im *importer) run(ctx context.Context) error {
 	}
 	for _, r := range byTag["REPO"] {
 		if err := im.repository(ctx, r); err != nil {
+			return err
+		}
+	}
+	for _, r := range byTag["OBJE"] {
+		if err := im.mediaRecord(ctx, r); err != nil {
 			return err
 		}
 	}
@@ -395,7 +457,8 @@ func (im *importer) run(ctx context.Context) error {
 			continue
 		}
 		if _, err := im.tx.ExecContext(ctx, `
-			INSERT OR IGNORE INTO event_participants (event_id, person_id, role) VALUES (?, ?, ?)`, p.eventID, pid, p.role); err != nil {
+			INSERT OR IGNORE INTO event_participants (event_id, person_id, role, custom_role, notes) VALUES (?, ?, ?, ?, ?)`,
+			p.eventID, pid, p.role, p.customRole, p.notes); err != nil {
 			return err
 		}
 	}
@@ -407,8 +470,10 @@ func (im *importer) run(ctx context.Context) error {
 				im.tag(tag, TagDropped, "GoTree writes its own submitter")
 			}
 		case "OBJE":
-			for range recs {
-				im.tag(tag, TagDropped, "media files are not part of a GEDCOM file; upload them in GoTree")
+			for _, r := range recs {
+				if _, ok := im.media[r.Xref]; !ok {
+					im.tag(tag, TagDropped, "media files are not part of a GEDCOM file; upload them in GoTree or import a GEDZIP archive")
+				}
 			}
 		default:
 			for range recs {
@@ -489,6 +554,19 @@ func (im *importer) repository(ctx context.Context, r *gedcom.Node) error {
 	if note != "" {
 		notes = append(notes, note)
 	}
+	if existing, ok := im.oldRepos[strings.ToLower(name)]; ok {
+		// The archive was there before the import; what the file adds fills
+		// only what it leaves empty.
+		if _, err := im.tx.ExecContext(ctx, `
+			UPDATE repositories SET address = CASE WHEN address = '' THEN ? ELSE address END,
+				url = CASE WHEN url = '' THEN ? ELSE url END, notes = CASE WHEN notes = '' THEN ? ELSE notes END
+			WHERE id = ?`, address, url, joinNotes(notes), existing); err != nil {
+			return err
+		}
+		im.repos[r.Xref] = existing
+		im.mapped("REPO")
+		return nil
+	}
 	res, err := im.tx.ExecContext(ctx, `
 		INSERT INTO repositories (tree_id, name, address, url, notes, gedcom_xref, extra_json, created_at, updated_at, created_by, updated_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -534,18 +612,42 @@ func flattenAddress(n *gedcom.Node) string {
 	return strings.Join(out, "\n")
 }
 
+// containsLine reports whether s is already written in lines, as a line
+// of its own or as whole words in one ("06108 Halle" has the city Halle;
+// "Hallesche Str. 5" does not).
 func containsLine(lines []string, s string) bool {
 	for _, l := range lines {
-		if strings.Contains(l, s) {
-			return true
+		for _, line := range strings.Split(l, "\n") {
+			for i := 0; ; {
+				j := strings.Index(line[i:], s)
+				if j < 0 {
+					break
+				}
+				start, end := i+j, i+j+len(s)
+				if wordEdge(line, start) && wordEdge(line, end) {
+					return true
+				}
+				i = start + 1
+			}
 		}
 	}
 	return false
 }
 
+// wordEdge reports whether byte offset i of s is not inside a word.
+func wordEdge(s string, i int) bool {
+	before, _ := utf8.DecodeLastRuneInString(s[:i])
+	after, _ := utf8.DecodeRuneInString(s[i:])
+	isWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	return !isWord(before) || !isWord(after)
+}
+
 // other files an unmapped line: known noise is dropped, everything else
 // kept verbatim.
 func (im *importer) other(ctx string, c *gedcom.Node, kept *[]keptNode) {
+	if im.isMediaRef(c) {
+		return // linked by linkMedia
+	}
 	if reason, ok := droppedTags[c.Tag]; ok {
 		im.tag(ctx+"."+c.Tag, TagDropped, reason)
 		return
@@ -606,7 +708,7 @@ func (im *importer) source(ctx context.Context, r *gedcom.Node) error {
 	}
 	im.sources[r.Xref] = id
 	im.mapped("SOUR")
-	return nil
+	return im.linkMedia(ctx, "SOUR", r, "source", id)
 }
 
 func (im *importer) createSource(ctx context.Context, title, author, publ, call, notes string, repo sql.NullInt64, xref string, kept []keptNode) (int64, error) {
@@ -699,6 +801,11 @@ func (im *importer) citation(ctx context.Context, ctxPath string, c *gedcom.Node
 // GIVN/SURN/… parts, which win over the slashes.
 type parsedName struct {
 	given, surname, prefix, suffix, nickname, nameType string
+	status, statusReason                               string
+	// stat is the _STAT line, for a name that has no status of its own.
+	stat      *gedcom.Node
+	notes     []string
+	citations []*gedcom.Node
 }
 
 func (im *importer) name(n *gedcom.Node, kept *[]keptNode, ctx string) parsedName {
@@ -733,8 +840,25 @@ func (im *importer) name(n *gedcom.Node, kept *[]keptNode, ctx string) parsedNam
 			spfx = c.Value
 		case "TYPE":
 			p.nameType = c.Value
-		case "SOUR", "NOTE", "SNOTE":
-			continue // handled by the caller
+			// GEDCOM 7 names a type it has no word for, such as religious,
+			// in the phrase of OTHER.
+			if ph := c.Text("PHRASE"); ph != "" && strings.EqualFold(strings.TrimSpace(c.Value), "OTHER") {
+				p.nameType = ph
+				im.mapped(ctx + ".NAME.TYPE.PHRASE")
+			}
+		case "_STAT":
+			st, reason, ok := im.factStatus(c)
+			if !ok {
+				im.other(ctx+".NAME", c, kept)
+				continue
+			}
+			p.status, p.statusReason, p.stat = st, reason, c
+			continue // mapped or kept by the caller
+		case "NOTE", "SNOTE":
+			p.notes = append(p.notes, im.noteText(c))
+		case "SOUR":
+			p.citations = append(p.citations, c)
+			continue // mapped by citation
 		default:
 			im.other(ctx+".NAME", c, kept)
 			continue
@@ -746,6 +870,22 @@ func (im *importer) name(n *gedcom.Node, kept *[]keptNode, ctx string) parsedNam
 	}
 	p.given, p.surname = collapse(p.given), collapse(p.surname)
 	return p
+}
+
+// factStatus reads a _STAT line: disputed or disproven, with the reason
+// in its NOTE.
+func (im *importer) factStatus(n *gedcom.Node) (status, reason string, ok bool) {
+	st := strings.ToLower(strings.TrimSpace(n.Value))
+	if st != StatusDisputed && st != StatusDisproven {
+		return "", "", false
+	}
+	var notes []string
+	for _, c := range n.Children {
+		if c.Tag == "NOTE" || c.Tag == "SNOTE" {
+			notes = append(notes, im.noteText(c))
+		}
+	}
+	return st, joinNotes(notes), true
 }
 
 func nameType(gedcomType, tag string) string {
@@ -773,7 +913,6 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 	var notes []string
 	var primary *parsedName
 	var others []parsedName
-	var primaryNode *gedcom.Node
 	sex := "U"
 	var events, citations, assos []*gedcom.Node
 
@@ -781,8 +920,20 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 		switch {
 		case c.Tag == "NAME":
 			p := im.name(c, &kept, "INDI")
+			// Names have no notes of their own in GoTree; they go to the
+			// person's, naming the other name they are about.
+			for _, n := range p.notes {
+				if primary != nil {
+					n = fmt.Sprintf("%s: %s", strings.TrimSpace(c.Value), n)
+				}
+				notes = append(notes, n)
+			}
 			if primary == nil {
-				primary, primaryNode = &p, c
+				primary = &p
+				// GoTree keeps no status on the main name.
+				if p.stat != nil {
+					im.keep("INDI.NAME", p.stat, &kept)
+				}
 			} else {
 				p.nameType = nameType(p.nameType, c.Tag)
 				others = append(others, p)
@@ -836,21 +987,35 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 	allNames := []string{primary.given, primary.surname, primary.nickname}
 	for i, n := range others {
 		if n.given == "" && n.surname == "" && n.nickname == "" {
+			citations = append(citations, n.citations...)
 			continue
 		}
-		if _, err := im.insertName.ExecContext(ctx, pid, n.nameType, n.given, n.surname, n.prefix, n.suffix, n.nickname, i); err != nil {
+		status := n.status
+		if status == "" {
+			status = StatusAccepted
+		}
+		res, err := im.insertName.ExecContext(ctx, pid, n.nameType, n.given, n.surname, n.prefix, n.suffix, n.nickname,
+			status, n.statusReason, i)
+		if err != nil {
 			return err
+		}
+		if n.stat != nil {
+			im.mapped("INDI.NAME._STAT")
+		}
+		nid, _ := res.LastInsertId()
+		for _, c := range n.citations {
+			if err := im.citation(ctx, "INDI.NAME", c, "name", nid); err != nil {
+				return err
+			}
 		}
 		allNames = append(allNames, n.given, n.surname, n.nickname)
 	}
 	if _, err := im.insertFTS.ExecContext(ctx, pid, strings.Join(allNames, " ")); err != nil {
 		return err
 	}
-	if primaryNode != nil {
-		for _, c := range primaryNode.All("SOUR") {
-			if err := im.citation(ctx, "INDI.NAME", c, "person", pid); err != nil {
-				return err
-			}
+	for _, c := range primary.citations {
+		if err := im.citation(ctx, "INDI.NAME", c, "person", pid); err != nil {
+			return err
 		}
 	}
 	for _, c := range citations {
@@ -858,37 +1023,79 @@ func (im *importer) person(ctx context.Context, r *gedcom.Node) error {
 			return err
 		}
 	}
-	eventIDs := map[string]int64{}
+	eventIDs := map[string][]int64{}
 	for i, e := range events {
 		id, err := im.event(ctx, "INDI", e, sql.NullInt64{Int64: pid, Valid: true}, sql.NullInt64{}, i)
 		if err != nil {
 			return err
 		}
-		if _, seen := eventIDs[e.Tag]; !seen {
-			eventIDs[e.Tag] = id
-		}
+		eventIDs[e.Tag] = append(eventIDs[e.Tag], id)
 	}
-	// GoTree writes shared-event participants in 5.5.1 as
-	// "ASSO @I2@ / RELA godparent (BAPM)" on the principal.
-	for _, asso := range assos {
-		m := sharedEventRela.FindStringSubmatch(asso.Text("RELA"))
-		eid, ok := eventIDs[m[2]]
-		if !ok {
-			im.keep("INDI", asso, &kept)
-			continue
-		}
-		im.deferred = append(im.deferred, deferredParticipant{eventID: eid, xref: asso.Pointer, role: m[1], line: asso.Line})
-		im.mapped("INDI.ASSO")
+	if err := im.linkMedia(ctx, "INDI", r, "person", pid); err != nil {
+		return err
 	}
-	return nil
+	return im.sharedParticipants(ctx, "INDI", assos, eventIDs, kept, `UPDATE persons SET extra_json = ? WHERE id = ?`, pid)
 }
 
-var sharedEventRela = regexp.MustCompile(`^(head|spouse|child|parent|sibling|relative|witness|godparent|informant|officiant|clergy|friend|neighbor|other) \(([A-Z_][A-Z0-9_]*)\)$`)
+// sharedParticipants reads the participants of a record's events that
+// GoTree writes in 5.5.1 as "ASSO @I2@ / RELA godparent (BAPM)" on the
+// person or family; see participations. One whose event is not there is
+// kept verbatim, which updates the record's stored lines.
+func (im *importer) sharedParticipants(ctx context.Context, path string, assos []*gedcom.Node, eventIDs map[string][]int64,
+	kept []keptNode, updateExtra string, id int64) error {
+	before := len(kept)
+	for _, asso := range assos {
+		m := sharedEventRela.FindStringSubmatch(asso.Text("RELA"))
+		nth := 1
+		if m[4] != "" {
+			nth, _ = strconv.Atoi(m[4])
+		}
+		ids := eventIDs[m[3]]
+		if nth < 1 || nth > len(ids) {
+			im.keep(path, asso, &kept)
+			continue
+		}
+		var notes []string
+		for _, c := range asso.Children {
+			if c.Tag == "NOTE" || c.Tag == "SNOTE" {
+				notes = append(notes, im.noteText(c))
+			}
+		}
+		im.deferred = append(im.deferred, deferredParticipant{eventID: ids[nth-1], xref: asso.Pointer, role: m[1],
+			customRole: m[2], notes: joinNotes(notes), line: asso.Line})
+		im.mapped(path + ".ASSO")
+	}
+	if len(kept) == before {
+		return nil
+	}
+	_, err := im.tx.ExecContext(ctx, updateExtra, extraJSON(kept), id)
+	return err
+}
+
+var sharedEventRela = regexp.MustCompile(`^(head|spouse|child|parent|sibling|relative|witness|godparent|informant|officiant|clergy|friend|neighbor|other)(?:: (.+?))? \(([A-Z_][A-Z0-9_]*)(?: ([0-9]+))?\)$`)
 
 var assoRoles = map[string]string{
 	"CHIL": "child", "CLERGY": "clergy", "FATH": "parent", "FRIEND": "friend", "GODP": "godparent", "HUSB": "spouse",
 	"MOTH": "parent", "NGHBR": "neighbor", "OFFICIATOR": "officiant", "PARENT": "parent", "SPOU": "spouse",
 	"WIFE": "spouse", "WITN": "witness", "OTHER": "other",
+}
+
+// assoRole reads the ROLE of a GEDCOM 7 ASSO. OTHER takes its phrase: one
+// of GoTree's roles GEDCOM 7 has no word for, such as informant, or a
+// custom role.
+func assoRole(a *gedcom.Node) (role, custom string) {
+	rn := a.First("ROLE")
+	if rn == nil {
+		return "other", ""
+	}
+	if r, ok := assoRoles[strings.ToUpper(strings.TrimSpace(rn.Value))]; ok && r != "other" {
+		return r, ""
+	}
+	ph := strings.TrimSpace(rn.Text("PHRASE"))
+	if oneOf(strings.ToLower(ph), participantRoles...) {
+		return strings.ToLower(ph), ""
+	}
+	return "other", ph
 }
 
 func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, personID, familyID sql.NullInt64, order int) (int64, error) {
@@ -901,6 +1108,7 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 		typ = "_MILT"
 	}
 	label, description, dateRaw := "", "", ""
+	status, statusReason := StatusAccepted, ""
 	var placeID sql.NullInt64
 	if attributeTags[e.Tag] || (e.Value != "" && e.Value != "Y") {
 		description = e.Value
@@ -910,7 +1118,19 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 		switch c.Tag {
 		case "DATE":
 			dateRaw = c.Value
+			if c.Text("PHRASE") != "" {
+				dateRaw = dateText(c)
+				im.mapped(path + ".DATE.PHRASE")
+			}
 			im.mapped(path + ".DATE")
+		case "_STAT":
+			st, reason, ok := im.factStatus(c)
+			if !ok {
+				im.keep(path, c, &kept)
+				continue
+			}
+			status, statusReason = st, reason
+			im.mapped(path + "._STAT")
 		case "PLAC":
 			id, err := im.place(ctx, c, path, &kept)
 			if err != nil {
@@ -963,7 +1183,8 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 		}
 	}
 	res, err := im.insertEvent.ExecContext(ctx, im.a.TreeID, personID, familyID, typ, label, dateRaw, date, key, keyEnd, qual,
-		placeID, description, joinNotes(notes), order, extraJSON(kept), im.now, im.now, nullID(im.a.UserID), nullID(im.a.UserID))
+		placeID, description, joinNotes(notes), status, statusReason, order, extraJSON(kept), im.now, im.now,
+		nullID(im.a.UserID), nullID(im.a.UserID))
 	if err != nil {
 		return 0, err
 	}
@@ -977,12 +1198,19 @@ func (im *importer) event(ctx context.Context, owner string, e *gedcom.Node, per
 		}
 	}
 	for _, a := range assos {
-		role := assoRoles[strings.ToUpper(a.Text("ROLE"))]
-		if role == "" {
-			role = "other"
+		role, custom := assoRole(a)
+		var notes []string
+		for _, c := range a.Children {
+			if c.Tag == "NOTE" || c.Tag == "SNOTE" {
+				notes = append(notes, im.noteText(c))
+			}
 		}
-		im.deferred = append(im.deferred, deferredParticipant{eventID: eid, xref: a.Pointer, role: role, line: a.Line})
+		im.deferred = append(im.deferred, deferredParticipant{eventID: eid, xref: a.Pointer, role: role, customRole: custom,
+			notes: joinNotes(notes), line: a.Line})
 		im.mapped(path + ".ASSO")
+	}
+	if err := im.linkMedia(ctx, path, e, "event", eid); err != nil {
+		return 0, err
 	}
 	return eid, nil
 }
@@ -1001,7 +1229,7 @@ func (im *importer) place(ctx context.Context, n *gedcom.Node, path string, kept
 	}
 	var parent sql.NullInt64
 	for i := len(parts) - 1; i >= 0; i-- {
-		key := fmt.Sprintf("%d|%s", parent.Int64, strings.ToLower(parts[i]))
+		key := placeKey(parent.Int64, parts[i])
 		if id, ok := im.places[key]; ok {
 			parent = sql.NullInt64{Int64: id, Valid: true}
 			continue
@@ -1041,6 +1269,10 @@ func (im *importer) place(ctx context.Context, n *gedcom.Node, path string, kept
 	return parent, nil
 }
 
+func placeKey(parent int64, name string) string {
+	return fmt.Sprintf("%d|%s", parent, strings.ToLower(name))
+}
+
 // coordinate reads "N50.123" / "S12.5" style GEDCOM coordinates.
 func coordinate(v string, pos, neg byte) (float64, bool) {
 	v = strings.TrimSpace(v)
@@ -1075,8 +1307,10 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 	var kept []keptNode
 	var notes []string
 	var p1, p2 sql.NullInt64
-	var children, events, citations []*gedcom.Node
+	var wife *gedcom.Node
+	var children, events, citations, assos []*gedcom.Node
 	married := false
+	union := ""
 	for _, c := range r.Children {
 		switch {
 		case c.Tag == "HUSB" || c.Tag == "WIFE":
@@ -1096,7 +1330,15 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 				continue
 			}
 			*target = sql.NullInt64{Int64: id, Valid: true}
+			if c.Tag == "WIFE" {
+				wife = c
+			}
 			im.mapped("FAM." + c.Tag)
+		case c.Tag == "_UNION" && (c.Value == "married" || c.Value == "partners"):
+			union = c.Value
+			im.mapped("FAM._UNION")
+		case c.Tag == "ASSO" && sharedEventRela.MatchString(c.Text("RELA")):
+			assos = append(assos, c)
 		case c.Tag == "CHIL":
 			children = append(children, c)
 		case familyEventTagsIn[c.Tag]:
@@ -1118,10 +1360,16 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 	// the schema; the second mention is kept verbatim instead.
 	if p1.Valid && p2.Valid && p1.Int64 == p2.Int64 {
 		p2 = sql.NullInt64{}
+		im.keep("FAM", wife, &kept)
+		im.report.BrokenReferences = append(im.report.BrokenReferences,
+			fmt.Sprintf("line %d: @%s@ is both partners of family @%s@; the second mention was kept as written", wife.Line, wife.Pointer, r.Xref))
 	}
-	union := "unknown"
-	if married {
+	switch {
+	case union != "":
+	case married:
 		union = "married"
+	default:
+		union = "unknown"
 	}
 	res, err := im.tx.ExecContext(ctx, `
 		INSERT INTO families (tree_id, partner1_id, partner2_id, union_type, notes, gedcom_xref, extra_json, created_at, updated_at, created_by, updated_by)
@@ -1172,24 +1420,42 @@ func (im *importer) family(ctx context.Context, r *gedcom.Node) error {
 			return err
 		}
 	}
+	eventIDs := map[string][]int64{}
 	for i, e := range events {
-		if _, err := im.event(ctx, "FAM", e, sql.NullInt64{}, sql.NullInt64{Int64: fid, Valid: true}, i); err != nil {
+		id, err := im.event(ctx, "FAM", e, sql.NullInt64{}, sql.NullInt64{Int64: fid, Valid: true}, i)
+		if err != nil {
 			return err
 		}
+		eventIDs[e.Tag] = append(eventIDs[e.Tag], id)
 	}
-	return nil
+	if err := im.linkMedia(ctx, "FAM", r, "family", fid); err != nil {
+		return err
+	}
+	return im.sharedParticipants(ctx, "FAM", assos, eventIDs, kept, `UPDATE families SET extra_json = ? WHERE id = ?`, fid)
 }
 
-// dateText is a DATE line as GoTree stores it: the value, or the phrase
-// a GEDCOM 7 date carries instead.
+// dateText is a DATE line as GoTree stores it. A GEDCOM 7 date may carry
+// a PHRASE: alone it is a date phrase; GoTree writes there the 5.5.1 form
+// of a date with dual years, which wins when it matches the value; next to
+// a plain date it is the interpretation of an INT date.
 func dateText(n *gedcom.Node) string {
-	if v := strings.TrimSpace(n.Value); v != "" {
+	v := strings.TrimSpace(n.Value)
+	ph := strings.TrimSpace(n.Text("PHRASE"))
+	switch {
+	case ph == "":
 		return canonicalDate(v)
-	}
-	if ph := n.Text("PHRASE"); ph != "" {
+	case v == "":
 		return "(" + ph + ")"
 	}
-	return ""
+	if d, err := gendate.Parse(ph); err == nil {
+		if value, _ := d.GEDCOM7(); canonicalDate(value) == canonicalDate(v) {
+			return d.String()
+		}
+	}
+	if d, err := gendate.Parse(v); err == nil && d.Qualifier == gendate.QualifierNone {
+		return "INT " + d.String() + " (" + strings.Trim(ph, "()") + ")"
+	}
+	return canonicalDate(v)
 }
 
 // heirloom reads a GoTree _HEIRLOOM record (docs/gedcom-extensions.md).
@@ -1260,7 +1526,9 @@ func (im *importer) heirloom(ctx context.Context, r *gedcom.Node) error {
 			citations = append(citations, c)
 			continue
 		default:
-			im.tag(path+"."+c.Tag, TagDropped, "not part of an heirloom in GoTree")
+			if !im.isMediaRef(c) {
+				im.tag(path+"."+c.Tag, TagDropped, "not part of an heirloom in GoTree")
+			}
 			continue
 		}
 		im.mapped(path + "." + c.Tag)
@@ -1291,6 +1559,9 @@ func (im *importer) heirloom(ctx context.Context, r *gedcom.Node) error {
 		if err := im.citation(ctx, path, c, "heirloom", id); err != nil {
 			return err
 		}
+	}
+	if err := im.linkMedia(ctx, path, r, "heirloom", id); err != nil {
+		return err
 	}
 	im.mapped(path)
 	im.report.Counts["heirlooms"]++
@@ -1376,7 +1647,9 @@ func (im *importer) story(ctx context.Context, r *gedcom.Node) (int64, error) {
 			citations = append(citations, c)
 			continue
 		default:
-			im.tag(path+"."+c.Tag, TagDropped, "not part of a story in GoTree")
+			if !im.isMediaRef(c) {
+				im.tag(path+"."+c.Tag, TagDropped, "not part of a story in GoTree")
+			}
 			continue
 		}
 		im.mapped(path + "." + c.Tag)
@@ -1398,7 +1671,70 @@ func (im *importer) story(ctx context.Context, r *gedcom.Node) (int64, error) {
 			return 0, err
 		}
 	}
+	if err := im.linkMedia(ctx, path, r, "story", id); err != nil {
+		return 0, err
+	}
 	im.mapped(path)
 	im.report.Counts["stories"]++
 	return id, nil
+}
+
+// mediaRecord turns an OBJE record whose file came with the upload into a
+// medium of the tree.
+func (im *importer) mediaRecord(ctx context.Context, r *gedcom.Node) error {
+	if im.files == nil || r.Xref == "" {
+		return nil
+	}
+	f, ok := im.files[r.Xref]
+	if !ok {
+		line := r.Xref
+		if file := r.Text("FILE"); file != "" {
+			line += ": " + file
+		}
+		im.report.MissingMedia = append(im.report.MissingMedia, line)
+		return nil
+	}
+	id, created, err := im.s.insertMedia(ctx, im.tx, im.a, f)
+	if err != nil {
+		return err
+	}
+	if created {
+		title := ""
+		if file := r.First("FILE"); file != nil {
+			title = file.Text("TITL")
+		}
+		if title == "" {
+			title = r.Text("TITL")
+		}
+		if title = collapse(title); title != "" {
+			if _, err := im.tx.ExecContext(ctx, `UPDATE media SET title = ? WHERE id = ?`, truncate(title, 200), id); err != nil {
+				return err
+			}
+		}
+		im.report.Counts["media"]++
+	}
+	im.media[r.Xref] = id
+	im.mapped("OBJE")
+	return nil
+}
+
+// isMediaRef reports whether n points at an OBJE record that became a
+// medium; linkMedia links it.
+func (im *importer) isMediaRef(n *gedcom.Node) bool {
+	_, ok := im.media[n.Pointer]
+	return n.Tag == "OBJE" && n.Pointer != "" && ok
+}
+
+// linkMedia links a record to the media its OBJE lines point at.
+func (im *importer) linkMedia(ctx context.Context, path string, n *gedcom.Node, entityType string, id int64) error {
+	for _, c := range n.Children {
+		if !im.isMediaRef(c) {
+			continue
+		}
+		if err := insertMediaLink(ctx, im.tx, im.media[c.Pointer], MediaLinkInput{EntityType: entityType, EntityID: id}); err != nil {
+			return err
+		}
+		im.mapped(path + ".OBJE")
+	}
+	return nil
 }

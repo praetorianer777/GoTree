@@ -439,14 +439,15 @@ func julianToGregorian(y, m, d int) (int, int, int) {
 // GEDCOM7 renders the date for GEDCOM 7, which spells calendars as
 // keywords ("JULIAN 4 OCT 1582"), writes "BCE" and has neither INT nor
 // dual years. What 7.0 cannot express goes into phrase, to be written as a
-// DATE.PHRASE substructure; value may then be empty.
+// DATE.PHRASE substructure; value may then be empty. A date with dual years
+// has its whole 5.5.1 form as the phrase, so a reader can restore it.
 func (d Date) GEDCOM7() (value, phrase string) {
 	simple := func(sd *SimpleDate) string {
 		s := strings.Replace(sd.String(), "@#DJULIAN@ ", "JULIAN ", 1)
 		s = strings.Replace(s, " B.C.", " BCE", 1)
 		if sd.DualYear != 0 {
 			s = strings.Replace(s, fmt.Sprintf("/%02d", sd.DualYear%100), "", 1)
-			phrase = sd.String()
+			phrase = d.String()
 		}
 		return s
 	}
