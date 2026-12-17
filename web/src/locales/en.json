@@ -587,7 +587,10 @@
       "repositories": "Archives",
       "citations": "Citations",
       "heirlooms": "Heirlooms",
-      "custody": "Heirloom holders"
+      "custody": "Heirloom holders",
+      "name texts": "Names unchanged",
+      "place texts": "Place names unchanged",
+      "source texts": "Source titles unchanged"
     }
   },
   "relationship": {

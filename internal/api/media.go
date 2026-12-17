@@ -146,7 +146,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		s.readImageMeta(&in)
 		if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
 			release()
-			s.removeUnusedFiles(stored.SHA256)
+			s.removeFiles(stored.SHA256)
 			writeError(w, http.StatusUnprocessableEntity, media.ErrTooManyPixels.Error())
 			return
 		}
@@ -154,7 +154,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	m, created, err := s.Store.CreateMedia(r.Context(), actorFrom(r), in, link)
 	release()
 	if err != nil {
-		s.removeUnusedFiles(stored.SHA256)
+		s.removeFiles(stored.SHA256)
 		writeStoreError(w, s.Log, err)
 		return
 	}

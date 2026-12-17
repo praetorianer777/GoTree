@@ -45,6 +45,41 @@ var countQueries = []struct{ kind, query string }{
 	{"story links", `SELECT count(*) FROM story_links l JOIN stories s ON s.id = l.story_id WHERE s.tree_id = ?` + notPrivate},
 }
 
+// textQueries read text the round trip must keep character for character;
+// counts alone miss an export whose encoding garbles every umlaut.
+var textQueries = []struct{ kind, query string }{
+	{"name texts", `SELECT given_names || ' /' || surname || '/' FROM persons WHERE tree_id = ?`},
+	{"place texts", `SELECT name FROM places WHERE tree_id = ?`},
+	{"source texts", `SELECT title FROM sources WHERE tree_id = ?`},
+}
+
+// treeTexts returns, per text kind, how often each value occurs.
+func (s *Store) treeTexts(ctx context.Context, treeID int64) (map[string]map[string]int, error) {
+	out := map[string]map[string]int{}
+	for _, q := range textQueries {
+		seen := map[string]int{}
+		rows, err := s.DB.QueryContext(ctx, q.query, treeID)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			seen[v]++
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+		out[q.kind] = seen
+	}
+	return out, nil
+}
+
 // The markers below stand in the count queries for what an export leaves
 // out for those who may not see private stories; treeCounts fills them in.
 const (
@@ -146,10 +181,31 @@ func (s *Store) VerifyExport(ctx context.Context, a Actor, version7 bool, appVer
 	if err != nil {
 		return report, err
 	}
+	textsBefore, err := s.treeTexts(ctx, a.TreeID)
+	if err != nil {
+		return report, err
+	}
+	textsAfter, err := tmp.treeTexts(ctx, treeID)
+	if err != nil {
+		return report, err
+	}
 	report.OK = len(report.Dropped) == 0
 	for _, c := range countQueries {
 		report.Rows = append(report.Rows, VerifyRow{Kind: c.kind, Tree: before[c.kind], RoundTrip: after[c.kind]})
-		if before[c.kind] != after[c.kind] {
+	}
+	// A text row counts the values in the tree and how many of them came
+	// back unchanged.
+	for _, q := range textQueries {
+		row := VerifyRow{Kind: q.kind}
+		got := textsAfter[q.kind]
+		for v, n := range textsBefore[q.kind] {
+			row.Tree += n
+			row.RoundTrip += min(n, got[v])
+		}
+		report.Rows = append(report.Rows, row)
+	}
+	for _, row := range report.Rows {
+		if row.Tree != row.RoundTrip {
 			report.OK = false
 		}
 	}
