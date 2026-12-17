@@ -30,10 +30,16 @@ SQLite file — no database server, no cloud account.
 ## Running
 
 ```bash
-docker run -d -p 8080:8080 -v gotree-data:/data ghcr.io/praetorianer777/gotree
+docker run -d --name gotree -p 127.0.0.1:8080:8080 -v gotree-data:/data ghcr.io/praetorianer777/gotree
 ```
 
-or download a binary from the releases page and run `./gotree`. Open http://localhost:8080.
+or download a binary from the releases page and run `./gotree`. Open http://localhost:8080. Both
+listen on this machine only (`127.0.0.1`); see the warning below before you open GoTree to other
+machines.
+
+Because of Docker's port mapping, a browser on the host does not reach the container as a local
+client, so the setup screen asks for a setup code. GoTree prints it to its log at startup:
+`docker logs gotree` shows a line with `setupCode=XXXX-XXXX`.
 
 Image tags: `latest` and `X.Y.Z` / `X.Y` are releases; `edge` is the newest commit on `main` that
 passed CI (also as `sha-<commit>`), reporting a version like `0.1.0-dev+3c7d404`. Use `edge` to try
@@ -55,11 +61,14 @@ docker compose up -d
 lists them commented out.
 
 > [!WARNING]
-> A fresh GoTree lets whoever opens it first create the admin account. The compose file therefore
-> publishes the port on `127.0.0.1` only, and `docker run -p 8080:8080` above is meant for your
-> own machine. Before you make GoTree reachable from other machines, finish the setup in the
-> browser or set `GOTREE_ADMIN_PASSWORD`, and serve it over https through a reverse proxy (see
-> below); then set `GOTREE_BIND=0.0.0.0`, or point the proxy at `127.0.0.1:8080`.
+> A fresh GoTree lets whoever completes the setup first become its administrator. The commands
+> above and the compose file therefore listen on `127.0.0.1` only, and setup from any other
+> address (including through a reverse proxy or Docker's port mapping) needs the setup code from
+> the server log. Before you make GoTree reachable from other machines, finish the setup or set
+> `GOTREE_ADMIN_PASSWORD`, and serve it over https through a reverse proxy (see below); then set
+> `GOTREE_BIND=0.0.0.0` (or `-listen :8080` for the binary), or point the proxy at
+> `127.0.0.1:8080`. Docker publishes ports past host firewalls such as ufw, so `-p 8080:8080`
+> without an address is reachable from the network even when the firewall says otherwise.
 
 To update, pull the new image and recreate the container; the data stays in the volume:
 
@@ -80,17 +89,26 @@ command outside Docker. It reads the settings the same way as the server, so pas
 | Setting | Flag | Environment | Default |
 |---|---|---|---|
 | Data directory (database, media) | `-data-dir` | `GOTREE_DATA_DIR` | `./data` (`/data` in Docker) |
-| Listen address | `-listen` | `GOTREE_LISTEN_ADDR` | `:8080` |
+| Listen address | `-listen` | `GOTREE_LISTEN_ADDR` | `127.0.0.1:8080` (`:8080` inside the Docker image) |
 | First admin account (only used while there is none) | | `GOTREE_ADMIN_USER`, `GOTREE_ADMIN_PASSWORD` or `GOTREE_ADMIN_PASSWORD_FILE` | `admin`, unset |
 | Largest upload (MB) | | `GOTREE_MAX_UPLOAD_MB` | `100` |
 | Reverse proxies whose `X-Forwarded-For` is believed | | `GOTREE_TRUSTED_PROXIES` | none |
 
 On first start GoTree asks you in the browser to create the admin account and name your tree.
+Opened on the server's own machine (`localhost`), that is all. From any other address, and through
+a reverse proxy (any request with `X-Forwarded-For`, `X-Real-IP` or `Forwarded`), the setup screen
+also asks for a setup code: GoTree prints a new one to its log at every start while no account
+exists (`setupCode=XXXX-XXXX`), so only someone who can read the server log can claim a fresh
+instance. Setup attempts count against the login throttle below, and once an account exists
+`/api/auth/setup` answers 409.
 For unattended installs, set `GOTREE_ADMIN_PASSWORD` instead, or `GOTREE_ADMIN_PASSWORD_FILE` with
 the path of a file that holds it (such as a Docker secret; a trailing line break is ignored). This
 admin has to choose a new password right after signing in for the first time, so the one from the
 environment stops working; remove it from the environment afterwards. It is only read while there
 is no account yet.
+
+A sign-in lasts 30 days from the last visit, and at most 90 days from when it started; then GoTree
+asks for the password again.
 
 Failed logins are throttled: 10 failures within 15 minutes from one client address (for IPv6, one
 /64 network) block further attempts from there for the rest of that window, and 30 failures for one
@@ -142,11 +160,16 @@ one, or a reset link valid 72 hours, which also stops the old password), see and
 API tokens, make or remove administrators, disable and enable accounts, remove them from the tree
 and delete them. Until a user replaces a temporary password, they can do nothing else, and a
 temporary password stops working after 72 hours. Resetting a password signs the person out
-everywhere and revokes their API tokens. A disabled account is signed out everywhere and its API
+everywhere and revokes their API tokens; their share links and calendar addresses keep working,
+because relatives use them, and the reset says how many there are so they can be checked under
+Sharing. Removing someone from a tree revokes their API tokens for it. A disabled account is signed out everywhere and its API
 tokens stop working until it is enabled again. GoTree sends no e-mail: pass the link on yourself.
-The last active administrator cannot be demoted, disabled or deleted, nobody can disable or delete
-themselves, a tree always keeps an owner, and an account that is the last owner of a tree cannot be
-deleted until the tree has another owner.
+Creating an administrator, making someone one and creating a service account's token ask for the
+administrator's own password again, as creating your own API token does. The last active
+administrator cannot be demoted, disabled or deleted, nobody can disable or delete
+themselves, and a tree always keeps an owner who can sign in: a disabled owner does not count,
+and the only active owner of a tree cannot be demoted, removed, disabled or deleted until the tree
+has another one.
 
 Tree owners who are not administrators see the members of their tree in the same list, change
 their roles and remove them from the tree, and **add an existing account** by its username; only
@@ -210,8 +233,9 @@ else GoTree shows comes from your own server.
 
 GoTree can show the photos of a person from your own [Immich](https://immich.app) and add the ones
 you choose, with Immich's face boxes as face tags. Added photos stay in Immich and are linked, not
-copied, unless you ask GoTree to keep a copy; backups contain only their details. Set the address and a read-only API key
-under **Settings → Apps & integrations**; [docs/immich.md](docs/immich.md) lists the key permissions and shows
+copied, unless you ask GoTree to keep a copy; backups contain only their details. An administrator
+sets the address and a read-only API key under **Settings → Apps & integrations** (tree owners may
+replace the key, not the address); [docs/immich.md](docs/immich.md) lists the key permissions and shows
 how to set the key from a file with curl.
 
 ### Backup and restore
@@ -220,7 +244,9 @@ Everything lives in the data directory: the database `gotree.db` and `media/` wi
 files. Administrators can download both as one zip under **Settings → Backup**; the
 database in it is a consistent snapshot taken while GoTree keeps running. Copying the data
 directory works too, but only while GoTree is stopped, since the database may have changes in
-its `-wal` file that a copy taken mid-write would miss.
+its `-wal` file that a copy taken mid-write would miss. `tmp/` and `media/tmp/` hold working
+copies (backup snapshots, uploads and imports in progress); they need no backup and are emptied
+whenever GoTree starts.
 
 To restore, stop GoTree, unzip the backup into an empty data directory (so that `gotree.db` and
 `media/` sit directly in it) and start GoTree again. Thumbnails are not in the backup; they are
@@ -276,6 +302,11 @@ the `[Unreleased]` section of `CHANGELOG.md` into the release, updates `VERSION`
 tags. `./release.sh --dry-run` shows what it would do. Pushing the tag
 (`git push origin main --follow-tags`) triggers the release workflow, which publishes binaries
 for Linux, macOS and Windows and a multi-arch Docker image.
+
+The binaries and the image carry a build provenance attestation, which ties them to the workflow
+run and the commit they were built from. Check a download with
+`gh attestation verify gotree-vX.Y.Z-linux-amd64 -R praetorianer777/GoTree`, the image with
+`gh attestation verify oci://ghcr.io/praetorianer777/gotree:X.Y.Z -R praetorianer777/GoTree`.
 
 ## License
 

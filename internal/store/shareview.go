@@ -31,6 +31,13 @@ func (sc *shareScope) reduced(id int64) bool { return sc.namesOnly && sc.living[
 
 func (sc *shareScope) full(id int64) bool { return sc.sees(id) && !sc.reduced(id) }
 
+// story reports whether the link shows a story: everyone it is about and
+// its author in full. A link limited to one branch only shows stories that
+// are about someone in it, not those about nobody.
+func (sc *shareScope) story(links []StoryLink, author sql.NullInt64) bool {
+	return storyShown(links, author, sc.full) && (sc.visible == nil || storyAboutAnyone(links, author))
+}
+
 func (s *Store) scopeOf(ctx context.Context, sh Share) (*shareScope, error) {
 	living, err := s.livingAll(ctx, sh.Actor)
 	if err != nil {
@@ -339,7 +346,10 @@ func (s *Store) OnThisDay(ctx context.Context, a Actor, month, day int) (DayRepo
 	if err != nil {
 		return rep, err
 	}
-	rep.Stories, err = s.storiesOnDay(ctx, a, month, day, func(id int64) bool { return !a.HidesLiving() || !living[id] })
+	show := func(id int64) bool { return !a.HidesLiving() || !living[id] }
+	rep.Stories, err = s.storiesOnDay(ctx, a, month, day, func(links []StoryLink, author sql.NullInt64) bool {
+		return storyShown(links, author, show)
+	})
 	return rep, err
 }
 
@@ -353,7 +363,7 @@ func (s *Store) ShareOnThisDay(ctx context.Context, sh Share, month, day int) (D
 	if err != nil {
 		return rep, err
 	}
-	rep.Stories, err = s.storiesOnDay(ctx, sh.Actor, month, day, sc.full)
+	rep.Stories, err = s.storiesOnDay(ctx, sh.Actor, month, day, sc.story)
 	return rep, err
 }
 
@@ -405,7 +415,7 @@ func (s *Store) shareStory(ctx context.Context, sh Share, sc *shareScope, id int
 	if st.Author != nil {
 		author = sql.NullInt64{Int64: st.Author.ID, Valid: true}
 	}
-	if !storyShown(st.Links, author, sc.full) {
+	if !sc.story(st.Links, author) {
 		return Story{}, ErrNotFound
 	}
 	st.Author = sc.refPtr(st.Author)

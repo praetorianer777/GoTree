@@ -61,6 +61,13 @@ func (f Files) Save(r io.Reader, limit int64) (Stored, error) {
 	return st, err
 }
 
+// ClearTemp removes what uploads and imports left in the temp directory
+// when they were cut short, such as by a crash or a restart. Call it only
+// before serving requests: it does not spare files still being written.
+func (f Files) ClearTemp() error {
+	return os.RemoveAll(filepath.Join(f.Root, "tmp"))
+}
+
 // SaveHeld is Save for a file the caller has yet to record: it stays held
 // until release is called, and RemoveUnused does not delete it meanwhile.
 func (f Files) SaveHeld(r io.Reader, limit int64) (st Stored, release func(), err error) {

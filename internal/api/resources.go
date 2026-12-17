@@ -113,7 +113,10 @@ func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
-		s.noContent(w, s.Store.DeletePerson(r.Context(), actorFrom(r), id))
+		a := actorFrom(r)
+		err := s.Store.DeletePerson(r.Context(), a, id)
+		s.state().forgetSeen(a.TreeID)
+		s.noContent(w, err)
 	}
 }
 

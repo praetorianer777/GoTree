@@ -918,6 +918,8 @@ export interface StoryInput {
 export interface ImmichSettings {
   configured: boolean
   canManage: boolean
+  /** Only administrators choose the address; owners may replace the key or remove the settings. */
+  canChangeUrl: boolean
   /** The address and the last four characters of the key; only for those who may change them. */
   url?: string
   keyHint?: string
@@ -1008,6 +1010,10 @@ export interface ResetResult {
   link?: AccountLink
   /** How many of the person's API tokens the reset revoked. */
   revokedTokens: number
+  /** The person's share links that still work; a reset leaves them alone. */
+  shareLinks: number
+  /** The person's calendar feeds that still work; a reset leaves them alone. */
+  calendarFeeds: number
 }
 
 export interface AccountLink {
@@ -1024,12 +1030,16 @@ export interface NewUserInput {
   password: string
   invite: boolean
   treeRole: TreeRole | ''
+  /** The admin's own password; needed to create an administrator. */
+  currentPassword?: string
 }
 
 export interface UserPatch {
   displayName?: string
   role?: 'admin' | 'user'
   disabled?: boolean
+  /** The admin's own password; needed to make someone an administrator. */
+  currentPassword?: string
 }
 
 export interface ServiceToken extends ApiToken {

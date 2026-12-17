@@ -285,3 +285,56 @@ func TestImportLargeFile(t *testing.T) {
 		t.Errorf("search after import: %+v", res)
 	}
 }
+
+func TestRepositoryURL(t *testing.T) {
+	for _, tc := range []struct{ in, url, note string }{
+		{"", "", ""},
+		{" https://archiv.example/x ", "https://archiv.example/x", ""},
+		{"HTTP://archiv.example", "HTTP://archiv.example", ""},
+		{"www.leipzig.de/stadtarchiv", "https://www.leipzig.de/stadtarchiv", ""},
+		{"archiv.example:8080/x", "https://archiv.example:8080/x", ""},
+		{"javascript:alert(document.domain)", "", "Link: javascript:alert(document.domain)"},
+		{"data:text/html,x", "", "Link: data:text/html,x"},
+		{"ftp://archiv.example", "", "Link: ftp://archiv.example"},
+	} {
+		if url, note := repositoryURL(tc.in); url != tc.url || note != tc.note {
+			t.Errorf("%q: %q, %q; want %q, %q", tc.in, url, note, tc.url, tc.note)
+		}
+	}
+}
+
+// Imports keep the rule the API enforces: a repository URL is http(s).
+func TestImportedRepositoryURLsAreHTTP(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	doc, err := gedcom.Parse([]byte("0 HEAD\n1 GEDC\n2 VERS 5.5.1\n0 @R1@ REPO\n1 NAME Archive\n1 WWW javascript:alert(1)\n0 TRLR\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ImportGEDCOM(ctx, a, doc, ImportIntoEmpty); err != nil {
+		t.Fatal(err)
+	}
+	g := grampsFixture(t)
+	g.Repositories[0].URLs[0].Href = "javascript:alert(2)"
+	if _, err := s.ImportGramps(ctx, a, g, map[string]NewMedia{}, ImportReplace); err != nil {
+		t.Fatal(err)
+	}
+	s2 := newStore(t)
+	a2 := setup(t, s2)
+	if _, err := s2.ImportGEDCOM(ctx, a2, doc, ImportIntoEmpty); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		s    *Store
+		a    Actor
+		note string
+	}{{s, a, "Link: javascript:alert(2)"}, {s2, a2, "Link: javascript:alert(1)"}} {
+		list, err := tc.s.ListRepositories(ctx, tc.a, "")
+		if err != nil || len(list) != 1 {
+			t.Fatalf("repositories %+v, %v", list, err)
+		}
+		if list[0].URL != "" || !strings.Contains(list[0].Notes, tc.note) {
+			t.Errorf("repository %+v", list[0])
+		}
+	}
+}

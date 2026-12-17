@@ -10,6 +10,7 @@ import { loggedInState, mockApi, renderApp } from '../test/render'
 const settings: ImmichSettings = {
   configured: true,
   canManage: true,
+  canChangeUrl: true,
   url: 'http://immich:2283',
   keyHint: 'a1b2',
   updatedAt: '2026-12-13T10:00:00Z',
@@ -131,6 +132,31 @@ describe('Immich settings', () => {
     })
     renderApp('/settings/apps')
     expect(await screen.findByText(/Immich is set up for this tree/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Immich address/)).not.toBeInTheDocument()
+  })
+
+  it('lets owners who are no admin replace the key but not the address', async () => {
+    mockApi({
+      'GET /api/tokens': [200, []],
+      'GET /api/immich/settings': [200, { ...settings, canChangeUrl: false }],
+    })
+    renderApp('/settings/apps')
+    const url = await screen.findByLabelText(/^Immich address/)
+    expect(url).toHaveAttribute('readonly')
+    expect(screen.getByText(/Only an administrator can change the address/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^API key/)).not.toHaveAttribute('readonly')
+  })
+
+  it('asks owners who are no admin to have an admin set up the address', async () => {
+    mockApi({
+      'GET /api/tokens': [200, []],
+      'GET /api/immich/settings': [
+        200,
+        { ...settings, configured: false, canChangeUrl: false, url: undefined, keyHint: undefined },
+      ],
+    })
+    renderApp('/settings/apps')
+    expect(await screen.findByText(/Ask an administrator to enter its address/)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^Immich address/)).not.toBeInTheDocument()
   })
 })
