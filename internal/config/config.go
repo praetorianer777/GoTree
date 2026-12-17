@@ -50,6 +50,10 @@ func (c Config) DBPath() string {
 	return filepath.Join(c.DataDir, "gotree.db")
 }
 
+// ErrUsage marks a command line Load cannot read. It has already printed
+// what is wrong and how to call gotree.
+var ErrUsage = errors.New("invalid command line")
+
 // Load parses args (without the program name). Flags win over environment
 // variables, which win over the defaults.
 func Load(args []string, getenv func(string) string) (Config, error) {
@@ -80,8 +84,17 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	fs := flag.NewFlagSet("gotree", flag.ContinueOnError)
 	fs.StringVar(&cfg.DataDir, "data-dir", cfg.DataDir, "directory for the database and media (env GOTREE_DATA_DIR)")
 	fs.StringVar(&cfg.ListenAddr, "listen", cfg.ListenAddr, "HTTP listen address (env GOTREE_LISTEN_ADDR)")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		return Config{}, err
+	} else if err != nil {
+		return Config{}, fmt.Errorf("%w: %w", ErrUsage, err)
+	}
+	// Without this, "gotree -data-dir X reset-password admin" would start
+	// the server instead of resetting the password.
+	if fs.NArg() > 0 {
+		fmt.Fprintf(fs.Output(), "unexpected argument %q; a command goes first, as in: gotree reset-password -data-dir DIR USERNAME\n", fs.Arg(0))
+		fs.Usage()
+		return Config{}, fmt.Errorf("%w: unexpected argument %q", ErrUsage, fs.Arg(0))
 	}
 
 	if cfg.DataDir == "" {

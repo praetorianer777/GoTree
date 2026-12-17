@@ -438,17 +438,20 @@ func formatTimestamp(ms int64) string {
 // the cue: "-->" cannot appear in cue text.
 var vttEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
+var vttLines = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
 // WriteVTT writes cues as WebVTT, a speaker as a voice span.
 func WriteVTT(w io.Writer, cues []Cue) error {
 	var b strings.Builder
 	b.WriteString("WEBVTT\n")
 	for i, c := range cues {
 		fmt.Fprintf(&b, "\n%d\n%s --> %s\n", i+1, formatTimestamp(c.StartMs), formatTimestamp(c.EndMs))
-		text := vttEscaper.Replace(c.Text)
-		// A blank line would end the cue early.
+		// WebVTT ends a line at CR as well as LF, and a blank line would end
+		// the cue early.
+		text := vttLines.Replace(vttEscaper.Replace(c.Text))
 		text = strings.Join(slices.DeleteFunc(strings.Split(text, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" }), "\n")
 		if c.Speaker != "" {
-			speaker := strings.NewReplacer(">", "", "\n", " ", "&", "&amp;", "<", "&lt;").Replace(c.Speaker)
+			speaker := strings.NewReplacer(">", "", "\n", " ", "\r", " ", "&", "&amp;", "<", "&lt;").Replace(c.Speaker)
 			text = "<v " + speaker + ">" + text
 		}
 		b.WriteString(text)

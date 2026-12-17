@@ -18,7 +18,6 @@ export const scopeAreas = [
   { area: 'tree', levels: ['read', 'write'] },
   { area: 'export', levels: ['read'] },
   { area: 'import', levels: ['write'] },
-  { area: 'changes', levels: ['read'] },
 ] as const satisfies readonly { area: string; levels: readonly ('read' | 'write')[] }[]
 
 export type ScopeArea = (typeof scopeAreas)[number]['area']

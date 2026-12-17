@@ -17,11 +17,17 @@ func TestScopes(t *testing.T) {
 	if ParseScopes(got.String()).String() != "persons:read stories:write" {
 		t.Errorf("round trip %q", got.String())
 	}
+	if got := ParseScopes("changes:read persons:read"); !slices.Equal(got, Scopes{ScopePersonsRead}) {
+		t.Errorf("the retired changes:read survives: %v", got)
+	}
+	if Scope("changes:read").Valid() {
+		t.Error("changes:read can still be granted")
+	}
 	if ro := (Scopes{ScopeImportWrite, ScopeStoriesWrite}).ReadOnly(); !slices.Equal(ro, Scopes{ScopeStoriesRead}) {
 		t.Errorf("read-only %v: import has no read scope", ro)
 	}
 	for _, sc := range EditAllScopes {
-		if !sc.Write() && sc != ScopeExportRead && sc != ScopeChangesRead {
+		if !sc.Write() && sc != ScopeExportRead {
 			t.Errorf("edit-all has %s", sc)
 		}
 	}

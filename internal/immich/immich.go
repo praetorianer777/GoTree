@@ -104,7 +104,6 @@ type Asset struct {
 type AssetPage struct {
 	Assets  []Asset
 	HasNext bool
-	Total   int
 }
 
 // Image is a small picture held in memory: a thumbnail or preview.
@@ -492,7 +491,9 @@ func (a assetDTO) asset() Asset {
 	return out
 }
 
-// PersonAssets lists the photos a person is in, newest first.
+// PersonAssets lists the photos a person is in, newest first. Immich does
+// not tell how many there are in all: the "total" of /search/metadata is
+// the number on the page, and Immich 3.2 dropped it.
 func (c *HTTPClient) PersonAssets(ctx context.Context, personID string, page, size int) (AssetPage, error) {
 	if !ValidID(personID) {
 		return AssetPage{}, ErrNotFound
@@ -500,8 +501,6 @@ func (c *HTTPClient) PersonAssets(ctx context.Context, personID string, page, si
 	var out struct {
 		Assets struct {
 			Items    []assetDTO `json:"items"`
-			Total    int        `json:"total"`
-			Count    int        `json:"count"`
 			NextPage *string    `json:"nextPage"`
 		} `json:"assets"`
 	}
@@ -515,7 +514,7 @@ func (c *HTTPClient) PersonAssets(ctx context.Context, personID string, page, si
 	if err := c.getJSON(ctx, http.MethodPost, "/search/metadata", nil, body, &out); err != nil {
 		return AssetPage{}, err
 	}
-	res := AssetPage{Assets: []Asset{}, HasNext: out.Assets.NextPage != nil && *out.Assets.NextPage != "", Total: out.Assets.Total}
+	res := AssetPage{Assets: []Asset{}, HasNext: out.Assets.NextPage != nil && *out.Assets.NextPage != ""}
 	for _, a := range out.Assets.Items {
 		res.Assets = append(res.Assets, a.asset())
 	}

@@ -282,7 +282,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if end < len(found) {
 			next = strconv.Itoa(in.Page + 1)
 		}
-		writeJSON(w, 200, map[string]any{"assets": map[string]any{"items": items, "total": len(found), "count": len(items), "nextPage": next, "nextCursor": nil}})
+		writeJSON(w, 200, map[string]any{"assets": map[string]any{"items": items, "total": len(items), "count": len(items), "nextPage": next, "nextCursor": nil}})
 	case path == "/api/faces":
 		if !s.allowed(w, "face.read") {
 			return

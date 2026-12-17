@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -68,6 +69,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
+		if tooLarge(err) {
+			writeError(w, http.StatusRequestEntityTooLarge, "the request body is larger than 1 MB")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
 		return false
 	}
@@ -76,6 +81,51 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
+}
+
+func tooLarge(err error) bool {
+	var mb *http.MaxBytesError
+	return errors.As(err, &mb)
+}
+
+// writeBodyError answers a request whose body could not be read: 413 with
+// msg when it is over its limit, else 400. Neither is the server's fault,
+// so nothing is logged as an error: usually the client went away.
+func writeBodyError(w http.ResponseWriter, err error, msg string) {
+	if tooLarge(err) {
+		writeError(w, http.StatusRequestEntityTooLarge, msg)
+		return
+	}
+	writeError(w, http.StatusBadRequest, "the upload was interrupted")
+}
+
+// writeUploadError answers a failed read of the next part of a multipart
+// upload of at most limit bytes.
+func writeUploadError(w http.ResponseWriter, err error, limit int64) {
+	if tooLarge(err) {
+		writeError(w, http.StatusRequestEntityTooLarge, tooLargeMsg(limit))
+		return
+	}
+	writeError(w, http.StatusBadRequest, "invalid upload")
+}
+
+func tooLargeMsg(limit int64) string {
+	return fmt.Sprintf("the file is larger than %d MB", limit>>20)
+}
+
+// bodyReader remembers why reading the request body failed, so a failed
+// copy can tell a client that went away from a disk that is full.
+type bodyReader struct {
+	r   io.Reader
+	err error
+}
+
+func (b *bodyReader) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.err = err
+	}
+	return n, err
 }
 
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {

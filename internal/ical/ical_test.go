@@ -40,3 +40,9 @@ func TestWrite(t *testing.T) {
 		t.Error("folding broke the text")
 	}
 }
+
+func TestEscapeLineBreaks(t *testing.T) {
+	if got := escape("a\r\nb\nc\rd"); got != `a\nb\nc\nd` {
+		t.Errorf("escape = %q", got)
+	}
+}

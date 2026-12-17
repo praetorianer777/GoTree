@@ -231,7 +231,7 @@ describe('Immich on the person page', () => {
     mockApi({
       'GET /api/persons/7': [200, anna],
       'GET /api/persons/7/immich': [200, { configured: true, link }],
-      'GET /api/persons/7/immich/assets': () => [200, { photos: page1, page: 1, hasNext: true, total: 30 }],
+      'GET /api/persons/7/immich/assets': () => [200, { photos: page1, page: 1, hasNext: true, total: 4 }],
       'POST /api/persons/7/immich/add': (body) => {
         sent.push(body)
         const copy = (body as { copy: boolean }).copy
@@ -248,7 +248,7 @@ describe('Immich on the person page', () => {
       },
     })
     const { container } = renderApp('/people/7')
-    expect(await screen.findByText('30 photos in Immich')).toBeInTheDocument()
+    expect(await screen.findByText('More than 4 photos in Immich')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Linked in GoTree: a2.jpg' })).toHaveAttribute('href', '/media/31')
     expect(screen.getByRole('link', { name: 'Copy in GoTree: a4.jpg' })).toHaveAttribute('href', '/media/32')
     expect(screen.getByRole('button', { name: 'Add 0 photos to this person' })).toBeDisabled()

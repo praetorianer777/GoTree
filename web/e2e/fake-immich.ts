@@ -211,7 +211,7 @@ function handle(req: IncomingMessage, res: ServerResponse) {
       send(res, 200, {
         assets: {
           items: items.map(assetJSON),
-          total: found.length,
+          total: items.length,
           count: items.length,
           nextPage: next,
           nextCursor: null,

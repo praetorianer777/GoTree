@@ -143,7 +143,7 @@ func TestAssetsAndFaces(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(page.Assets) != 1 || !page.HasNext || page.Total != 2 {
+		if len(page.Assets) != 1 || !page.HasNext {
 			t.Errorf("page 1: %+v", page)
 		}
 		page, _ = c.PersonAssets(ctx, fake.People[0].ID, 2, 1)

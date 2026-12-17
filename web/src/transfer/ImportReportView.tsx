@@ -3,7 +3,21 @@ import { Link } from 'react-router'
 import type { ImportReport, TagStat } from '../api/types'
 import { formatNumber } from '../lib/format'
 
-const countKeys = ['persons', 'families', 'events', 'places', 'sources', 'repositories', 'citations', 'media'] as const
+const countKeys = [
+  'persons',
+  'families',
+  'events',
+  'places',
+  'sources',
+  'repositories',
+  'citations',
+  'media',
+  'heirlooms',
+  'stories',
+] as const
+
+/** Shown only when the import brought some, as most files have none. */
+const optionalKeys: readonly string[] = ['heirlooms', 'stories']
 
 export function ImportReportView({ report }: { report: ImportReport }) {
   const { t } = useTranslation()
@@ -31,7 +45,7 @@ export function ImportReportView({ report }: { report: ImportReport }) {
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
         {countKeys
-          .filter((k) => k !== 'media' || gramps || (report.counts.media ?? 0) > 0)
+          .filter((k) => (k === 'media' ? gramps : !optionalKeys.includes(k)) || (report.counts[k] ?? 0) > 0)
           .map((k) => (
           <div key={k}>
             <dt className="text-sm text-slate-600 dark:text-slate-400">{t(`transfer.counts.${k}`)}</dt>

@@ -67,7 +67,7 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid upload")
+			writeUploadError(w, err, limit)
 			return
 		}
 		target := ""
@@ -79,12 +79,18 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 			zipPath = filepath.Join(dir, "media.zip")
 			target = zipPath
 		}
+		body := &bodyReader{r: part}
 		if target != "" {
-			err = spoolTo(target, part)
+			err = spoolTo(target, body)
 		}
 		part.Close()
+		if body.err != nil {
+			writeBodyError(w, body.err, fmt.Sprintf("the upload is larger than %d MB", limit>>20))
+			return
+		}
 		if err != nil {
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the upload is larger than %d MB", limit>>20))
+			s.Log.Error("spool gramps upload", "err", err)
+			writeError(w, http.StatusInternalServerError, "could not store the file")
 			return
 		}
 	}

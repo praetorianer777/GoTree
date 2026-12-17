@@ -10,7 +10,7 @@ const report: ImportReport = {
   version: '6.0.8',
   encoding: 'UTF-8',
   source: 'Gramps',
-  counts: { persons: 4, families: 1, media: 1 },
+  counts: { persons: 4, families: 1, media: 1, heirlooms: 2 },
   tags: [{ path: 'person.tagref', count: 1, outcome: 'dropped', reason: 'GoTree has no tags' }],
   warnings: [],
   invalidDates: 0,
@@ -35,6 +35,8 @@ describe('Gramps import', () => {
     const result = await screen.findByRole('region', { name: 'Import finished' })
     expect(result).toHaveTextContent('From Gramps 6.0.8, in 0.1 s.')
     expect(within(result).getByText('Media', { exact: true }).nextSibling).toHaveTextContent('1')
+    expect(within(result).getByText('Heirlooms', { exact: true }).nextSibling).toHaveTextContent('2')
+    expect(within(result).queryByText('Stories', { exact: true })).not.toBeInTheDocument()
     expect(result).toHaveTextContent('1 media file is missing')
     expect(result).toHaveTextContent('O0002: gone.jpg (Lost photo)')
     expect(result).toHaveTextContent('What happened to every part of the Gramps file (0 kept, 1 dropped)')

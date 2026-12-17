@@ -29,8 +29,10 @@ export default defineConfig({
       },
       workbox: {
         // Only the app shell is cached; API data must always come from the
-        // server, since offline editing is not supported.
-        navigateFallbackDenylist: [/^\/api\//],
+        // server, since offline editing is not supported. Calendar feeds are
+        // served by the server too, and a browser opening one must get the
+        // .ics file, not the app.
+        navigateFallbackDenylist: [/^\/api\//, /^\/ical\//],
         // The bundled fonts for Latin scripts, so the app keeps its type
         // offline; the other subsets load only where a page needs them.
         globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-*.woff2'],

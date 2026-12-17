@@ -68,7 +68,6 @@ and `media:read`).
 | `tree` | tree views, relationships, statistics, map, checks, missing information, on this day; `write`: changes that span several areas (adding a relative, applying a transcription, normalizing dates in bulk) | ✓ | ✓ |
 | `export` | GEDCOM export and its verification | ✓ | |
 | `import` | GEDCOM and Gramps import | | ✓ |
-| `changes` | the change log; reserved, no endpoint reads it yet | ✓ | |
 
 A token never has more rights than its user. Write scopes are only offered to owners and editors; if
 the user is later demoted to viewer, the token's write scopes act as read scopes, and if the user
@@ -173,6 +172,7 @@ under the account and the token name.
 | ------ | ------- |
 | 401 | The token is unknown, expired or revoked, or its account is disabled. |
 | 403 | The token may not do this: it lacks a scope or the private flag (`missingScopes` names them), it may only change its own content, or the operation is for browser sessions only, such as `/api/tokens`, `/api/backup` or `/api/users`. |
+| 413 | The request body is too large: 1 MB for JSON, the upload limit for files. |
 | 422 | Invalid input; `fields` names each invalid field. |
 | 429 | Too many failed token attempts from this address; wait for `Retry-After` seconds. |
 

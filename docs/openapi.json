@@ -3998,7 +3998,7 @@
           {
             "name": "month",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -4008,7 +4008,7 @@
           {
             "name": "day",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -5861,7 +5861,7 @@
           {
             "name": "person",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer"
             }
@@ -6329,7 +6329,7 @@
           {
             "name": "month",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -6339,7 +6339,7 @@
           {
             "name": "day",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -10999,7 +10999,8 @@
             "type": "boolean"
           },
           "total": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The photos up to the end of this page; the total once hasNext is false. Immich does not tell the total."
           }
         }
       },
@@ -11077,6 +11078,13 @@
       "ImportReport": {
         "type": "object",
         "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "gedcom",
+              "gramps"
+            ]
+          },
           "version": {
             "type": "string"
           },
@@ -11118,6 +11126,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "missingMedia": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Media whose files were not in the upload."
           },
           "durationMs": {
             "type": "integer",
@@ -14000,10 +14015,9 @@
           "tree:read",
           "tree:write",
           "export:read",
-          "import:write",
-          "changes:read"
+          "import:write"
         ],
-        "description": "An area and read or write. Write includes read of the same area; export and changes are read-only, import is write-only."
+        "description": "An area and read or write. Write includes read of the same area; export is read-only, import is write-only."
       },
       "NewApiToken": {
         "allOf": [

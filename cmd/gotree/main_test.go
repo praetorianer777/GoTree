@@ -4,9 +4,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/praetorianer777/gotree/internal/config"
 	"github.com/praetorianer777/gotree/internal/db"
@@ -105,5 +109,90 @@ func TestStartupClearsTempDirs(t *testing.T) {
 	}
 	if err := clearTemp(cfg, files); err != nil {
 		t.Errorf("second start: %v", err)
+	}
+}
+
+func TestConfigFailure(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, tt := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"-h"}, 0},
+		{[]string{"-nope"}, 2},
+		{[]string{"-data-dir", "/x", "reset-password", "admin"}, 2},
+	} {
+		_, err := config.Load(tt.args, func(string) string { return "" })
+		if err == nil {
+			t.Errorf("%q started the server", tt.args)
+			continue
+		}
+		if got := configFailure(err, log); got != tt.want {
+			t.Errorf("%q: exit %d, want %d", tt.args, got, tt.want)
+		}
+	}
+}
+
+// startServe runs serve with a handler that blocks until release is
+// closed, and returns once a request is inside it.
+func startServe(t *testing.T, grace time.Duration) (sigs chan os.Signal, release chan struct{}, result chan error) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entered := make(chan struct{})
+	release = make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	})}
+	sigs = make(chan os.Signal, 2)
+	result = make(chan error, 1)
+	go func() { result <- serve(srv, ln, sigs, grace, slog.New(slog.NewTextHandler(io.Discard, nil))) }()
+	go func() {
+		if resp, err := http.Get("http://" + ln.Addr().String()); err == nil {
+			resp.Body.Close()
+		}
+	}()
+	<-entered
+	return sigs, release, result
+}
+
+func TestServeWaitsForRunningRequests(t *testing.T) {
+	sigs, release, result := startServe(t, time.Minute)
+	sigs <- os.Interrupt
+	select {
+	case err := <-result:
+		t.Fatalf("returned before the request finished: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Errorf("shutdown: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no return after the request finished")
+	}
+}
+
+func TestServeStopsOnSecondSignal(t *testing.T) {
+	sigs, release, result := startServe(t, time.Minute)
+	defer close(release)
+	sigs <- os.Interrupt
+	time.Sleep(100 * time.Millisecond)
+	sigs <- syscall.SIGTERM
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Error("a forced stop reported a clean shutdown")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a second signal did not stop the server")
 	}
 }
