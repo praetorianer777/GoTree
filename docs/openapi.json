@@ -1260,6 +1260,7 @@
           "Import/Export"
         ],
         "summary": "Round-trip test of the export",
+        "description": "Exports the tree, imports the file into a throwaway database and compares record counts. The rows `name texts`, `place texts` and `source texts` count the names, place names and source titles in the tree (`tree`) and how many of them came back unchanged (`roundTrip`).",
         "parameters": [
           {
             "name": "version",
