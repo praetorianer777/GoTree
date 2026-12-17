@@ -26,6 +26,7 @@ export function RepositoryField({ value, onChange }: { value: Repository | null;
       renderItem={(r) => r.name}
       value={value}
       onChange={onChange}
+      error={create.error ? t('common.saveFailed', { message: create.error.message }) : undefined}
       footer={(q) =>
         q && (
           <Button type="button" variant="ghost" className="mt-2" busy={create.isPending} onClick={() => create.mutate(q)}>

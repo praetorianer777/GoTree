@@ -6,7 +6,7 @@ import type { Person, PersonInput } from '../api/types'
 import { Dialog } from '../components/Dialog'
 import { Form } from '../components/Form'
 import { formErrors } from '../lib/errors'
-import { emptyPerson } from '../lib/people'
+import { emptyPerson, personFieldKeys } from '../lib/people'
 import { CitationEditor, type PendingCitation } from '../sources/CitationEditor'
 import { PersonFields } from './PersonFields'
 
@@ -72,7 +72,11 @@ function PersonDialogForm({ person, onClose, onSaved }: Omit<Props, 'open'>) {
       onSaved(p)
     },
   })
-  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }))
+  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }), [
+    ...personFieldKeys,
+    'citations.sourceId',
+    'removeCitations',
+  ])
 
   return (
     <Form onSubmit={() => save.mutate()} onCancel={onClose} submitLabel={t('common.save')} busy={save.isPending} error={errors.form}>

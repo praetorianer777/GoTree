@@ -5061,7 +5061,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Search text."
+            "description": "Search text, matched anywhere in the full name (\"Potsdam, Brandenburg, Germany\"). Places whose full name or own name equals it come first."
           },
           {
             "name": "limit",

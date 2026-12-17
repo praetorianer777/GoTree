@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { getAuthState } from '../api/client'
+import { ApiError, getAuthState } from '../api/client'
 import { getTree, listPersons } from '../api/endpoints'
 import type { PersonRef } from '../api/types'
 import { SelectField } from '../components/Field'
@@ -84,12 +84,16 @@ export function TreePage() {
     )
 
   // Without a root in the URL: the last one viewed, else the first person.
+  // The last one may be gone, e.g. after an import replaced the tree.
+  const [gone, setGone] = useState<number | null>(null)
+  const last = remembered()
+  const lastRoot = last !== gone ? last : null
   const fallback = useQuery({
     queryKey: ['persons', 'first'],
     queryFn: ({ signal }) => listPersons('', 1, 0, signal),
-    enabled: rootParam === null && remembered() === null,
+    enabled: rootParam === null && lastRoot === null,
   })
-  const rootId = rootParam ?? remembered() ?? fallback.data?.items[0]?.id ?? null
+  const rootId = rootParam ?? lastRoot ?? fallback.data?.items[0]?.id ?? null
 
   useEffect(() => {
     if (rootId === null) return
@@ -107,6 +111,10 @@ export function TreePage() {
     queryFn: ({ signal }) => getTree(rootId!, { up, down, siblings: view === 'family' }, signal),
     enabled: rootId !== null,
   })
+
+  const lastRootGone =
+    rootParam === null && rootId === lastRoot && tree.error instanceof ApiError && tree.error.status === 404
+  if (lastRootGone && gone !== rootId) setGone(rootId)
 
   const index = useMemo(() => (tree.data ? indexGraph(tree.data) : null), [tree.data])
   const layout = useMemo(

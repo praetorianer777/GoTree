@@ -21,7 +21,8 @@ export function PersonPicker({ label, value, onChange, error, exclude = [] }: Pr
       label={label}
       hint={t('person.pickerHint')}
       queryKey="persons"
-      search={async (q, signal) => (await listPersons(q, 20, 0, signal)).items.filter((p) => !exclude.includes(p.id))}
+      search={async (q, signal) => (await listPersons(q, 20, 0, signal)).items}
+      hide={(p) => exclude.includes(p.id)}
       getKey={(p) => p.id}
       itemText={(p) => [name(p), lifespan(p)].filter(Boolean).join(', ')}
       renderItem={(p) => (

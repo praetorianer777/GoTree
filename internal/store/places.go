@@ -112,17 +112,20 @@ func (s *Store) ListPlaces(ctx context.Context, a Actor, q string, limit int) ([
 		limit = 100
 	}
 	args := []any{a.TreeID, a.TreeID}
-	filter := ""
+	filter, order := "", ""
 	if q = strings.TrimSpace(q); q != "" {
 		filter = ` AND f.full_name LIKE ? ESCAPE '\'`
-		args = append(args, "%"+escapeLike(q)+"%")
+		// Exact matches first, so "Germany" is not cut off by the limit
+		// behind every place in Germany.
+		order = `f.full_name = ? COLLATE NOCASE DESC, p.name = ? COLLATE NOCASE DESC, `
+		args = append(args, "%"+escapeLike(q)+"%", q, q)
 	}
 	args = append(args, limit)
 	rows, err := s.DB.QueryContext(ctx, placeFullNameCTE+`
 		SELECT p.id, p.parent_id, p.name, p.place_type, p.lat, p.lng, p.notes, f.full_name, p.created_at, p.updated_at
 		FROM places p JOIN full_names f ON f.id = p.id
 		WHERE p.tree_id = ?`+filter+`
-		ORDER BY f.full_name COLLATE NOCASE
+		ORDER BY `+order+`f.full_name COLLATE NOCASE
 		LIMIT ?`, args...)
 	if err != nil {
 		return nil, err

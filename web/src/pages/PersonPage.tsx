@@ -39,8 +39,14 @@ type Open =
   | null
 
 export function PersonPage() {
-  const { t } = useTranslation()
   const id = Number(useParams().id)
+  // A fresh page per person: an open dialog, a running recording or a
+  // selection must not carry over to someone else, e.g. on Back.
+  return <PersonView key={id} id={id} />
+}
+
+function PersonView({ id }: { id: number }) {
+  const { t } = useTranslation()
   const person = useQuery({ queryKey: ['person', id], queryFn: ({ signal }) => getPerson(id, signal) })
   const [open, setOpen] = useState<Open>(null)
   const checks = useQuery({

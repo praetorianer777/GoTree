@@ -5,6 +5,7 @@
     "mainNavigation": "Main navigation",
     "loading": "Loading…",
     "logOut": "Log out",
+    "logOutFailed": "Could not log out: {{message}}",
     "updateReady": "A new version of GoTree is ready.",
     "reload": "Reload now",
     "reloadAnyway": "Reload anyway",
@@ -94,6 +95,7 @@
     "resultCount_other": "{{count}} results",
     "saveFailed": "Could not save: {{message}}",
     "deleteFailed": "Could not delete: {{message}}",
+    "actionFailed": "Could not do that: {{message}}",
     "loadFailed": "Could not load the data. Please try again."
   },
   "shortcuts": {
@@ -237,6 +239,7 @@
     "participantsHint": "For shared records like a census household, witnesses or godparents.",
     "addParticipant": "Add a person",
     "role": "Role",
+    "customRole": "Name of the role",
     "status": "Is this correct?",
     "statusHint": "Keep doubtful or wrong facts instead of deleting them, with the reason.",
     "statusReason": "Why?",

@@ -48,7 +48,7 @@ function SourceForm({ source, onClose, onSaved }: Omit<Props, 'open'>) {
       onSaved(s)
     },
   })
-  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }))
+  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }), ['title', 'author'])
 
   return (
     <Form onSubmit={() => save.mutate()} onCancel={onClose} submitLabel={t('common.save')} busy={save.isPending} error={errors.form}>

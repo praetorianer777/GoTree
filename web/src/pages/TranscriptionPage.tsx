@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -42,6 +42,12 @@ const emptyRow = (): TranscriptionRow => ({ line: '', role: '', values: {}, acti
 export function TranscriptionPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id) || null
+  // A new transcription keeps its editor when its first save gives it an id
+  // (`created`); coming back to "new" starts a fresh one.
+  const [fresh, setFresh] = useState({ n: 0, created: null as number | null, at: id })
+  if (fresh.at !== id) {
+    setFresh(id === null ? { n: fresh.n + 1, created: null, at: id } : { ...fresh, at: id })
+  }
   const templates = useQuery({ queryKey: ['templates'], queryFn: ({ signal }) => listTemplates(signal) })
   const existing = useQuery({
     queryKey: ['transcriptions', id],
@@ -51,10 +57,25 @@ export function TranscriptionPage() {
   if (existing.error instanceof ApiError && existing.error.status === 404) return <NotFound />
   if (templates.isPending || (id !== null && existing.isPending)) return <p role="status">{t('app.loading')}</p>
   if (templates.isError || existing.isError) return <p role="alert">{t('common.loadFailed')}</p>
-  return <Editor key={existing.data?.updatedAt ?? 'new'} templates={templates.data} initial={existing.data ?? null} />
+  // Keyed by the draft, not its version: a save must not reset the editor,
+  // which would drop the apply summary, the errors and the focus.
+  return (
+    <Editor
+      key={id === null || id === fresh.created ? `new-${fresh.n}` : id}
+      templates={templates.data}
+      initial={existing.data ?? null}
+      onCreated={(created) => setFresh((f) => ({ ...f, created }))}
+    />
+  )
 }
 
-function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: Transcription | null }) {
+interface EditorProps {
+  templates: RecordTemplate[]
+  initial: Transcription | null
+  onCreated: (id: number) => void
+}
+
+function Editor({ templates, initial, onCreated }: EditorProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -71,7 +92,12 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
   const [rows, setRows] = useState<TranscriptionRow[]>(initial?.rows.length ? initial.rows : [emptyRow()])
   // Stable keys for the row cards, which can be removed from the middle.
   const [keys, setKeys] = useState<number[]>(() => rows.map((_, i) => i))
-  const [candidates, setCandidates] = useState<MatchCandidate[][] | null>(null)
+  const keysNow = useRef(keys)
+  useEffect(() => {
+    keysNow.current = keys
+  })
+  // Per row key, so rows added or removed while matching keep their own.
+  const [candidates, setCandidates] = useState<Record<number, MatchCandidate[]> | null>(null)
   const [picked, setPicked] = useState<Record<number, PersonRef>>(initial?.persons ?? {})
   const [applied, setApplied] = useState<ApplyResult | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -89,17 +115,22 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
     notes,
     rows,
   })
+  // Set by the first save, so the next one updates the draft even before the
+  // address has changed, and also when applying it failed.
+  const draftId = useRef(initial?.id ?? null)
   const persist = async () => {
-    const saved = initial ? await updateTranscription(initial.id, input()) : await createTranscription(input())
+    const saved =
+      draftId.current !== null ? await updateTranscription(draftId.current, input()) : await createTranscription(input())
+    if (draftId.current === null) {
+      draftId.current = saved.id
+      queryClient.setQueryData(['transcriptions', saved.id], saved)
+      onCreated(saved.id)
+      navigate(`/transcribe/${saved.id}`, { replace: true })
+    }
     void queryClient.invalidateQueries({ queryKey: ['transcriptions'] })
     return saved
   }
-  const save = useMutation({
-    mutationFn: persist,
-    onSuccess: (saved) => {
-      if (!initial) navigate(`/transcribe/${saved.id}`, { replace: true })
-    },
-  })
+  const save = useMutation({ mutationFn: persist })
   const apply = useMutation({
     mutationFn: async () => applyTranscription((await persist()).id),
     onSuccess: (res) => {
@@ -108,20 +139,25 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
     },
   })
   const find = useMutation({
-    mutationFn: () => matchRows(date, rows),
-    onSuccess: (found) => {
-      setCandidates(found)
+    mutationFn: (v: { rows: TranscriptionRow[]; keys: number[] }) => matchRows(date, v.rows),
+    onSuccess: (found, v) => {
+      const byKey: Record<number, MatchCandidate[]> = {}
       // A strong match is preselected; everything else stays a new person.
       const strong: Record<number, PersonRef> = {}
-      setRows(
-        rows.map((r, i) => {
-          const best = found[i]?.[0]
-          if (r.action !== 'new' || !best || best.score < 0.8) return r
-          strong[best.person.id] = best.person
-          return { ...r, action: 'person', personId: best.person.id }
+      v.keys.forEach((k, i) => {
+        byKey[k] = found[i] ?? []
+        const best = found[i]?.[0]
+        if (best && best.score >= 0.8) strong[k] = best.person
+      })
+      setCandidates(byKey)
+      // Typed on while matching: only rows still waiting for a person change.
+      setRows((prev) =>
+        prev.map((r, i) => {
+          const best = strong[keysNow.current[i] ?? -1]
+          return r.action === 'new' && best ? { ...r, action: 'person', personId: best.id } : r
         }),
       )
-      setPicked((p) => ({ ...p, ...strong }))
+      setPicked((p) => ({ ...p, ...Object.fromEntries(Object.values(strong).map((b) => [b.id, b])) }))
     },
   })
   const remove = useMutation({
@@ -248,7 +284,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
                     row={r}
                     tpl={tpl}
                     error={fields[`rows.${i}`]}
-                    candidates={candidates?.[i]}
+                    candidates={candidates?.[keys[i] ?? -1]}
                     picked={picked}
                     readOnly={readOnly}
                     onChange={(patch) => setRow(i, patch)}
@@ -261,7 +297,6 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
                         ? () => {
                             setRows((prev) => prev.filter((_, j) => j !== i))
                             setKeys((prev) => prev.filter((_, j) => j !== i))
-                            setCandidates(null)
                           }
                         : undefined
                     }
@@ -278,7 +313,7 @@ function Editor({ templates, initial }: { templates: RecordTemplate[]; initial: 
                 >
                   + {t('transcribe.addRow')}
                 </Button>
-                <Button type="button" variant="secondary" busy={find.isPending} onClick={() => find.mutate()}>
+                <Button type="button" variant="secondary" busy={find.isPending} onClick={() => find.mutate({ rows, keys })}>
                   {t('transcribe.findMatches')}
                 </Button>
               </div>

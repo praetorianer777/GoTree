@@ -11,6 +11,7 @@ import {
   updateUser,
 } from '../api/endpoints'
 import type { AccountLink, ApiToken, ApiTokenPermissions, TreeRole, UserSummary } from '../api/types'
+import { ActionError } from '../components/ActionError'
 import { Button } from '../components/Button'
 import { Choice } from '../components/Choice'
 import { Dialog } from '../components/Dialog'
@@ -548,6 +549,7 @@ export function TokensDialog({ user, onClose }: { user: UserSummary; onClose: ()
             ))}
           </ul>
         )}
+        <ActionError errors={[revoke.error]} />
         {person ? (
           <div className="flex justify-end">
             <Button variant="secondary" onClick={onClose}>

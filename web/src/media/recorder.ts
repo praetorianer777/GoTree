@@ -89,6 +89,8 @@ export class Recorder {
   private listeners = new Set<(s: RecorderState) => void>()
   private accumulated = 0
   private resumedAt = 0
+  /** Bumped by every start and discard, so a late microphone answer can tell it is stale. */
+  private attempt = 0
   private readonly env: RecorderEnv
 
   constructor(env: RecorderEnv) {
@@ -117,11 +119,13 @@ export class Recorder {
       return
     }
     this.reset()
+    const attempt = ++this.attempt
     this.set({ status: 'requesting' })
     let stream: MediaStream
     try {
       stream = await getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch (e) {
+      if (attempt !== this.attempt) return
       const name = (e as { name?: string }).name
       this.set({
         status: 'error',
@@ -132,6 +136,11 @@ export class Recorder {
               ? 'noDevice'
               : 'failed',
       })
+      return
+    }
+    // Discarded, e.g. by leaving the page, while the browser asked for the microphone.
+    if (attempt !== this.attempt) {
+      for (const t of stream.getTracks()) t.stop()
       return
     }
     const mime = pickMimeType(Ctor.isTypeSupported?.bind(Ctor))
@@ -192,6 +201,7 @@ export class Recorder {
 
   /** Throws the recording away, also one still running. */
   discard() {
+    this.attempt++
     if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop()
     this.releaseStream()
     this.reset()

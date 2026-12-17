@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { createTask, getSuggestions, listLog, listTasks, type ResearchQuery } from '../api/endpoints'
 import type { LogEntry, ResearchLink, ResearchTask, Suggestion } from '../api/types'
+import { ActionError } from '../components/ActionError'
 import { Button } from '../components/Button'
 import { SelectField } from '../components/Field'
 import { LogDialog } from './LogDialog'
@@ -270,6 +271,7 @@ function Suggestions({ personId, label }: { personId: number; label: string }) {
           </li>
         ))}
       </ul>
+      <ActionError errors={[make.error]} />
     </section>
   )
 }

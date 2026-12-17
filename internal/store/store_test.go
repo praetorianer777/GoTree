@@ -315,6 +315,16 @@ func TestPlaces(t *testing.T) {
 	if len(found) != 2 {
 		t.Errorf("filter on a parent's name should find the state and the city, got %d", len(found))
 	}
+	if _, err := s.CreatePlace(ctx, a, PlaceInput{Name: "Angermünde", ParentID: &state.ID}); err != nil {
+		t.Fatal(err)
+	}
+	found, err = s.ListPlaces(ctx, a, "germany", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].ID != country.ID {
+		t.Errorf("an exact match should come first, got %+v", found)
+	}
 
 	if err := s.DeletePlace(ctx, a, state.ID); !errors.Is(err, ErrConflict) {
 		t.Errorf("deleting a place with children: got %v, want ErrConflict", err)
