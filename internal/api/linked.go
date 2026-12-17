@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
+	"time"
 
 	"github.com/praetorianer777/gotree/internal/immich"
 	"github.com/praetorianer777/gotree/internal/media"
@@ -22,24 +25,16 @@ const maxCachedLinkedThumb = 512
 
 // removeFiles deletes stored files (and their thumbnails) that no medium
 // uses any more. For the key of a linked photo only its cached thumbnails
-// exist; nothing is deleted in Immich.
+// exist; nothing is deleted in Immich. A file is kept when, by the time it
+// is deleted, an upload holds it or another medium refers to it again: the
+// caller's list of unused files was made before either could happen.
 func (s *Server) removeFiles(shas ...string) {
-	for _, sha := range shas {
-		if err := s.Files.Remove(sha); err != nil {
-			s.Log.Warn("remove media file", "sha", sha, "err", err)
-		}
-	}
-}
-
-// removeUnusedFiles deletes stored files an upload saved but then did not
-// record, unless another medium or an upload in progress uses them.
-func (s *Server) removeUnusedFiles(shas ...string) {
 	for _, sha := range shas {
 		err := s.Files.RemoveUnused(sha, func() (bool, error) {
 			return s.Store.FileInUse(context.Background(), sha)
 		})
 		if err != nil {
-			s.Log.Warn("remove unused media file", "sha", sha, "err", err)
+			s.Log.Warn("remove media file", "sha", sha, "err", err)
 		}
 	}
 }
@@ -115,8 +110,12 @@ func (s *Server) serveThumb(w http.ResponseWriter, r *http.Request, a store.Acto
 		_, _ = w.Write(data)
 		return
 	case m.Linked():
+		// The render is shared with other requests for the thumbnail, so
+		// this one going away must not cancel the fetch; the Immich client
+		// still bounds it with its own timeout.
+		ctx := context.WithoutCancel(r.Context())
 		path, err = s.Files.ThumbFrom(m.SHA256, size, 1, crop, func() (io.ReadCloser, error) {
-			img, err := s.linkedPreview(r.Context(), a, m)
+			img, err := s.linkedPreview(ctx, a, m)
 			if err != nil {
 				return nil, err
 			}
@@ -158,9 +157,23 @@ func (s *Server) serveLinkedFile(w http.ResponseWriter, r *http.Request, a store
 		buffered := bufio.NewReaderSize(o.Body, 4096)
 		head, _ := buffered.Peek(512)
 		if mimeType, kind, ok := media.Detect(head, m.OriginalName); ok && kind == media.KindImage {
-			fileHeaders(w, r, mimeType, name)
-			_, _ = io.Copy(w, io.LimitReader(buffered, s.MaxUpload))
-			return
+			if o.Size >= 0 {
+				fileHeaders(w, r, mimeType, name)
+				// With the length announced, a body cut short by Immich
+				// ends in a broken download rather than a complete-looking
+				// truncated photo.
+				w.Header().Set("Content-Length", strconv.FormatInt(o.Size, 10))
+				_, _ = io.CopyN(w, buffered, o.Size)
+				return
+			}
+			served, err := s.serveUnsizedOriginal(w, r, buffered, mimeType, name)
+			if err != nil {
+				s.writeImmichError(w, fmt.Errorf("%w: %v", immich.ErrUnreachable, err))
+				return
+			}
+			if served {
+				return
+			}
 		}
 	}
 	img, err := c.AssetPreview(r.Context(), *m.ImmichAssetID)
@@ -170,6 +183,29 @@ func (s *Server) serveLinkedFile(w http.ResponseWriter, r *http.Request, a store
 	}
 	fileHeaders(w, r, img.ContentType, previewName(name))
 	_, _ = w.Write(img.Data)
+}
+
+// serveUnsizedOriginal sends an original whose length Immich did not
+// announce. It is read to a temporary file first, so one larger than the
+// upload limit falls back to the preview (served is false) instead of
+// being cut off, and one Immich fails to send in full is not served.
+func (s *Server) serveUnsizedOriginal(w http.ResponseWriter, r *http.Request, body io.Reader, mimeType, name string) (served bool, err error) {
+	tmp, err := os.CreateTemp(s.Store.TempDir, "gotree-original-*")
+	if err != nil {
+		return false, err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	n, err := io.Copy(tmp, io.LimitReader(body, s.MaxUpload+1))
+	if err != nil {
+		return false, err
+	}
+	if n > s.MaxUpload {
+		return false, nil
+	}
+	fileHeaders(w, r, mimeType, name)
+	http.ServeContent(w, r, "", time.Time{}, tmp)
+	return true, nil
 }
 
 func fileHeaders(w http.ResponseWriter, r *http.Request, mimeType, name string) {
@@ -214,11 +250,15 @@ func (s *Server) storeFaceCrop(ctx context.Context, a store.Actor, mediaID, regi
 	if err != nil {
 		return err
 	}
-	stored, err := s.Files.Save(bytes.NewReader(data), int64(len(data)))
+	stored, release, err := s.Files.SaveHeld(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return err
 	}
 	unused, err := s.Store.SetRegionCrop(ctx, a, mediaID, regionID, stored.SHA256)
+	release()
+	if err != nil {
+		unused = append(unused, stored.SHA256)
+	}
 	s.removeFiles(unused...)
 	return err
 }

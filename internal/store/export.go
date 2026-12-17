@@ -96,7 +96,10 @@ type exportCitation struct {
 }
 
 type exporter struct {
-	s   *Store
+	s *Store
+	// q reads everything in one transaction, so the export is a snapshot
+	// even while others edit the tree.
+	q   queryer
 	a   Actor
 	opt ExportOptions
 	out Export
@@ -143,8 +146,14 @@ func (s *Store) ExportGEDCOM(ctx context.Context, a Actor, opt ExportOptions) (E
 	if opt.Privacy == PrivacyAll && a.HidesLiving() {
 		opt.Privacy = PrivacyLivingNameOnly
 	}
+	// Read-only, the transaction begins deferred and blocks no writer.
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Export{}, err
+	}
+	defer tx.Rollback()
 	ex := &exporter{
-		s: s, a: a, opt: opt, now: s.Now(), out: Export{Counts: map[string]int{}},
+		s: s, q: tx, a: a, opt: opt, now: s.Now(), out: Export{Counts: map[string]int{}},
 		included: map[int64]bool{}, nameOnly: map[int64]bool{}, names: map[int64][]exportName{},
 		places: map[int64]placeInfo{}, cites: map[string][]exportCitation{}, parts: map[int64][]participantRow{},
 		media: map[string][]int64{}, xrefMap: map[string]string{}, usedMedia: map[int64]bool{},
@@ -152,15 +161,22 @@ func (s *Store) ExportGEDCOM(ctx context.Context, a Actor, opt ExportOptions) (E
 	if err := ex.load(ctx); err != nil {
 		return Export{}, err
 	}
+	if exportLoaded != nil {
+		exportLoaded()
+	}
 	if err := ex.build(ctx); err != nil {
 		return Export{}, err
 	}
 	return ex.out, nil
 }
 
+// exportLoaded, when set by a test, runs between reading the tree and
+// writing the records.
+var exportLoaded func()
+
 func (ex *exporter) load(ctx context.Context) error {
-	db, a := ex.s.DB, ex.a
-	living, err := ex.s.livingAll(ctx, a)
+	db, a := ex.q, ex.a
+	living, err := ex.s.livingIn(ctx, db, a)
 	if err != nil {
 		return err
 	}
@@ -209,6 +225,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		ex.names[n.personID] = append(ex.names[n.personID], n)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	rows, err = db.QueryContext(ctx, `
 		SELECT id, person_id, family_id, place_id, type, custom_label, date_raw, date, description, notes, status, status_reason, extra_json
@@ -226,6 +245,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		ex.events = append(ex.events, e)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	rows, err = db.QueryContext(ctx, `
 		SELECT f.id, f.partner1_id, f.partner2_id, f.union_type, f.notes, f.gedcom_xref, f.extra_json
@@ -247,6 +269,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	rows, err = db.QueryContext(ctx, `
 		SELECT c.family_id, c.child_id, c.relation_partner1, c.relation_partner2
 		FROM family_children c JOIN families f ON f.id = c.family_id WHERE f.tree_id = ? ORDER BY c.family_id, c.sort_order, c.child_id`, a.TreeID)
@@ -264,6 +289,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		f.children = append(f.children, c)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	rows, err = db.QueryContext(ctx, placeFullNameCTE+`
 		SELECT p.id, f.full_name, p.lat, p.lng FROM places p JOIN full_names f ON f.id = p.id WHERE p.tree_id = ?`, a.TreeID, a.TreeID)
@@ -280,6 +308,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		ex.places[id] = pi
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	rows, err = db.QueryContext(ctx, `
 		-- GEDCOM cites a fact as a whole; a citation of its date and of its
@@ -302,6 +333,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		ex.cites[key] = append(ex.cites[key], c)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	rows, err = db.QueryContext(ctx, `
 		SELECT p.event_id, p.person_id, p.role, p.custom_role, p.notes FROM event_participants p JOIN events e ON e.id = p.event_id
@@ -319,6 +353,9 @@ func (ex *exporter) load(ctx context.Context) error {
 		ex.parts[eid] = append(ex.parts[eid], pr)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 
 	if ex.opt.WithMedia {
 		rows, err = db.QueryContext(ctx, `
@@ -338,6 +375,9 @@ func (ex *exporter) load(ctx context.Context) error {
 			ex.media[key] = append(ex.media[key], mid)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 	}
 
 	for _, q := range []struct{ query, prefix string }{
@@ -358,6 +398,9 @@ func (ex *exporter) load(ctx context.Context) error {
 			ex.xrefMap[xref] = fmt.Sprintf("%s%d", q.prefix, id)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -405,7 +448,7 @@ func (ex *exporter) build(ctx context.Context) error {
 	head.Children = append(head.Children, sour, node("DATE", strings.ToUpper(ex.now.Format("2 Jan 2006"))), pointer("SUBM", "U1"))
 
 	var submitterName string
-	_ = ex.s.DB.QueryRowContext(ctx, `SELECT coalesce(nullif(display_name, ''), username) FROM users WHERE id = ?`, ex.a.UserID).Scan(&submitterName)
+	_ = ex.q.QueryRowContext(ctx, `SELECT coalesce(nullif(display_name, ''), username) FROM users WHERE id = ?`, ex.a.UserID).Scan(&submitterName)
 	if submitterName == "" {
 		submitterName = "GoTree"
 	}
@@ -841,7 +884,7 @@ func (ex *exporter) familyRecord(f exportFamily, events []exportEvent) *gedcom.N
 }
 
 func (ex *exporter) sourceRecords(ctx context.Context) ([]*gedcom.Node, error) {
-	rows, err := ex.s.DB.QueryContext(ctx, `
+	rows, err := ex.q.QueryContext(ctx, `
 		SELECT id, title, author, publication, call_number, notes, repository_id, extra_json FROM sources WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
 	if err != nil {
 		return nil, err
@@ -874,7 +917,7 @@ func (ex *exporter) sourceRecords(ctx context.Context) ([]*gedcom.Node, error) {
 }
 
 func (ex *exporter) repositoryRecords(ctx context.Context) ([]*gedcom.Node, error) {
-	rows, err := ex.s.DB.QueryContext(ctx, `
+	rows, err := ex.q.QueryContext(ctx, `
 		SELECT id, name, address, url, notes, extra_json FROM repositories WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
 	if err != nil {
 		return nil, err
@@ -902,11 +945,11 @@ func (ex *exporter) repositoryRecords(ctx context.Context) ([]*gedcom.Node, erro
 var mediaExt = map[string]string{
 	"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf",
 	"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/webm": ".weba",
-	"video/mp4": ".mp4", "video/webm": ".webm",
+	"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm",
 }
 
 func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
-	rows, err := ex.s.DB.QueryContext(ctx, `
+	rows, err := ex.q.QueryContext(ctx, `
 		SELECT id, sha256, mime, kind, title, storage, coalesce(immich_asset_id, '') FROM media WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
 	if err != nil {
 		return nil, err
@@ -965,7 +1008,11 @@ func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 // livingAll computes the living state of every person in the tree with the
 // same rules as personRefs, without an id list.
 func (s *Store) livingAll(ctx context.Context, a Actor) (map[int64]bool, error) {
-	rows, err := s.DB.QueryContext(ctx, `
+	return s.livingIn(ctx, s.DB, a)
+}
+
+func (s *Store) livingIn(ctx context.Context, q queryer, a Actor) (map[int64]bool, error) {
+	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, p.is_living,
 			(SELECT e.date_sort FROM events e
 				WHERE e.person_id = p.id AND e.type IN ('BIRT', 'CHR', 'BAPM') AND e.status <> 'disproven' AND e.date_sort IS NOT NULL
@@ -1004,7 +1051,7 @@ func (s *Store) livingAll(ctx context.Context, a Actor) (map[int64]bool, error) 
 // docs/gedcom-extensions.md). A holder left out for privacy keeps the
 // custody entry without the pointer.
 func (ex *exporter) heirloomRecords(ctx context.Context) ([]*gedcom.Node, error) {
-	rows, err := ex.s.DB.QueryContext(ctx, `
+	rows, err := ex.q.QueryContext(ctx, `
 		SELECT id, name, kind, description, made_date_raw, origin_place_id, current_location, notes
 		FROM heirlooms WHERE tree_id = ? ORDER BY id`, ex.a.TreeID)
 	if err != nil {
@@ -1042,7 +1089,7 @@ func (ex *exporter) heirloomRecords(ctx context.Context) ([]*gedcom.Node, error)
 		}
 		add(r, "_LOC", h.loc)
 		add(r, "NOTE", h.notes)
-		crow, err := ex.s.DB.QueryContext(ctx, `
+		crow, err := ex.q.QueryContext(ctx, `
 			SELECT person_id, from_date_raw, to_date_raw, how, notes FROM heirloom_custody WHERE heirloom_id = ? ORDER BY sort_order, id`, h.id)
 		if err != nil {
 			return nil, err
@@ -1065,6 +1112,9 @@ func (ex *exporter) heirloomRecords(ctx context.Context) ([]*gedcom.Node, error)
 			r.Children = append(r.Children, c)
 		}
 		crow.Close()
+		if err := crow.Err(); err != nil {
+			return nil, err
+		}
 		ex.citations(r, "heirloom", h.id)
 		ex.mediaRefs(r, "heirloom", h.id)
 		out = append(out, r)
@@ -1085,7 +1135,7 @@ type exportStory struct {
 // so are the recordings and photos of every story left out.
 func (ex *exporter) selectStories(ctx context.Context) error {
 	ex.storyPtrs, ex.hiddenMedia = map[string][]int64{}, map[int64]bool{}
-	rows, err := ex.s.DB.QueryContext(ctx, `
+	rows, err := ex.q.QueryContext(ctx, `
 		SELECT id, title, body, date_raw, kind, mood, privacy, place_id, author_person_id
 		FROM stories WHERE tree_id = ? ORDER BY date_sort IS NULL, date_sort, id`, ex.a.TreeID)
 	if err != nil {
@@ -1110,7 +1160,7 @@ func (ex *exporter) selectStories(ctx context.Context) error {
 	}
 	links := map[int64][]StoryLink{}
 	for start := 0; start < len(ids); start += 500 {
-		part, err := ex.s.storyLinks(ctx, ex.s.DB, ex.a, ids[start:min(start+500, len(ids))])
+		part, err := ex.s.storyLinks(ctx, ex.q, ex.a, ids[start:min(start+500, len(ids))])
 		if err != nil {
 			return err
 		}
@@ -1132,7 +1182,7 @@ func (ex *exporter) selectStories(ctx context.Context) error {
 	}
 	for start := 0; start < len(left); start += 500 {
 		part := left[start:min(start+500, len(left))]
-		rows, err := ex.s.DB.QueryContext(ctx, `
+		rows, err := ex.q.QueryContext(ctx, `
 			SELECT media_id FROM media_links WHERE entity_type = 'story' AND entity_id IN (`+placeholders(len(part))+`)`, int64Args(part)...)
 		if err != nil {
 			return err
