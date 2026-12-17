@@ -123,7 +123,9 @@ func renderTo(dst string, size, orientation int, crop *Crop, open func() (io.Rea
 
 // RenderJPEG decodes an image, applies its orientation and the optional
 // crop, scales it to fit size × size and encodes it as JPEG. Images
-// larger than MaxPixels are refused before they are decoded.
+// larger than MaxPixels are refused before they are decoded. Transparent
+// parts come out white: JPEG has no alpha, and on white, dark line art
+// such as a scanned signature stays readable in a dark theme too.
 func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) {
 	var head bytes.Buffer
 	cfg, _, err := image.DecodeConfig(io.TeeReader(r, &head))
@@ -142,21 +144,25 @@ func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) 
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
-	img = Orient(img, orientation)
+	if orientation < 1 || orientation > 8 {
+		orientation = 1
+	}
+	turned := orientation >= 5
+
+	// The image is cropped and scaled the way it is stored and turned
+	// upright only then, so the rotation touches thumbnail pixels instead
+	// of every pixel of the photo.
+	src := img.Bounds()
 	if crop != nil {
-		b := img.Bounds()
-		r := image.Rect(
-			b.Min.X+int(crop.X*float64(b.Dx())), b.Min.Y+int(crop.Y*float64(b.Dy())),
-			b.Min.X+int((crop.X+crop.W)*float64(b.Dx())), b.Min.Y+int((crop.Y+crop.H)*float64(b.Dy())),
-		).Intersect(b)
-		if r.Empty() {
+		src = cropSource(src, orientation, crop)
+		if src.Empty() {
 			return nil, errors.New("empty crop")
 		}
-		img = subImage(img, r)
 	}
-
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
+	w, h := src.Dx(), src.Dy()
+	if turned {
+		w, h = h, w
+	}
 	if w > size || h > size {
 		if w >= h {
 			w, h = size, max(1, h*size/w)
@@ -164,13 +170,54 @@ func RenderJPEG(r io.Reader, size, orientation int, crop *Crop) ([]byte, error) 
 			w, h = max(1, w*size/h), size
 		}
 	}
+	if turned {
+		w, h = h, w
+	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.CatmullRom.Scale(out, out.Bounds(), img, b, draw.Src, nil)
+	draw.Draw(out, out.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.CatmullRom.Scale(out, out.Bounds(), img, src, draw.Over, nil)
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: 82}); err != nil {
+	if err := jpeg.Encode(&buf, Orient(out, orientation), &jpeg.Options{Quality: 82}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// cropSource maps a crop of the upright image to the rectangle of the
+// stored image it shows.
+func cropSource(b image.Rectangle, orientation int, crop *Crop) image.Rectangle {
+	sw, sh := b.Dx(), b.Dy()
+	dw, dh := sw, sh
+	if orientation >= 5 {
+		dw, dh = sh, sw
+	}
+	d := image.Rect(
+		int(crop.X*float64(dw)), int(crop.Y*float64(dh)),
+		int((crop.X+crop.W)*float64(dw)), int((crop.Y+crop.H)*float64(dh)),
+	).Intersect(image.Rect(0, 0, dw, dh))
+	if d.Empty() {
+		return image.Rectangle{}
+	}
+	var s image.Rectangle
+	switch orientation {
+	case 2:
+		s = image.Rect(sw-d.Max.X, d.Min.Y, sw-d.Min.X, d.Max.Y)
+	case 3:
+		s = image.Rect(sw-d.Max.X, sh-d.Max.Y, sw-d.Min.X, sh-d.Min.Y)
+	case 4:
+		s = image.Rect(d.Min.X, sh-d.Max.Y, d.Max.X, sh-d.Min.Y)
+	case 5:
+		s = image.Rect(d.Min.Y, d.Min.X, d.Max.Y, d.Max.X)
+	case 6:
+		s = image.Rect(d.Min.Y, sh-d.Max.X, d.Max.Y, sh-d.Min.X)
+	case 7:
+		s = image.Rect(sw-d.Max.Y, sh-d.Max.X, sw-d.Min.Y, sh-d.Min.X)
+	case 8:
+		s = image.Rect(sw-d.Max.Y, d.Min.X, sw-d.Min.Y, d.Max.X)
+	default:
+		s = d
+	}
+	return s.Add(b.Min)
 }
 
 // ValidSize tells whether thumbnails are rendered in this size.
@@ -181,17 +228,6 @@ func ValidSize(size int) bool {
 		}
 	}
 	return false
-}
-
-func subImage(img image.Image, r image.Rectangle) image.Image {
-	if s, ok := img.(interface {
-		SubImage(image.Rectangle) image.Image
-	}); ok {
-		return s.SubImage(r)
-	}
-	out := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
-	draw.Copy(out, image.Point{}, img, r, draw.Src, nil)
-	return out
 }
 
 // Orient applies an EXIF orientation, so the image looks the way the
