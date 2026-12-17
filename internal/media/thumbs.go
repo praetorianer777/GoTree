@@ -63,7 +63,8 @@ func (f Files) Thumb(sha string, size, orientation int, crop *Crop) (string, err
 
 // ThumbFrom is Thumb for an image that open reads, cached under the hash
 // key like the thumbnails of a stored file, and removed with it by Remove.
-// open is called only when the thumbnail is not cached yet.
+// open is called only when the thumbnail is not cached yet, once for all
+// concurrent callers, so it must not stop when one caller's request ends.
 func (f Files) ThumbFrom(key string, size, orientation int, crop *Crop, open func() (io.ReadCloser, error)) (string, error) {
 	if !ValidSize(size) {
 		return "", fmt.Errorf("unsupported size %d", size)

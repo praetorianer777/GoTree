@@ -34,6 +34,12 @@ func TestDetect(t *testing.T) {
 		{"mp3 id3", []byte("ID3\x04\x00\x00\x00\x00\x00\x00"), "a.mp3", "audio/mpeg", KindAudio, true},
 		{"m4a", append([]byte{0, 0, 0, 0x20}, []byte("ftypM4A \x00\x00\x00\x00")...), "a.m4a", "audio/mp4", KindAudio, true},
 		{"mp4", append([]byte{0, 0, 0, 0x20}, []byte("ftypisom\x00\x00\x00\x00")...), "a.mp4", "video/mp4", KindVideo, true},
+		{"m4a with a video brand", append([]byte{0, 0, 0, 0x20}, []byte("ftypmp42\x00\x00\x00\x00")...), "a.m4a", "audio/mp4", KindAudio, true},
+		{"mov", append([]byte{0, 0, 0, 0x14}, []byte("ftypqt  \x00\x00\x02\x00")...), "a.mov", "video/quicktime", KindVideo, true},
+		{"heic is refused", []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"), "a.heic", "image/heic", "", false},
+		{"heif is refused", []byte("\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00mif1heic"), "a.heif", "image/heif", "", false},
+		{"avif is refused", []byte("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"), "a.avif", "image/avif", "", false},
+		{"avif named m4a is refused", []byte("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"), "a.m4a", "image/avif", "", false},
 		{"wav", []byte("RIFF\x00\x00\x00\x00WAVEfmt "), "a.wav", "audio/wav", KindAudio, true},
 		{"ogg", []byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00"), "a.ogg", "audio/ogg", KindAudio, true},
 		{"svg is refused", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), "a.svg", "", "", false},
@@ -43,7 +49,7 @@ func TestDetect(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mime, kind, ok := Detect(tt.head, tt.file)
-			if ok != tt.ok || (ok && (mime != tt.mime || kind != tt.kind)) {
+			if ok != tt.ok || (tt.mime != "" && mime != tt.mime) || (ok && kind != tt.kind) {
 				t.Errorf("Detect = %q %q %v, want %q %q %v", mime, kind, ok, tt.mime, tt.kind, tt.ok)
 			}
 		})

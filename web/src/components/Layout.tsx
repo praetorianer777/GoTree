@@ -204,6 +204,11 @@ export function Layout() {
         className="min-w-0 px-4 pt-6 pb-24 focus:outline-none md:ml-60 md:px-8 md:pb-8 print:m-0 print:p-0"
       >
         <UpdateNotice />
+        {logoutMutation.error && (
+          <p role="alert" className="mb-6 font-medium text-red-700 dark:text-red-400">
+            {t('app.logOutFailed', { message: logoutMutation.error.message })}
+          </p>
+        )}
         <Outlet />
       </main>
       <NavSheet open={moreOpen} onClose={() => setMoreOpenOn(null)} items={sheetItems} returnFocus={moreRef} />

@@ -12,7 +12,7 @@ import (
 
 var ctx = context.Background()
 
-func newStore(t *testing.T) *Store {
+func newStore(t testing.TB) *Store {
 	t.Helper()
 	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -25,7 +25,7 @@ func newStore(t *testing.T) *Store {
 }
 
 // setup creates the admin and returns an actor in their tree.
-func setup(t *testing.T, s *Store) Actor {
+func setup(t testing.TB, s *Store) Actor {
 	t.Helper()
 	u, err := s.Setup(ctx, SetupInput{Username: "admin", Password: "correct horse battery"})
 	if err != nil {
@@ -315,6 +315,16 @@ func TestPlaces(t *testing.T) {
 	if len(found) != 2 {
 		t.Errorf("filter on a parent's name should find the state and the city, got %d", len(found))
 	}
+	if _, err := s.CreatePlace(ctx, a, PlaceInput{Name: "Angermünde", ParentID: &state.ID}); err != nil {
+		t.Fatal(err)
+	}
+	found, err = s.ListPlaces(ctx, a, "germany", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].ID != country.ID {
+		t.Errorf("an exact match should come first, got %+v", found)
+	}
 
 	if err := s.DeletePlace(ctx, a, state.ID); !errors.Is(err, ErrConflict) {
 		t.Errorf("deleting a place with children: got %v, want ErrConflict", err)
@@ -479,12 +489,12 @@ func TestFamilies(t *testing.T) {
 	if _, err := s.GetFamily(ctx, a, childFam.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("empty family should be gone, got %v", err)
 	}
-	// The family with a marriage event stays even after the partner goes.
+	// Its events alone do not keep a family once the last partner goes.
 	if err := s.DeletePerson(ctx, a, father.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetFamily(ctx, a, fam.ID); err != nil {
-		t.Errorf("family with events should stay: %v", err)
+	if _, err := s.GetFamily(ctx, a, fam.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("family left with only events should be gone, got %v", err)
 	}
 }
 

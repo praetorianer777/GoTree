@@ -2,6 +2,7 @@ package api
 
 import (
 	"archive/zip"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -76,7 +77,13 @@ func (s *Server) writeBackup(zw *zip.Writer, snapshot string) error {
 		return err
 	}
 	root := s.Files.Root
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && path != root {
+			return s.skipVanished(path, d)
+		}
 		if err != nil {
 			return err
 		}
@@ -90,12 +97,24 @@ func (s *Server) writeBackup(zw *zip.Writer, snapshot string) error {
 		}
 		// Photos and videos are compressed already; storing them is as
 		// small and much faster.
-		return addFile(zw, path, "media/"+rel, zip.Store)
+		err = addFile(zw, path, "media/"+rel, zip.Store)
+		if errors.Is(err, fs.ErrNotExist) {
+			return s.skipVanished(path, d)
+		}
+		return err
 	})
-	if os.IsNotExist(err) {
-		return nil
+}
+
+// skipVanished lets the backup go on past a media file or folder deleted
+// while it is written, such as when a medium is deleted meanwhile. Ending
+// the walk instead would leave out every file after it, in a zip that
+// still opens.
+func (s *Server) skipVanished(path string, d fs.DirEntry) error {
+	s.Log.Warn("backup: media file deleted while the backup was written; left out", "path", path)
+	if d != nil && d.IsDir() {
+		return filepath.SkipDir
 	}
-	return err
+	return nil
 }
 
 func addFile(zw *zip.Writer, path, name string, method uint16) error {

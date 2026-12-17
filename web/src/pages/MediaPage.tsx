@@ -17,6 +17,7 @@ import {
   updateRegion,
 } from '../api/endpoints'
 import type { Media, MediaLink, MediaRegion, PersonRef } from '../api/types'
+import { ActionError } from '../components/ActionError'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { TextAreaField } from '../components/Field'
@@ -294,7 +295,7 @@ function Details({ media: m, onSaved }: { media: Media; onSaved: (m: Media) => v
     mutationFn: () => updateMedia(m.id, { title, date, description, transcript }),
     onSuccess: onSaved,
   })
-  const errors = formErrors(save.error, (msg) => t('common.saveFailed', { message: msg }))
+  const errors = formErrors(save.error, (msg) => t('common.saveFailed', { message: msg }), ['title', 'date'])
   return (
     <form
       className="space-y-3"
@@ -466,6 +467,7 @@ function RegionItem({
           {t('media.removeFace')}
         </Button>
       </div>
+      <ActionError errors={[match.error, portrait.error, remove.error]} />
     </li>
   )
 }
@@ -520,6 +522,7 @@ function Links({ media: m, onChanged }: { media: Media; onChanged: (m?: Media) =
           if (p) link.mutate(p)
         }}
       />
+      <ActionError errors={[link.error, unlink.error, portrait.error]} />
     </Section>
   )
 }

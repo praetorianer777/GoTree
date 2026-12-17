@@ -254,4 +254,15 @@ describe('tree page', () => {
     renderApp('/tree')
     expect(await screen.findByRole('heading', { level: 1, name: 'Tree of Paul Weber' })).toBeInTheDocument()
   })
+
+  it('starts from the first person when the last root is gone (#157)', async () => {
+    localStorage.setItem('gotree.treeRoot', '77')
+    mockApi({
+      'GET /api/persons': [200, { items: [graph.persons['1']], total: 1 }],
+      'GET /api/tree/1': [200, graph],
+    })
+    renderApp('/tree')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tree of Paul Weber' })).toBeInTheDocument()
+    expect(localStorage.getItem('gotree.treeRoot')).toBe('1')
+  })
 })

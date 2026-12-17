@@ -408,10 +408,17 @@ func (s *Store) deleteStory(ctx context.Context, tx *sql.Tx, a Actor, id int64) 
 	if err != nil {
 		return err
 	}
+	cited, err := citedBy(ctx, tx, "story", []int64{id})
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM stories WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
 		return err
 	}
-	return s.logChange(ctx, tx, a, "story", id, "delete", before, nil)
+	if err := s.logChange(ctx, tx, a, "story", id, "delete", before, nil); err != nil {
+		return err
+	}
+	return s.pruneCitations(ctx, tx, a, cited)
 }
 
 // GetStoryByExternalID returns the story with the external id, under the

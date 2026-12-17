@@ -5,6 +5,7 @@
     "mainNavigation": "Main navigation",
     "loading": "Loading…",
     "logOut": "Log out",
+    "logOutFailed": "Could not log out: {{message}}",
     "updateReady": "A new version of GoTree is ready.",
     "reload": "Reload now",
     "reloadAnyway": "Reload anyway",
@@ -94,6 +95,7 @@
     "resultCount_other": "{{count}} results",
     "saveFailed": "Could not save: {{message}}",
     "deleteFailed": "Could not delete: {{message}}",
+    "actionFailed": "Could not do that: {{message}}",
     "loadFailed": "Could not load the data. Please try again."
   },
   "shortcuts": {
@@ -237,6 +239,7 @@
     "participantsHint": "For shared records like a census household, witnesses or godparents.",
     "addParticipant": "Add a person",
     "role": "Role",
+    "customRole": "Name of the role",
     "status": "Is this correct?",
     "statusHint": "Keep doubtful or wrong facts instead of deleting them, with the reason.",
     "statusReason": "Why?",
@@ -499,7 +502,7 @@
     "importTitle": "Import a family tree",
     "importIntro": "Bring your tree over from another program. GEDCOM is the exchange format of genealogy programs: export from Ancestry, MyHeritage, FamilySearch, webtrees or RootsMagic and import it here. From Gramps, import its own format instead, which keeps more and can bring the photos along. Nothing is lost: what GoTree does not use is kept and written back on export, or listed in the report.",
     "file": "File to import",
-    "fileHint": "A GEDCOM file (.ged, or a .zip / .gdz containing one; GEDCOM 5.5, 5.5.1 and 7.0), a Gramps XML file (.gramps) or a Gramps package with its media (.gpkg).",
+    "fileHint": "A GEDCOM file (.ged, or a .zip / .gdz containing one and its photos; GEDCOM 5.5, 5.5.1 and 7.0), a Gramps XML file (.gramps) or a Gramps package with its media (.gpkg).",
     "mediaFile": "Media files (optional)",
     "mediaHint": "A .gramps file holds no photos. Add a zip of the media folder or the media export of Gramps Web; files are matched by name or by their checksum.",
     "importButton": "Import",
@@ -587,7 +590,10 @@
       "repositories": "Archives",
       "citations": "Citations",
       "heirlooms": "Heirlooms",
-      "custody": "Heirloom holders"
+      "custody": "Heirloom holders",
+      "name texts": "Names unchanged",
+      "place texts": "Place names unchanged",
+      "source texts": "Source titles unchanged"
     }
   },
   "relationship": {
@@ -1702,7 +1708,8 @@
     "notFound": "not found",
     "stillInUse": "still in use",
     "internal": "internal error",
-    "fileType": "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM",
+    "fileType": "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4, MOV or WebM",
+    "heicPhoto": "HEIC and AVIF photos are not supported; save the photo as JPEG and upload that",
     "noFile": "no file in the upload",
     "invalidUpload": "invalid upload",
     "fileMissing": "the file is missing on the server",

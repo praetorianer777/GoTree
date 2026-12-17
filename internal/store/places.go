@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -92,16 +93,18 @@ func (s *Store) validatePlace(ctx context.Context, q queryer, a Actor, id int64,
 	return v.err()
 }
 
-// placeIsAncestorOf reports whether ancestor is candidate or one of its parents.
+// placeIsAncestorOf reports whether ancestor is candidate or one of its
+// parents. The walk has no depth limit, so no hierarchy is too deep to
+// check; UNION ends it should the data already hold a cycle.
 func placeIsAncestorOf(ctx context.Context, q queryer, ancestor, candidate int64) (bool, error) {
 	var found int
 	err := q.QueryRowContext(ctx, `
-		WITH RECURSIVE up(id, parent_id, depth) AS (
-			SELECT id, parent_id, 0 FROM places WHERE id = ?
-			UNION ALL
-			SELECT p.id, p.parent_id, up.depth + 1 FROM places p JOIN up ON p.id = up.parent_id WHERE up.depth < ?
+		WITH RECURSIVE up(id) AS (
+			SELECT ?
+			UNION
+			SELECT p.parent_id FROM places p JOIN up ON p.id = up.id WHERE p.parent_id IS NOT NULL
 		)
-		SELECT count(*) FROM up WHERE id = ?`, candidate, maxPlaceDepth, ancestor).Scan(&found)
+		SELECT count(*) FROM up WHERE id = ?`, candidate, ancestor).Scan(&found)
 	return found > 0, err
 }
 
@@ -112,17 +115,20 @@ func (s *Store) ListPlaces(ctx context.Context, a Actor, q string, limit int) ([
 		limit = 100
 	}
 	args := []any{a.TreeID, a.TreeID}
-	filter := ""
+	filter, order := "", ""
 	if q = strings.TrimSpace(q); q != "" {
 		filter = ` AND f.full_name LIKE ? ESCAPE '\'`
-		args = append(args, "%"+escapeLike(q)+"%")
+		// Exact matches first, so "Germany" is not cut off by the limit
+		// behind every place in Germany.
+		order = `f.full_name = ? COLLATE NOCASE DESC, p.name = ? COLLATE NOCASE DESC, `
+		args = append(args, "%"+escapeLike(q)+"%", q, q)
 	}
 	args = append(args, limit)
 	rows, err := s.DB.QueryContext(ctx, placeFullNameCTE+`
 		SELECT p.id, p.parent_id, p.name, p.place_type, p.lat, p.lng, p.notes, f.full_name, p.created_at, p.updated_at
 		FROM places p JOIN full_names f ON f.id = p.id
 		WHERE p.tree_id = ?`+filter+`
-		ORDER BY f.full_name COLLATE NOCASE
+		ORDER BY `+order+`f.full_name COLLATE NOCASE
 		LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
@@ -175,27 +181,42 @@ func getPlace(ctx context.Context, q queryer, a Actor, id int64) (Place, error) 
 	return p, err
 }
 
-// placeRefs resolves full names for a set of place ids.
+// placeRefs resolves full names for a set of place ids. Only the chains of
+// the requested places are walked, not the whole tree's. The unary plus
+// keeps SQLite from scanning the tree's places by the tree_id index
+// instead of looking the ids up.
 func placeRefs(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]PlaceRef, error) {
 	refs := map[int64]PlaceRef{}
-	if len(ids) == 0 {
-		return refs, nil
-	}
-	args := append([]any{a.TreeID}, int64Args(ids)...)
-	rows, err := q.QueryContext(ctx, placeFullNameCTE+`
-		SELECT id, full_name FROM full_names WHERE id IN (`+placeholders(len(ids))+`)`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var r PlaceRef
-		if err := rows.Scan(&r.ID, &r.FullName); err != nil {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	for chunk := range slices.Chunk(slices.Compact(ids), maxQueryIDs) {
+		args := append([]any{a.TreeID}, int64Args(chunk)...)
+		rows, err := q.QueryContext(ctx, `
+			WITH RECURSIVE chain(start_id, id, parent_id, name, depth) AS (
+				SELECT id, id, parent_id, name, 0 FROM places WHERE +tree_id = ? AND id IN (`+placeholders(len(chunk))+`)
+				UNION ALL
+				SELECT c.start_id, p.id, p.parent_id, p.name, c.depth + 1
+				FROM chain c JOIN places p ON p.id = c.parent_id
+				WHERE c.depth < 32
+			)
+			SELECT start_id, group_concat(name, ', ' ORDER BY depth) FROM chain GROUP BY start_id`, args...)
+		if err != nil {
 			return nil, err
 		}
-		refs[r.ID] = r
+		for rows.Next() {
+			var r PlaceRef
+			if err := rows.Scan(&r.ID, &r.FullName); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			refs[r.ID] = r
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return refs, rows.Err()
+	return refs, nil
 }
 
 // CreatePlace adds a place.

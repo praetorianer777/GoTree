@@ -149,6 +149,7 @@ func TestGEDCOM7(t *testing.T) {
 		{"INT 1850 (the year of the fire)", "1850", "the year of the fire"},
 		{"(during the war)", "", "during the war"},
 		{"11 FEB 1731/32", "11 FEB 1731", "11 FEB 1731/32"},
+		{"ABT 1731/32", "ABT 1731", "ABT 1731/32"},
 	}
 	for _, tt := range tests {
 		d, err := Parse(tt.in)

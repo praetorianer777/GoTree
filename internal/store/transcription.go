@@ -339,16 +339,38 @@ func (s *Store) transcriptions(ctx context.Context, q queryer, a Actor, where st
 	return list, nil
 }
 
-var leadingNumber = regexp.MustCompile(`^\s*(\d{1,3})`)
+var leadingAge = regexp.MustCompile(`^\s*(\d{1,3})\s*([\pL]*)`)
 
-// age reads "34", "34 J." or "34 years"; ok is false otherwise.
+// age reads "34", "34 J." or "34 years" as whole years; "3 Monate",
+// "6 weeks" or "14 Tage" count as the years they make up, so an infant is
+// aged 0. Other words after the number are taken as years.
 func age(v string) (int, bool) {
-	m := leadingNumber.FindStringSubmatch(v)
+	m := leadingAge.FindStringSubmatch(v)
 	if m == nil {
 		return 0, false
 	}
 	n, err := strconv.Atoi(m[1])
-	return n, err == nil && n <= 120
+	if err != nil {
+		return 0, false
+	}
+	unit := strings.ToLower(m[2])
+	has := func(prefixes ...string) bool {
+		for _, p := range prefixes {
+			if strings.HasPrefix(unit, p) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case unit == "m" || has("mo", "mt"):
+		n /= 12
+	case unit == "w" || has("wo", "we", "wk"):
+		n /= 52
+	case unit == "t" || unit == "d" || has("tag", "day"):
+		n /= 365
+	}
+	return n, n <= 120
 }
 
 func recordYear(date string) int {

@@ -3,11 +3,14 @@ package api
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/praetorianer777/gotree/internal/gedcom"
@@ -63,7 +66,9 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var zipped []byte
 	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		zipped = data
 		inner, err := gedcomFromZip(data, s.MaxUpload)
 		if errors.Is(err, errGEDCOMTooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the GEDCOM file in the zip is larger than %d MB", s.MaxUpload>>20))
@@ -80,7 +85,19 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	report, err := s.Store.ImportGEDCOM(r.Context(), actorFrom(r), doc, mode)
+	var files map[string]store.NewMedia
+	if zipped != nil {
+		var release func()
+		files, release, err = s.gedzipMedia(r.Context(), zipped, doc)
+		if release != nil {
+			defer release()
+		}
+		if err != nil {
+			writeStoreError(w, s.Log, err)
+			return
+		}
+	}
+	report, err := s.Store.ImportGEDCOMWithMedia(r.Context(), actorFrom(r), doc, files, mode)
 	// A replace drops every person, and with them their Immich links.
 	s.state().forgetSeen(actorFrom(r).TreeID)
 	if errors.Is(err, store.ErrTreeNotEmpty) {
@@ -96,6 +113,107 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 }
 
 var errGEDCOMTooLarge = errors.New("the GEDCOM file is too large")
+
+// gedzipMedia stores the files a zip bundles for the OBJE records of doc,
+// as a GEDZIP archive does, by the xref of their record. The files are
+// held until release is called, which also removes those the import did
+// not use. Files GoTree does not keep, or that are too large, are left
+// out and so reported as missing.
+func (s *Server) gedzipMedia(ctx context.Context, data []byte, doc *gedcom.Document) (files map[string]store.NewMedia, release func(), err error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, nil, err
+	}
+	byName := map[string]*zip.File{}
+	for _, f := range zr.File {
+		byName[zipKey(f.Name)] = f
+	}
+	tmpRoot := filepath.Join(s.Files.Root, "tmp")
+	if err := os.MkdirAll(tmpRoot, 0o750); err != nil {
+		return nil, nil, err
+	}
+	dir, err := os.MkdirTemp(tmpRoot, "gedzip-*")
+	if err != nil {
+		return nil, nil, err
+	}
+	var saved []string
+	var releases []func()
+	release = func() {
+		for _, r := range releases {
+			r()
+		}
+		s.removeFiles(saved...)
+		os.RemoveAll(dir)
+	}
+	files = map[string]store.NewMedia{}
+	stored := map[*zip.File]store.NewMedia{}
+	for _, r := range doc.Records {
+		if r.Tag != "OBJE" || r.Xref == "" {
+			continue
+		}
+		for _, fn := range r.All("FILE") {
+			zf, ok := byName[zipKey(fn.Value)]
+			if !ok {
+				continue
+			}
+			if in, ok := stored[zf]; ok {
+				files[r.Xref] = in
+				break
+			}
+			if ctx.Err() != nil {
+				return nil, release, ctx.Err()
+			}
+			in, held, err := s.storeZipFile(zf, filepath.Join(dir, "file"))
+			if err != nil {
+				return nil, release, err
+			}
+			if held != nil {
+				files[r.Xref], stored[zf] = in, in
+				saved = append(saved, in.SHA256)
+				releases = append(releases, held)
+			}
+			break
+		}
+	}
+	return files, release, nil
+}
+
+// zipKey is how a FILE path and a zip entry are matched: relative, with
+// forward slashes, case ignored.
+func zipKey(name string) string {
+	name = strings.ReplaceAll(strings.TrimSpace(name), "\\", "/")
+	return strings.ToLower(strings.TrimPrefix(path.Clean("/"+name), "/"))
+}
+
+// storeZipFile unpacks one zip entry to target and moves it into the
+// media store; see storeGrampsFile.
+func (s *Server) storeZipFile(zf *zip.File, target string) (store.NewMedia, func(), error) {
+	if zf.UncompressedSize64 > uint64(s.MaxUpload) {
+		return store.NewMedia{}, nil, nil
+	}
+	rc, err := zf.Open()
+	if err != nil {
+		return store.NewMedia{}, nil, err
+	}
+	defer rc.Close()
+	f, err := os.Create(target)
+	if err != nil {
+		return store.NewMedia{}, nil, err
+	}
+	defer os.Remove(target)
+	// The size in the zip may lie; the limit holds anyway.
+	n, err := io.Copy(f, io.LimitReader(rc, s.MaxUpload+1))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return store.NewMedia{}, nil, err
+	}
+	if n > s.MaxUpload {
+		return store.NewMedia{}, nil, nil
+	}
+	return s.storeGrampsFile(target, path.Base(zf.Name))
+}
 
 // gedcomFromZip returns the GEDCOM file inside a zip: gedcom.ged as
 // GEDZIP names it, else the only .ged file, of at most limit bytes.

@@ -263,3 +263,52 @@ func TestFieldCitationsExportOnce(t *testing.T) {
 		t.Errorf("the birth cites line 1 %d times:\n%s", n, out)
 	}
 }
+
+func TestAge(t *testing.T) {
+	for v, want := range map[string]int{
+		"34": 34, "34 J.": 34, "34 years": 34, "34 Jahre 3 Monate": 34,
+		"3 Monate": 0, "3 Mon.": 0, "11 months": 0, "18 Monate": 1, "6 weeks": 0, "6 Wochen": 0,
+		"14 Tage": 0, "14 days": 0, "3 T.": 0, "400 Tage": 1,
+	} {
+		if got, ok := age(v); !ok || got != want {
+			t.Errorf("age(%q) = %d, %v; want %d", v, got, ok, want)
+		}
+	}
+	if _, ok := age("unbekannt"); ok {
+		t.Error("age of a word")
+	}
+}
+
+// An infant's burial dates the birth to the year of the burial or the one
+// before, not years earlier.
+func TestInfantBurialBirth(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	src := mustSource(t, s, a, "Kirchenbuch")
+	tr, err := s.CreateTranscription(ctx, a, TranscriptionInput{TemplateKey: "burial", SourceID: &src.ID, Date: "5 MAR 1890", Rows: []TranscriptionRow{
+		row("", "deceased", map[string]string{"given": "Emil", "surname": "Weber", "age": "3 Monate"}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.ApplyTranscription(ctx, a, tr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.GetPersonDetail(ctx, a, res.Created[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	births := 0
+	for _, e := range p.Events {
+		if e.Type == "BIRT" {
+			births++
+			if e.Date.Normalized != "BET 1889 AND 1890" {
+				t.Errorf("birth %q", e.Date.Normalized)
+			}
+		}
+	}
+	if births != 1 {
+		t.Errorf("births: %d", births)
+	}
+}

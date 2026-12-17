@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { listPersons } from '../api/endpoints'
@@ -21,6 +21,20 @@ export function PeoplePage() {
   const [query, setQuery] = useState(params.get('q') ?? '')
   const q = useDebounced(query.trim())
   const creating = params.get('new') === '1'
+
+  // In the address, so Back from a person returns to the same results.
+  const inAddress = params.get('q') ?? ''
+  useEffect(() => {
+    if (q === inAddress) return
+    setParams(
+      (p) => {
+        if (q) p.set('q', q)
+        else p.delete('q')
+        return p
+      },
+      { replace: true },
+    )
+  }, [q, inAddress, setParams])
 
   const people = useInfiniteQuery({
     queryKey: ['persons', 'list', q],

@@ -44,3 +44,6 @@ export const emptyPerson = (): PersonInput => ({
   notes: '',
   alternateNames: [],
 })
+
+/** The fields whose errors PersonFields shows. */
+export const personFieldKeys = ['givenNames', 'surname', 'sex', 'alternateNames'] as const

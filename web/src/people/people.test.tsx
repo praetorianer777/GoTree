@@ -1,8 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { Family, LifeEvent, PersonDetail, PersonRef } from '../api/types'
 import { axeViolations } from '../test/axe'
+import { createQueryClient } from '../lib/queryClient'
+import { PeoplePage } from '../pages/PeoplePage'
 import { mockApi, renderApp } from '../test/render'
 
 const ref = (id: number, givenNames: string, extra: Partial<PersonRef> = {}): PersonRef => ({
@@ -115,6 +119,26 @@ describe('people list', () => {
     expect(screen.getByLabelText('Given names')).toHaveFocus()
   })
 
+  it('keeps the search in the address for Back (#157)', async () => {
+    mockApi({ 'GET /api/persons': [200, { items: [ref(1, 'Paul')], total: 1 }] })
+    function Address() {
+      return <output aria-label="Address">{useLocation().search}</output>
+    }
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={createQueryClient({ retry: false })}>
+        <MemoryRouter initialEntries={['/people?new=0']}>
+          <PeoplePage />
+          <Address />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await user.type(await screen.findByRole('searchbox', { name: 'Search people' }), 'paul ')
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent('?new=0&q=paul'))
+    await user.clear(screen.getByRole('searchbox', { name: 'Search people' }))
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent(/^\?new=0$/))
+  })
+
   it('opens the new-person dialog with n', async () => {
     mockApi({ 'GET /api/persons': [200, { items: [], total: 0 }] })
     const user = userEvent.setup()
@@ -212,6 +236,50 @@ describe('person page', () => {
     const label = await within(dialog).findByLabelText('Name of the event')
     await waitFor(() => expect(label).toHaveAttribute('aria-invalid', 'true'))
     expect(label).toHaveAccessibleDescription('is required for custom events')
+    expect(label).toHaveFocus()
+  })
+
+  it('closes an open dialog when another person opens (#157)', async () => {
+    const hans: PersonDetail = { ...paul, id: 2, givenNames: 'Hans', events: [], parentFamilies: [], partnerFamilies: [] }
+    mockApi({ 'GET /api/persons/1': [200, paul], 'GET /api/persons/2': [200, hans] })
+    const user = userEvent.setup()
+    renderApp('/people/1')
+    await screen.findByRole('heading', { level: 1, name: 'Paul Weber' })
+    await user.keyboard('e')
+    expect(await screen.findByRole('dialog', { name: 'Edit person' })).toBeInTheDocument()
+    // jsdom's dialog is not modal, so the link behind it can still be followed.
+    await user.click(within(screen.getByRole('region', { name: 'Parents and siblings' })).getByRole('link', { name: 'Hans Weber' }))
+    await screen.findByRole('heading', { level: 1, name: 'Hans Weber' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('names a participant\'s custom role and does not offer them twice (#157)', async () => {
+    let sent: { participants?: { personId: number; role: string; customRole: string }[] } = {}
+    mockApi({
+      'GET /api/persons/1': [200, paul],
+      'GET /api/persons': [200, { items: [ref(3, 'Eva'), ref(4, 'Lena')], total: 2 }],
+      'POST /api/events': (body) => {
+        sent = body as typeof sent
+        return [201, event(30, 'BAPM', '1891')]
+      },
+    })
+    const user = userEvent.setup()
+    renderApp('/people/1')
+    await screen.findByRole('heading', { level: 1, name: 'Paul Weber' })
+    await user.keyboard('a')
+    const dialog = await screen.findByRole('dialog', { name: 'New life event' })
+    const search = within(dialog).getByRole('searchbox', { name: 'Add a person' })
+    await user.type(search, 'Weber')
+    await user.click(await within(dialog).findByRole('button', { name: /^Eva Weber/ }))
+    // The same search again comes from the cache, without the person just added.
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Add a person' }), 'Weber')
+    await within(dialog).findByRole('button', { name: /^Lena Weber/ })
+    expect(within(dialog).queryByRole('button', { name: /^Eva Weber/ })).not.toBeInTheDocument()
+
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'other')
+    await user.type(within(dialog).getByLabelText('Name of the role'), 'midwife')
+    await user.click(within(dialog).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(sent.participants).toEqual([{ personId: 3, role: 'other', customRole: 'midwife', notes: '' }]))
   })
 
   it('shows not found for a missing person', async () => {
