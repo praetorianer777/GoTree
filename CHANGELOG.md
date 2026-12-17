@@ -7,6 +7,8 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
 ### Security
 
 - Creating an administrator, making someone an administrator and creating a service account's API
