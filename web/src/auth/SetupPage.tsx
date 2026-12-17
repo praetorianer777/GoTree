@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, setup } from '../api/client'
+import { ApiError, getAuthState, setup } from '../api/client'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
+import { clearUserData } from '../lib/queryClient'
 import { AuthCard } from './AuthCard'
 import { FormError } from './FormError'
 
@@ -14,15 +15,24 @@ export function SetupPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [treeName, setTreeName] = useState('')
+  const [setupCode, setSetupCode] = useState('')
+  const auth = useQuery({ queryKey: ['auth'], queryFn: ({ signal }) => getAuthState(signal), staleTime: Infinity })
+  const codeRequired = auth.data?.setupCodeRequired ?? false
   const [mismatch, setMismatch] = useState(false)
 
   const mutation = useMutation({
     mutationFn: setup,
-    onSuccess: (state) => queryClient.setQueryData(['auth'], state),
+    onSuccess: (state) => {
+      clearUserData(queryClient)
+      queryClient.setQueryData(['auth'], state)
+    },
   })
   const fields = mutation.error instanceof ApiError ? mutation.error.fields : {}
-  const formError =
-    mutation.error && Object.keys(fields).length === 0 ? t('auth.setupFailed', { message: mutation.error.message }) : null
+  const codeWrong = mutation.error instanceof ApiError && mutation.error.code === 'setup_code'
+  let formError: string | null = null
+  if (mutation.error instanceof ApiError && mutation.error.status === 429) formError = t('auth.throttled')
+  else if (mutation.error && !codeWrong && Object.keys(fields).length === 0)
+    formError = t('auth.setupFailed', { message: mutation.error.message })
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -31,13 +41,25 @@ export function SetupPage() {
       return
     }
     setMismatch(false)
-    mutation.mutate({ username, password, treeName })
+    mutation.mutate({ username, password, treeName, ...(codeRequired ? { setupCode } : {}) })
   }
 
   return (
     <AuthCard title={t('auth.setupTitle')} intro={t('auth.setupIntro')}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <FormError message={formError} />
+        {codeRequired && (
+          <TextField
+            label={t('auth.setupCode')}
+            hint={t('auth.setupCodeHint')}
+            autoComplete="off"
+            spellCheck={false}
+            required
+            value={setupCode}
+            onChange={(e) => setSetupCode(e.target.value)}
+            error={codeWrong ? t('auth.setupCodeWrong') : undefined}
+          />
+        )}
         <TextField
           label={t('auth.treeName')}
           hint={t('auth.treeNameHint')}

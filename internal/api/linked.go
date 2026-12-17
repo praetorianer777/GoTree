@@ -129,17 +129,7 @@ func (s *Server) serveThumb(w http.ResponseWriter, r *http.Request, a store.Acto
 		s.thumbFailure(w, m.ID, err, public)
 		return
 	}
-	// The URL includes the region id but not its box, which can move, so
-	// cropped thumbnails are revalidated. A linked photo can change in
-	// Immich, so it is cached for a day only.
-	switch {
-	case crop != nil:
-		w.Header().Set("Cache-Control", "private, no-cache")
-	case m.Linked():
-		w.Header().Set("Cache-Control", "private, max-age=86400")
-	default:
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	}
+	w.Header().Set("Cache-Control", privateMediaCache)
 	w.Header().Set("Content-Type", "image/jpeg")
 	http.ServeFile(w, r, path)
 }

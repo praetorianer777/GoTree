@@ -5,6 +5,7 @@ import { GopherCredit } from './GopherCredit'
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getAuthState, logout } from '../api/client'
 import { useShortcuts } from '../hooks/useShortcuts'
+import { clearUserData } from '../lib/queryClient'
 import { AccountMenu } from './AccountMenu'
 import { NavSheet } from './NavSheet'
 import { ShortcutsHelp } from './ShortcutsHelp'
@@ -73,7 +74,7 @@ export function Layout() {
     onSuccess: () => {
       // Drop everything the previous user loaded, but keep the auth query
       // mounted so its refetch switches to the login screen.
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
+      clearUserData(queryClient)
       void queryClient.invalidateQueries({ queryKey: ['auth'] })
     },
   })

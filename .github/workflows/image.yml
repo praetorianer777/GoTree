@@ -25,6 +25,10 @@ on:
         description: Tag rules for docker/metadata-action, one per line
         type: string
         required: true
+    outputs:
+      digest:
+        description: The digest of the pushed multi-arch manifest
+        value: ${{ jobs.image.outputs.digest }}
 
 permissions:
   contents: read
@@ -34,12 +38,15 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/gotree
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       # The same -dev suffix as `make build`, plus the commit, so a build
       # from main never reports a release number.
@@ -70,7 +77,8 @@ jobs:
 
       # Pushing the same tags again simply overwrites them, which keeps a
       # re-run of the workflow harmless.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64

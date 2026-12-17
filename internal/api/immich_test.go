@@ -649,3 +649,56 @@ func TestShareLinksShowLinkedPortraits(t *testing.T) {
 		t.Errorf("kept face crop while Immich is down: %d", status)
 	}
 }
+
+// Once a person is unlinked or deleted, the photos listed for them are no
+// longer previewable through GoTree.
+func TestImmichPreviewsEndWithTheLink(t *testing.T) {
+	const garden = "aaaaaaaa-0000-4000-8000-000000000002"
+	c, _, anna, _ := setUpImmich(t)
+	base := fmt.Sprintf("/api/persons/%d/immich", anna.ID)
+	for _, gone := range []string{"unlink", "delete"} {
+		c.call("PUT", base, map[string]string{"immichPersonId": immichAnna}, http.StatusOK, nil)
+		c.call("GET", base+"/assets", nil, http.StatusOK, nil)
+		if status, _ := c.do("GET", "/api/immich/assets/"+garden+"/preview", nil); status != http.StatusOK {
+			t.Fatalf("preview while linked: %d", status)
+		}
+		if gone == "unlink" {
+			c.call("DELETE", base, nil, http.StatusNoContent, nil)
+		} else {
+			c.call("DELETE", fmt.Sprintf("/api/persons/%d", anna.ID), nil, http.StatusNoContent, nil)
+		}
+		if status, _ := c.do("GET", "/api/immich/assets/"+garden+"/preview", nil); status != http.StatusNotFound {
+			t.Errorf("preview after %s: %d", gone, status)
+		}
+	}
+}
+
+// An owner who is no administrator could otherwise point the server at
+// internal hosts and read from the test result which ones answer.
+func TestOnlyAdminsChooseTheImmichAddress(t *testing.T) {
+	c, fake, _, _ := setUpImmich(t)
+	temp := generatedPassword(t)
+	c.call("POST", "/api/users", map[string]any{"username": "olga", "password": temp, "treeRole": "owner"}, http.StatusCreated, nil)
+	olga := signInAndChange(t, httptestServerOf(c), "olga", temp)
+
+	var v immichSettingsView
+	olga.call("GET", "/api/immich/settings", nil, http.StatusOK, &v)
+	if !v.CanManage || v.CanChangeURL || v.URL != fake.URL {
+		t.Errorf("owner view: %+v", v)
+	}
+	var errBody errorBody
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": "http://127.0.0.1:6379", "apiKey": "x"}, http.StatusForbidden, &errBody)
+	if errBody.Fields["url"] == "" {
+		t.Errorf("owner changes the address: %+v", errBody)
+	}
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusOK, nil)
+	olga.call("POST", "/api/immich/test", nil, http.StatusOK, nil)
+	olga.call("DELETE", "/api/immich/settings", nil, http.StatusNoContent, nil)
+	olga.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusForbidden, nil)
+
+	c.call("GET", "/api/immich/settings", nil, http.StatusOK, &v)
+	if !v.CanChangeURL {
+		t.Errorf("admin view: %+v", v)
+	}
+	c.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusOK, nil)
+}
