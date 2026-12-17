@@ -113,21 +113,29 @@ func splitForCONC(s string, max int) []string {
 	}
 	var out []string
 	for len(s) > max {
-		cut := max
-		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut--
+		cut := runeStart(s, max)
+		// Step back whole characters so the cut never lands inside one.
+		c := cut
+		for c > 1 && (s[c-1] == ' ' || s[c] == ' ') {
+			_, size := utf8.DecodeLastRuneInString(s[:c])
+			c -= size
 		}
-		for cut > 1 && (s[cut-1] == ' ' || s[cut] == ' ') {
-			cut--
-		}
-		if cut <= 1 {
-			cut = max
-			for cut > 0 && !utf8.RuneStart(s[cut]) {
-				cut--
-			}
+		if c > 1 {
+			cut = c
 		}
 		out = append(out, s[:cut])
 		s = s[cut:]
 	}
 	return append(out, s)
+}
+
+// runeStart returns the start of the character at byte i, or i itself
+// when s is not valid UTF-8 there.
+func runeStart(s string, i int) int {
+	for j := i; j > 0 && j > i-utf8.UTFMax; j-- {
+		if utf8.RuneStart(s[j]) {
+			return j
+		}
+	}
+	return i
 }

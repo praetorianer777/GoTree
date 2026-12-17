@@ -587,7 +587,10 @@
       "repositories": "Archive",
       "citations": "Zitate",
       "heirlooms": "Erbstücke",
-      "custody": "Besitzer von Erbstücken"
+      "custody": "Besitzer von Erbstücken",
+      "name texts": "Namen unverändert",
+      "place texts": "Ortsnamen unverändert",
+      "source texts": "Quellentitel unverändert"
     }
   },
   "relationship": {
