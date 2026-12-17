@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -570,7 +571,7 @@ func (s *Store) searchVisibleNames(ctx context.Context, a Actor, query, match st
 	if err != nil {
 		return list, err
 	}
-	refs, err := s.personRefsChunked(ctx, a, ids)
+	refs, err := s.personRefs(ctx, s.DB, a, ids)
 	if err != nil {
 		return list, err
 	}
@@ -672,13 +673,26 @@ func queryIDs(ctx context.Context, q queryer, query string, args ...any) ([]int6
 	return ids, rows.Err()
 }
 
+// maxQueryIDs bounds the ids bound into one IN list, well below SQLite's
+// limit of 32,766 parameters.
+const maxQueryIDs = 500
+
 // personRefs loads short person records with their birth and death dates.
-// Disproven events are ignored.
+// Disproven events are ignored. Any number of ids, duplicates included, may
+// be passed: they are queried in chunks below SQLite's parameter limit.
 func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]PersonRef, error) {
 	refs := map[int64]PersonRef{}
-	if len(ids) == 0 {
-		return refs, nil
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	for chunk := range slices.Chunk(slices.Compact(ids), maxQueryIDs) {
+		if err := s.personRefsChunk(ctx, q, a, chunk, refs); err != nil {
+			return nil, err
+		}
 	}
+	return refs, nil
+}
+
+func (s *Store) personRefsChunk(ctx context.Context, q queryer, a Actor, ids []int64, refs map[int64]PersonRef) error {
 	args := append([]any{a.TreeID}, int64Args(ids)...)
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, p.given_names, p.surname, p.sex, p.is_living,
@@ -697,7 +711,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		FROM persons p
 		WHERE p.tree_id = ? AND p.id IN (`+placeholders(len(ids))+`)`, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 
@@ -710,7 +724,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		var portrait, portraitRegion sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.GivenNames, &r.Surname, &r.Sex, &stated, &birth, &birthSort, &death, &dead,
 			&portrait, &portraitRegion); err != nil {
-			return nil, err
+			return err
 		}
 		if portrait.Valid {
 			r.Portrait = &PortraitRef{MediaID: portrait.Int64, RegionID: ptrID(portraitRegion)}
@@ -734,7 +748,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		}
 		refs[r.ID] = r
 	}
-	return refs, rows.Err()
+	return rows.Err()
 }
 
 func orEmpty(refs []CitationRef) []CitationRef {

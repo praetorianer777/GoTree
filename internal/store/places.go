@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -177,27 +178,42 @@ func getPlace(ctx context.Context, q queryer, a Actor, id int64) (Place, error) 
 	return p, err
 }
 
-// placeRefs resolves full names for a set of place ids.
+// placeRefs resolves full names for a set of place ids. Only the chains of
+// the requested places are walked, not the whole tree's. The unary plus
+// keeps SQLite from scanning the tree's places by the tree_id index
+// instead of looking the ids up.
 func placeRefs(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]PlaceRef, error) {
 	refs := map[int64]PlaceRef{}
-	if len(ids) == 0 {
-		return refs, nil
-	}
-	args := append([]any{a.TreeID}, int64Args(ids)...)
-	rows, err := q.QueryContext(ctx, placeFullNameCTE+`
-		SELECT id, full_name FROM full_names WHERE id IN (`+placeholders(len(ids))+`)`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var r PlaceRef
-		if err := rows.Scan(&r.ID, &r.FullName); err != nil {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	for chunk := range slices.Chunk(slices.Compact(ids), maxQueryIDs) {
+		args := append([]any{a.TreeID}, int64Args(chunk)...)
+		rows, err := q.QueryContext(ctx, `
+			WITH RECURSIVE chain(start_id, id, parent_id, name, depth) AS (
+				SELECT id, id, parent_id, name, 0 FROM places WHERE +tree_id = ? AND id IN (`+placeholders(len(chunk))+`)
+				UNION ALL
+				SELECT c.start_id, p.id, p.parent_id, p.name, c.depth + 1
+				FROM chain c JOIN places p ON p.id = c.parent_id
+				WHERE c.depth < 32
+			)
+			SELECT start_id, group_concat(name, ', ' ORDER BY depth) FROM chain GROUP BY start_id`, args...)
+		if err != nil {
 			return nil, err
 		}
-		refs[r.ID] = r
+		for rows.Next() {
+			var r PlaceRef
+			if err := rows.Scan(&r.ID, &r.FullName); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			refs[r.ID] = r
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return refs, rows.Err()
+	return refs, nil
 }
 
 // CreatePlace adds a place.

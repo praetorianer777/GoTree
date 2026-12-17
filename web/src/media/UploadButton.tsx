@@ -5,7 +5,7 @@ import { uploadMedia, type MediaOwner } from '../api/endpoints'
 import type { Media } from '../api/types'
 
 export const acceptedTypes =
-  'image/jpeg,image/png,image/gif,image/webp,application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,audio/webm,video/mp4,video/webm,.m4a,.mp3,.ogg,.wav,.weba'
+  'image/jpeg,image/png,image/gif,image/webp,application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,audio/webm,video/mp4,video/quicktime,video/webm,.m4a,.mov,.mp3,.ogg,.wav,.weba'
 
 interface Props {
   owner: MediaOwner | null

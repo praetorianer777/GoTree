@@ -270,6 +270,39 @@ func TestVerifyExport(t *testing.T) {
 	}
 }
 
+// Issue #150: a long note full of umlauts is cut into CONC lines; the check
+// compares names and places as text, so an export whose encoding garbles
+// them is reported even when every count matches.
+func TestVerifyExportComparesText(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	p, err := s.CreatePerson(ctx, a, PersonInput{GivenNames: "Jürgen", Surname: "Müller", Notes: strings.Repeat("ü ", 300)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	place, err := s.CreatePlace(ctx, a, PlaceInput{Name: "Österreich"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateEvent(ctx, a, EventInput{PersonID: &p.ID, Type: "BIRT", Date: "1850", PlaceID: &place.ID}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.VerifyExport(ctx, a, false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.OK {
+		t.Errorf("not lossless: %+v", r.Rows)
+	}
+	kinds := map[string]VerifyRow{}
+	for _, row := range r.Rows {
+		kinds[row.Kind] = row
+	}
+	if kinds["name texts"].Tree != 1 || kinds["place texts"].Tree != 1 {
+		t.Errorf("text rows: %+v", r.Rows)
+	}
+}
+
 // Issue #142: an export that leaves living people out, or keeps only their
 // names, also leaves out their photos.
 func TestExportLeavesOutLivingPeoplesMedia(t *testing.T) {
