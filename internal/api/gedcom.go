@@ -142,7 +142,7 @@ func (s *Server) gedzipMedia(ctx context.Context, data []byte, doc *gedcom.Docum
 		for _, r := range releases {
 			r()
 		}
-		s.removeUnusedFiles(saved...)
+		s.removeFiles(saved...)
 		os.RemoveAll(dir)
 	}
 	files = map[string]store.NewMedia{}
