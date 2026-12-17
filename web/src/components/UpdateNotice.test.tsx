@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter, Link } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RegisterSWOptions } from 'vite-plugin-pwa/types'
@@ -92,6 +93,61 @@ describe('update notice', () => {
     fireEvent.input(screen.getByRole('searchbox', { name: 'Find' }), { target: { value: 'Anna' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reload now' }))
     expect(skip).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+  })
+
+  it('forgets typed input on navigation', async () => {
+    const { announce, skip } = await setup()
+    announce()
+    fireEvent.input(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Half a sentence' } })
+    fireEvent.click(screen.getByRole('link', { name: 'People' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reload now' }))
+    expect(skip).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+  })
+
+  it('keeps the first character typed while the form has a render pending (#172)', async () => {
+    vi.resetModules()
+    const { UpdateNotice } = await import('./UpdateNotice')
+    let setSource: (s: string) => void = () => {}
+    function Form() {
+      const [page, setPage] = useState('')
+      const [source, set] = useState('')
+      setSource = set
+      return (
+        <>
+          <p>{source}</p>
+          <label>
+            Page <input value={page} onChange={(e) => setPage(e.target.value)} />
+          </label>
+        </>
+      )
+    }
+    render(
+      <MemoryRouter>
+        <Form />
+        <UpdateNotice />
+      </MemoryRouter>,
+    )
+    const field = screen.getByRole('textbox', { name: 'Page' })
+    const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const actEnvironment = g.IS_REACT_ACT_ENVIRONMENT
+    g.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      // A response arriving outside any event, like a created source: its
+      // render is scheduled but has not run yet when the user types.
+      setSource('Census 1900')
+      // What a browser does on typing, which fireEvent cannot: the value
+      // changes, the document's capture listeners run, then the microtasks,
+      // and only then React's listener on its root.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'p. 4')
+      document.dispatchEvent(new Event('input'))
+      await Promise.resolve()
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 10))
+    } finally {
+      g.IS_REACT_ACT_ENVIRONMENT = actEnvironment
+    }
+    expect(screen.getByText('Census 1900')).toBeInTheDocument()
+    expect(field).toHaveValue('p. 4')
   })
 
   it('leaves activation to the plugin when the registration is unknown', async () => {

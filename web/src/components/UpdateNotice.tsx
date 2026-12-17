@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { applyUpdate, checkForUpdate, onUpdateReady, updateReady } from '../lib/swUpdate'
@@ -20,24 +20,26 @@ export function UpdateNotice() {
   const { pathname } = useLocation()
   const [later, setLater] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [dirty, setDirty] = useState(false)
-  const [prevPath, setPrevPath] = useState(pathname)
+  // A ref, not state: a state update in this capture listener runs before
+  // React sees the input event, flushes any pending render of the form with
+  // its old value, and so resets the field the user is typing into (#172).
+  const dirty = useRef(false)
   const titleId = useId()
 
   // Leaving a page leaves its input behind anyway.
-  if (prevPath !== pathname) {
-    setPrevPath(pathname)
-    setDirty(false)
-  }
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation
-  useEffect(() => checkForUpdate(), [pathname])
+  useEffect(() => {
+    dirty.current = false
+    checkForUpdate()
+  }, [pathname])
 
   useEffect(() => {
     const onInput = (e: Event) => {
-      if (!isSearch(e.target)) setDirty(true)
+      if (!isSearch(e.target)) dirty.current = true
     }
-    const onSubmit = () => setDirty(false)
+    const onSubmit = () => {
+      dirty.current = false
+    }
     document.addEventListener('input', onInput, true)
     document.addEventListener('submit', onSubmit, true)
     return () => {
@@ -47,7 +49,7 @@ export function UpdateNotice() {
   }, [])
 
   const reload = () => {
-    if (dirty && !confirming) setConfirming(true)
+    if (dirty.current && !confirming) setConfirming(true)
     else applyUpdate()
   }
 
