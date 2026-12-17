@@ -479,12 +479,12 @@ func TestFamilies(t *testing.T) {
 	if _, err := s.GetFamily(ctx, a, childFam.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("empty family should be gone, got %v", err)
 	}
-	// The family with a marriage event stays even after the partner goes.
+	// Its events alone do not keep a family once the last partner goes.
 	if err := s.DeletePerson(ctx, a, father.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetFamily(ctx, a, fam.ID); err != nil {
-		t.Errorf("family with events should stay: %v", err)
+	if _, err := s.GetFamily(ctx, a, fam.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("family left with only events should be gone, got %v", err)
 	}
 }
 

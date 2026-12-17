@@ -736,6 +736,9 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 				return err
 			}
 		}
+		if err := s.dropPortraitRegion(ctx, tx, a, regionID, in.PersonID); err != nil {
+			return err
+		}
 		if in.PersonID != nil {
 			if err := insertMediaLink(ctx, tx, mediaID, MediaLinkInput{EntityType: "person", EntityID: *in.PersonID}); err != nil {
 				return err
@@ -747,6 +750,37 @@ func (s *Store) UpdateRegion(ctx context.Context, a Actor, regionID int64, in Re
 		return s.logChange(ctx, tx, a, "media", mediaID, "update", before, m)
 	})
 	return m, unused, err
+}
+
+// dropPortraitRegion makes people whose portrait is the face tag, other
+// than keep, show the whole photo instead, once the tag names someone
+// else.
+func (s *Store) dropPortraitRegion(ctx context.Context, tx *sql.Tx, a Actor, regionID int64, keep *int64) error {
+	ids, err := queryIDs(ctx, tx, `SELECT id FROM persons WHERE tree_id = ? AND portrait_region_id = ?`, a.TreeID, regionID)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if keep != nil && *keep == id {
+			continue
+		}
+		before, err := s.getPerson(ctx, tx, a, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE persons SET portrait_region_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?`,
+			s.now(), nullID(a.UserID), id); err != nil {
+			return err
+		}
+		after, err := s.getPerson(ctx, tx, a, id)
+		if err != nil {
+			return err
+		}
+		if err := s.logChange(ctx, tx, a, "person", id, "update", before, after); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteRegion removes a face tag. unused is its stored face crop when no

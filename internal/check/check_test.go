@@ -142,3 +142,65 @@ func TestFamilyRules(t *testing.T) {
 		t.Errorf("got %d findings, want %d: %+v", len(got), len(want), got)
 	}
 }
+
+func TestInvalidFamilyDateNamesPartners(t *testing.T) {
+	d := Data{
+		Persons: []Person{{ID: 1}, {ID: 2}, {ID: 3}},
+		Events: []Event{
+			{ID: 1, FamilyID: 1, Type: "MARR", Invalid: true},
+			{ID: 2, FamilyID: 2, Type: "MARR", Invalid: true},
+			{ID: 3, FamilyID: 3, Type: "EVEN", Invalid: true},
+		},
+		Families: []Family{
+			{ID: 1, Partner1: 1, Partner2: 2},
+			{ID: 2, Partner2: 2},
+			{ID: 3},
+		},
+	}
+	got := map[int64]Finding{}
+	for _, f := range Run(d, now) {
+		got[f.EventID] = f
+	}
+	if f := got[1]; f.PersonID != 1 || f.OtherPersonID != 2 || f.FamilyID != 1 {
+		t.Errorf("couple: %+v", f)
+	}
+	if f := got[2]; f.PersonID != 2 || f.OtherPersonID != 0 {
+		t.Errorf("single partner: %+v", f)
+	}
+	if f, ok := got[3]; ok {
+		t.Errorf("a family without people names no one: %+v", f)
+	}
+}
+
+func TestCalculatedDatesAreApproximate(t *testing.T) {
+	d := Data{
+		Persons: []Person{{ID: 1}},
+		Events: []Event{
+			{ID: 1, PersonID: 1, Type: "BIRT", Date: date(18500000, "CAL")},
+			{ID: 2, PersonID: 1, Type: "DEAT", Date: date(18490000, "")},
+		},
+	}
+	if fs := Run(d, now); len(fs) != 0 {
+		t.Errorf("findings: %+v", fs)
+	}
+}
+
+func TestBCSortKeys(t *testing.T) {
+	// 5 MAR 100 B.C. is stored as -100*10000 + 305.
+	if y, m, d := split(-100*10000 + 305); y != -100 || m != 3 || d != 5 {
+		t.Errorf("split: %d %d %d", y, m, d)
+	}
+	if y, m, d := split(-50 * 10000); y != -50 || m != 0 || d != 0 {
+		t.Errorf("split year: %d %d %d", y, m, d)
+	}
+	d := Data{
+		Persons: []Person{{ID: 1}},
+		Events: []Event{
+			{ID: 1, PersonID: 1, Type: "BIRT", Date: date(-100*10000+305, "")},
+			{ID: 2, PersonID: 1, Type: "DEAT", Date: date(-40*10000, "")},
+		},
+	}
+	if fs := Run(d, now); len(fs) != 0 {
+		t.Errorf("born 100 BC, died 40 BC: %+v", fs)
+	}
+}

@@ -284,7 +284,7 @@ func (s *Store) UpdateEvent(ctx context.Context, a Actor, id int64, in EventInpu
 	return e, err
 }
 
-// DeleteEvent removes an event.
+// DeleteEvent removes an event, and citations left citing nothing.
 func (s *Store) DeleteEvent(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getEvent(ctx, tx, a, id)
@@ -294,10 +294,17 @@ func (s *Store) DeleteEvent(ctx context.Context, a Actor, id int64) error {
 		if err := s.checkLivingEvent(ctx, tx, a, before.PersonID, before.FamilyID); err != nil {
 			return err
 		}
+		cited, err := citedBy(ctx, tx, "event", []int64{id})
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
 			return err
 		}
-		return s.logChange(ctx, tx, a, "event", id, "delete", before, nil)
+		if err := s.logChange(ctx, tx, a, "event", id, "delete", before, nil); err != nil {
+			return err
+		}
+		return s.pruneCitations(ctx, tx, a, cited)
 	})
 }
 

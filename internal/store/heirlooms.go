@@ -237,10 +237,17 @@ func (s *Store) DeleteHeirloom(ctx context.Context, a Actor, id int64) error {
 		if err != nil {
 			return err
 		}
+		cited, err := citedBy(ctx, tx, "heirloom", []int64{id})
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM heirlooms WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
 			return err
 		}
-		return s.logChange(ctx, tx, a, "heirloom", id, "delete", before, nil)
+		if err := s.logChange(ctx, tx, a, "heirloom", id, "delete", before, nil); err != nil {
+			return err
+		}
+		return s.pruneCitations(ctx, tx, a, cited)
 	})
 }
 

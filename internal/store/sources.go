@@ -865,6 +865,49 @@ func (s *Store) Unlink(ctx context.Context, a Actor, citationID int64, entityTyp
 	})
 }
 
+// citedBy returns the citations linked to the given entities of one type.
+func citedBy(ctx context.Context, q queryer, entityType string, ids []int64) ([]int64, error) {
+	var out []int64
+	for chunk := range slices.Chunk(ids, 500) {
+		found, err := queryIDs(ctx, q, `SELECT DISTINCT citation_id FROM citation_links WHERE entity_type = ? AND entity_id IN (`+
+			placeholders(len(chunk))+`)`, append([]any{entityType}, int64Args(chunk)...)...)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+// pruneCitations deletes those of the given citations that are left
+// without any link once the records they cited are gone, as unlink does
+// when the last link is removed.
+func (s *Store) pruneCitations(ctx context.Context, tx *sql.Tx, a Actor, ids []int64) error {
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		var linked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM citation_links WHERE citation_id = ?)`, id).Scan(&linked); err != nil {
+			return err
+		}
+		if linked {
+			continue
+		}
+		before, err := s.getCitation(ctx, tx, a, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM citations WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if err := s.logChange(ctx, tx, a, "citation", id, "delete", before, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // removeCitations unlinks the given citations from one entity.
 func (s *Store) removeCitations(ctx context.Context, tx *sql.Tx, a Actor, entityType string, entityID int64, citationIDs []int64) error {
 	for _, id := range citationIDs {

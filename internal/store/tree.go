@@ -112,6 +112,10 @@ func (s *Store) Tree(ctx context.Context, a Actor, rootID int64, opt TreeOptions
 	// Descendants: the partner families of each generation, their partners,
 	// then their children.
 	frontier = []int64{rootID}
+	// A descendant can already be in people as a partner or an ancestor
+	// (cousins who married); walked keeps their own branch from being
+	// skipped.
+	walked := map[int64]bool{rootID: true}
 	for gen := 0; gen < opt.Down && len(frontier) > 0; gen++ {
 		fams, err := s.treeFamilies(ctx, a, partnerFamiliesOf, frontier)
 		if err != nil {
@@ -130,14 +134,17 @@ func (s *Store) Tree(ctx context.Context, a Actor, rootID int64, opt TreeOptions
 				}
 			}
 			for _, c := range f.Children {
-				if people[c.PersonID] {
+				if walked[c.PersonID] {
 					continue
 				}
-				if full() {
-					g.Truncated = true
-					continue
+				if !people[c.PersonID] {
+					if full() {
+						g.Truncated = true
+						continue
+					}
+					people[c.PersonID] = true
 				}
-				people[c.PersonID] = true
+				walked[c.PersonID] = true
 				next = append(next, c.PersonID)
 			}
 		}
