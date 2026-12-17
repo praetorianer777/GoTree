@@ -21,6 +21,9 @@ test('transcribe a census household and cite each line', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Transcribe a record' })).toBeVisible()
   await page.getByRole('searchbox', { name: 'Source' }).fill(source)
   await page.getByRole("button", { name: `Create source “${source}”` }).click()
+  // Typing into the page field while the source is still being created
+  // sometimes loses the text (#172).
+  await expect(page.getByText(source, { exact: true })).toBeVisible()
   await page.getByLabel('Page or folio').fill('p. 4')
   await page.getByLabel('Date', { exact: true }).fill('1 DEC 1900')
 
