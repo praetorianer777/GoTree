@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,9 +11,11 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/praetorianer777/gotree/internal/immich/immichtest"
 	"github.com/praetorianer777/gotree/internal/store"
@@ -701,4 +705,152 @@ func TestOnlyAdminsChooseTheImmichAddress(t *testing.T) {
 		t.Errorf("admin view: %+v", v)
 	}
 	c.call("PUT", "/api/immich/settings", map[string]string{"url": fake.URL, "apiKey": immichtest.Key}, http.StatusOK, nil)
+}
+
+// Requests for the same thumbnail share one render; the first request
+// going away must not fail the others waiting for it.
+func TestCancelledThumbnailRequestSparesTheOthers(t *testing.T) {
+	c, fake, anna, _ := setUpImmich(t)
+	m := linkBeach(t, c, anna)
+	started, release := make(chan struct{}, 4), make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	fake.Lock()
+	fake.Handler = func(w http.ResponseWriter, _ *http.Request) {
+		started <- struct{}{}
+		<-release
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write(immichtest.JPEG(200, 150, 1))
+	}
+	fake.Unlock()
+	thumb := c.base + fmt.Sprintf("/api/media/%d/thumb?size=256", m.ID)
+	get := func(ctx context.Context) (int, error) {
+		req, err := http.NewRequestWithContext(ctx, "GET", thumb, nil)
+		if err != nil {
+			return 0, err
+		}
+		resp, err := c.http.Do(req)
+		if err != nil {
+			return 0, err
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode, nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	first := make(chan error, 1)
+	go func() { _, err := get(ctx); first <- err }()
+	<-started
+	second := make(chan int, 1)
+	go func() { status, _ := get(context.Background()); second <- status }()
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	<-first
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	if status := <-second; status != http.StatusOK {
+		t.Errorf("the waiting request: %d", status)
+	}
+}
+
+// An original Immich sends without its length is not cut off at the
+// upload limit, and one Immich stops sending is not served as complete.
+func TestLinkedOriginalsAreNeverServedTruncated(t *testing.T) {
+	c, fake, anna, _ := setUpImmich(t)
+	m := linkBeach(t, c, anna)
+	preview := immichtest.JPEG(200, 150, 9)
+	var original []byte
+	announce, cut := false, false
+	fake.Lock()
+	fake.Handler = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		if !strings.HasSuffix(r.URL.Path, "/original") {
+			_, _ = w.Write(preview)
+			return
+		}
+		fake.Lock()
+		data, announce, cut := original, announce, cut
+		fake.Unlock()
+		if announce {
+			w.Header().Set("Content-Length", fmt.Sprint(len(data)))
+		}
+		w.(http.Flusher).Flush()
+		if cut {
+			_, _ = w.Write(data[:len(data)/2])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}
+		_, _ = w.Write(data)
+	}
+	fake.Unlock()
+	setOriginal := func(data []byte, sized, broken bool) {
+		fake.Lock()
+		original, announce, cut = data, sized, broken
+		fake.Unlock()
+	}
+	file := c.base + fmt.Sprintf("/api/media/%d/file", m.ID)
+	get := func() (*http.Response, []byte, error) {
+		resp, err := c.http.Get(file)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		return resp, body, err
+	}
+
+	setOriginal(append(immichtest.JPEG(400, 300, 1), make([]byte, 3<<20)...), false, false)
+	resp, body, err := get()
+	if err != nil || resp.StatusCode != http.StatusOK || !bytes.Equal(body, preview) {
+		t.Errorf("unsized original over the limit: %v, %d bytes, want the %d byte preview", err, len(body), len(preview))
+	}
+
+	data := immichtest.JPEG(400, 300, 1)
+	setOriginal(data, false, false)
+	resp, body, err = get()
+	if err != nil || resp.StatusCode != http.StatusOK || !bytes.Equal(body, data) || resp.ContentLength != int64(len(data)) {
+		t.Errorf("unsized original: %v, %d bytes of %d, length %d", err, len(body), len(data), resp.ContentLength)
+	}
+
+	for _, sized := range []bool{false, true} {
+		setOriginal(data, sized, true)
+		if resp, body, err = get(); err == nil && resp.StatusCode == http.StatusOK {
+			t.Errorf("an original cut short by Immich (sized %v) was served complete: %d bytes", sized, len(body))
+		}
+	}
+}
+
+// A photo copied from Immich stays held until it is recorded, so a
+// cleanup meanwhile cannot delete it, and is deleted when not recorded.
+func TestImmichCopyIsHeldUntilRecorded(t *testing.T) {
+	c, _, _, _ := setUpImmich(t)
+	srv := testServers[httptestServerOf(c)]
+	a := store.Actor{TreeID: 1, UserID: 1}
+	cl, err := srv.immichClient(t.Context(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as, err := cl.Asset(t.Context(), immichKarls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nm, release, _, err := srv.fetchImmichFile(t.Context(), cl, as)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, _ := srv.Files.Path(nm.SHA256)
+	srv.removeFiles(nm.SHA256)
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the held copy was deleted: %v", err)
+	}
+	srv.releaseFile(nm.SHA256, release)
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy nobody recorded is left: %v", err)
+	}
 }

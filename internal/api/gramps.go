@@ -130,7 +130,7 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 		for _, release := range releases {
 			release()
 		}
-		s.removeUnusedFiles(saved...)
+		s.removeFiles(saved...)
 	}()
 	for _, o := range db.Objects {
 		if r.Context().Err() != nil {
@@ -412,7 +412,7 @@ func (s *Server) storeGrampsFile(file, name string) (in store.NewMedia, release 
 		s.readImageMeta(&in)
 		if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
 			release()
-			s.removeUnusedFiles(in.SHA256)
+			s.removeFiles(in.SHA256)
 			return store.NewMedia{}, nil, nil
 		}
 	}
