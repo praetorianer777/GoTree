@@ -94,9 +94,21 @@ func (s *Store) AddRelative(ctx context.Context, a Actor, personID int64, in Rel
 		var fam Family
 		switch in.Relation {
 		case RelationPartner:
-			fam, err = s.createFamily(ctx, tx, a, FamilyInput{Partner1ID: &personID, Partner2ID: &relative.ID, UnionType: in.UnionType})
-			if err == nil && in.UnionType == "married" {
-				_, err = s.createEvent(ctx, tx, a, EventInput{FamilyID: &fam.ID, Type: "MARR"})
+			var existing []Family
+			existing, err = s.loadFamilies(ctx, tx, a,
+				`((f.partner1_id = ? AND f.partner2_id = ?) OR (f.partner1_id = ? AND f.partner2_id = ?))`,
+				personID, relative.ID, relative.ID, personID)
+			switch {
+			case err != nil:
+			case len(existing) > 0:
+				// Adding a partner again links to the couple's family
+				// rather than creating a second one.
+				fam = existing[0]
+			default:
+				fam, err = s.createFamily(ctx, tx, a, FamilyInput{Partner1ID: &personID, Partner2ID: &relative.ID, UnionType: in.UnionType})
+				if err == nil && in.UnionType == "married" {
+					_, err = s.createEvent(ctx, tx, a, EventInput{FamilyID: &fam.ID, Type: "MARR"})
+				}
 			}
 		case RelationChild:
 			fam, err = s.familyFor(ctx, tx, a, personID, in.FamilyID, `(f.partner1_id = ? OR f.partner2_id = ?)`,

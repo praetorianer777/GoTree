@@ -188,3 +188,55 @@ func TestMediaUpload(t *testing.T) {
 	}
 	c.call("GET", fmt.Sprintf("/api/media/%d/file", m.ID), nil, http.StatusNotFound, nil)
 }
+
+func TestHEICUploadIsRefusedClearly(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	heic := []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic\x00\x00\x00\x00")
+	status, body := c.upload("/api/media", "IMG_0001.HEIC", heic)
+	if status != http.StatusUnsupportedMediaType || !strings.Contains(string(body), "HEIC") {
+		t.Errorf("heic: %d %s", status, body)
+	}
+	var list []store.MediaRef
+	c.call("GET", "/api/media", nil, http.StatusOK, &list)
+	if len(list) != 0 {
+		t.Errorf("a HEIC photo was kept as %+v", list)
+	}
+}
+
+// Deleting a medium must not delete its file while an upload of the same
+// bytes holds it, or that upload records a medium without a file.
+func TestDeleteMediaSparesAFileBeingUploaded(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	srv := testServers[ts]
+	photo := jpegBytes(t, 40, 30)
+	var m store.Media
+	status, body := c.upload("/api/media", "photo.jpg", photo)
+	if status != http.StatusCreated {
+		t.Fatalf("upload: %d %s", status, body)
+	}
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatal(err)
+	}
+	held, release, err := srv.Files.SaveHeld(bytes.NewReader(photo), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, _ := srv.Files.Path(held.SHA256)
+	c.call("DELETE", fmt.Sprintf("/api/media/%d", m.ID), nil, http.StatusNoContent, nil)
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the held file was deleted: %v", err)
+	}
+	release()
+
+	// A medium recorded after the delete listed the file as unused keeps it.
+	status, body = c.upload("/api/media", "again.jpg", photo)
+	if status != http.StatusCreated {
+		t.Fatalf("upload again: %d %s", status, body)
+	}
+	srv.removeFiles(held.SHA256)
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("a file in use was deleted: %v", err)
+	}
+}

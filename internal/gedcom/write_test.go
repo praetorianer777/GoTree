@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func write(t *testing.T, records []*Node, v7 bool) string {
@@ -89,16 +90,37 @@ func TestWriteLongLines(t *testing.T) {
 }
 
 func TestSplitForCONC(t *testing.T) {
-	for _, s := range []string{strings.Repeat("ü", 300), strings.Repeat("a ", 200), strings.Repeat("x", 1000)} {
+	for _, s := range []string{
+		strings.Repeat("ü", 300), strings.Repeat("a ", 200), strings.Repeat("x", 1000),
+		// Issue #150: a space at the cut must not move it into a character.
+		strings.Repeat("ü ", 200), strings.Repeat("Müller ", 60), strings.Repeat("€ 😀 ", 80),
+	} {
 		parts := splitForCONC(s, 100)
 		if strings.Join(parts, "") != s {
 			t.Fatal("pieces do not add up")
 		}
 		for _, p := range parts {
-			if len(p) > 100 || !strings.HasPrefix(p, string([]rune(p)[0])) {
+			if len(p) > 100 || !utf8.ValidString(p) {
 				t.Errorf("bad piece %q", p)
 			}
 		}
+	}
+}
+
+// Issue #150: long lines full of umlauts stay valid UTF-8 and read back
+// unchanged instead of falling back to Windows-1252.
+func TestWriteLongUmlautLinesStayUTF8(t *testing.T) {
+	long := strings.Repeat("Müller und Söhne aus Österreich ", 40)
+	out := "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n" + write(t, []*Node{{Xref: "N1", Tag: "NOTE", Value: long}}, false)
+	if !utf8.ValidString(out) {
+		t.Fatal("the export is not valid UTF-8")
+	}
+	doc, err := Parse([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Encoding != "UTF-8" || doc.Records[0].Value != long {
+		t.Errorf("read back as %s: %q", doc.Encoding, doc.Records[0].Value[:40])
 	}
 }
 

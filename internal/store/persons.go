@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -189,7 +190,7 @@ func (s *Store) createPerson(ctx context.Context, tx *sql.Tx, a Actor, in Person
 			return err
 		}
 		id, _ := res.LastInsertId()
-		if err := writeAlternateNames(ctx, tx, id, in.AlternateNames); err != nil {
+		if _, err := writeAlternateNames(ctx, tx, id, in.AlternateNames); err != nil {
 			return err
 		}
 		if err := s.addCitations(ctx, tx, a, "person", id, in.AddCitations); err != nil {
@@ -230,7 +231,11 @@ func (s *Store) UpdatePerson(ctx context.Context, a Actor, id int64, in PersonIn
 		if err != nil {
 			return err
 		}
-		if err := writeAlternateNames(ctx, tx, id, in.AlternateNames); err != nil {
+		cited, err := writeAlternateNames(ctx, tx, id, in.AlternateNames)
+		if err != nil {
+			return err
+		}
+		if err := s.pruneCitations(ctx, tx, a, cited); err != nil {
 			return err
 		}
 		if err := s.addCitations(ctx, tx, a, "person", id, in.AddCitations); err != nil {
@@ -252,7 +257,8 @@ func (s *Store) UpdatePerson(ctx context.Context, a Actor, id int64, in PersonIn
 
 // DeletePerson removes a person with their events. Families they were a
 // partner in keep the other partner and the children; a family left with no
-// one in it is removed too.
+// one in it is removed too, with its events. Citations left citing nothing
+// are removed. Every record changed on the way is logged.
 func (s *Store) DeletePerson(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.getPerson(ctx, tx, a, id)
@@ -262,30 +268,84 @@ func (s *Store) DeletePerson(ctx context.Context, a Actor, id int64) error {
 		if err := s.checkLivingWrite(ctx, tx, a, id); err != nil {
 			return err
 		}
+		events, err := s.loadEvents(ctx, tx, a, `e.person_id = ?`, id)
+		if err != nil {
+			return err
+		}
+		familyIDs, err := queryIDs(ctx, tx, `
+			SELECT id FROM families WHERE partner1_id = ? OR partner2_id = ?
+			UNION SELECT family_id FROM family_children WHERE child_id = ?`, id, id, id)
+		if err != nil {
+			return err
+		}
+		families := make([]Family, len(familyIDs))
+		for i, fid := range familyIDs {
+			if families[i], err = s.getFamily(ctx, tx, a, fid); err != nil {
+				return err
+			}
+		}
+		nameIDs, err := queryIDs(ctx, tx, `SELECT id FROM person_names WHERE person_id = ?`, id)
+		if err != nil {
+			return err
+		}
+		eventIDs := make([]int64, len(events))
+		for i, e := range events {
+			eventIDs[i] = e.ID
+		}
+		var cited []int64
+		for typ, ids := range map[string][]int64{"person": {id}, "name": nameIDs, "event": eventIDs} {
+			c, err := citedBy(ctx, tx, typ, ids)
+			if err != nil {
+				return err
+			}
+			cited = append(cited, c...)
+		}
+
 		if _, err := tx.ExecContext(ctx, `DELETE FROM persons WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM persons_fts WHERE rowid = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM families
-			WHERE tree_id = ? AND partner1_id IS NULL AND partner2_id IS NULL
-				AND NOT EXISTS (SELECT 1 FROM family_children c WHERE c.family_id = families.id)
-				AND NOT EXISTS (SELECT 1 FROM events e WHERE e.family_id = families.id)`, a.TreeID); err != nil {
+		if err := s.logChange(ctx, tx, a, "person", id, "delete", before, nil); err != nil {
 			return err
 		}
-		return s.logChange(ctx, tx, a, "person", id, "delete", before, nil)
+		for _, e := range events {
+			if err := s.logChange(ctx, tx, a, "event", e.ID, "delete", e, nil); err != nil {
+				return err
+			}
+		}
+		for _, f := range families {
+			after, err := s.getFamily(ctx, tx, a, f.ID)
+			if err != nil {
+				return err
+			}
+			// A family's events alone do not keep it: the export has no one
+			// to write them for.
+			if after.Partner1 == nil && after.Partner2 == nil && len(after.Children) == 0 {
+				c, err := s.deleteFamily(ctx, tx, a, f.ID)
+				if err != nil {
+					return err
+				}
+				cited = append(cited, c...)
+				continue
+			}
+			if err := s.logChange(ctx, tx, a, "family", f.ID, "update", f, after); err != nil {
+				return err
+			}
+		}
+		return s.pruneCitations(ctx, tx, a, cited)
 	})
 }
 
 // writeAlternateNames makes the person's names match names: names with an
 // ID of this person are updated in place, so citations on them survive;
-// the rest are inserted, and names no longer listed are deleted.
-func writeAlternateNames(ctx context.Context, tx *sql.Tx, personID int64, names []AlternateNameInput) error {
+// the rest are inserted, and names no longer listed are deleted. It
+// returns the citations of the deleted names, for pruneCitations.
+func writeAlternateNames(ctx context.Context, tx *sql.Tx, personID int64, names []AlternateNameInput) ([]int64, error) {
 	existing, err := queryIDs(ctx, tx, `SELECT id FROM person_names WHERE person_id = ?`, personID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	keep := map[int64]bool{}
 	for _, id := range existing {
@@ -300,7 +360,7 @@ func writeAlternateNames(ctx context.Context, tx *sql.Tx, personID int64, names 
 						nickname = ?, status = ?, status_reason = ?, sort_order = ?
 					WHERE id = ?`,
 					n.Type, n.GivenNames, n.Surname, n.NamePrefix, n.NameSuffix, n.Nickname, n.Status, n.StatusReason, i, *n.ID); err != nil {
-					return err
+					return nil, err
 				}
 				continue
 			}
@@ -309,17 +369,24 @@ func writeAlternateNames(ctx context.Context, tx *sql.Tx, personID int64, names 
 			INSERT INTO person_names (person_id, type, given_names, surname, name_prefix, name_suffix, nickname, status, status_reason, sort_order)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			personID, n.Type, n.GivenNames, n.Surname, n.NamePrefix, n.NameSuffix, n.Nickname, n.Status, n.StatusReason, i); err != nil {
-			return err
+			return nil, err
 		}
 	}
+	var cited []int64
 	for id, kept := range keep {
-		if !kept {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM person_names WHERE id = ?`, id); err != nil {
-				return err
-			}
+		if kept {
+			continue
+		}
+		c, err := citedBy(ctx, tx, "name", []int64{id})
+		if err != nil {
+			return nil, err
+		}
+		cited = append(cited, c...)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM person_names WHERE id = ?`, id); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return cited, nil
 }
 
 // reindexPerson rewrites the search entry of a person from all their names.
@@ -504,7 +571,7 @@ func (s *Store) searchVisibleNames(ctx context.Context, a Actor, query, match st
 	if err != nil {
 		return list, err
 	}
-	refs, err := s.personRefsChunked(ctx, a, ids)
+	refs, err := s.personRefs(ctx, s.DB, a, ids)
 	if err != nil {
 		return list, err
 	}
@@ -606,13 +673,26 @@ func queryIDs(ctx context.Context, q queryer, query string, args ...any) ([]int6
 	return ids, rows.Err()
 }
 
+// maxQueryIDs bounds the ids bound into one IN list, well below SQLite's
+// limit of 32,766 parameters.
+const maxQueryIDs = 500
+
 // personRefs loads short person records with their birth and death dates.
-// Disproven events are ignored.
+// Disproven events are ignored. Any number of ids, duplicates included, may
+// be passed: they are queried in chunks below SQLite's parameter limit.
 func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64) (map[int64]PersonRef, error) {
 	refs := map[int64]PersonRef{}
-	if len(ids) == 0 {
-		return refs, nil
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	for chunk := range slices.Chunk(slices.Compact(ids), maxQueryIDs) {
+		if err := s.personRefsChunk(ctx, q, a, chunk, refs); err != nil {
+			return nil, err
+		}
 	}
+	return refs, nil
+}
+
+func (s *Store) personRefsChunk(ctx context.Context, q queryer, a Actor, ids []int64, refs map[int64]PersonRef) error {
 	args := append([]any{a.TreeID}, int64Args(ids)...)
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, p.given_names, p.surname, p.sex, p.is_living,
@@ -631,7 +711,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		FROM persons p
 		WHERE p.tree_id = ? AND p.id IN (`+placeholders(len(ids))+`)`, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 
@@ -644,7 +724,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		var portrait, portraitRegion sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.GivenNames, &r.Surname, &r.Sex, &stated, &birth, &birthSort, &death, &dead,
 			&portrait, &portraitRegion); err != nil {
-			return nil, err
+			return err
 		}
 		if portrait.Valid {
 			r.Portrait = &PortraitRef{MediaID: portrait.Int64, RegionID: ptrID(portraitRegion)}
@@ -668,7 +748,7 @@ func (s *Store) personRefs(ctx context.Context, q queryer, a Actor, ids []int64)
 		}
 		refs[r.ID] = r
 	}
-	return refs, rows.Err()
+	return rows.Err()
 }
 
 func orEmpty(refs []CitationRef) []CitationRef {

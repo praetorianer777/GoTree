@@ -116,3 +116,38 @@ func TestBackupSnapshotStaysInTheDataDir(t *testing.T) {
 		t.Errorf("export check without its temp dir: %d", status)
 	}
 }
+
+func TestBackupGoesOnPastAFileDeletedMeanwhile(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	photo := jpegBytes(t, 40, 30)
+	if status, body := c.upload("/api/media", "photo.jpg", photo); status != http.StatusCreated {
+		t.Fatalf("upload: %d %s", status, body)
+	}
+	// A dangling link sorts before the photo's folder and fails to open
+	// like a file deleted between listing its folder and reading it.
+	root := testServers[ts].Files.Root
+	if err := os.Symlink(filepath.Join(root, "gone"), filepath.Join(root, "00")); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := c.http.Get(ts.URL + "/api/backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, "media/") && bytes.Equal(readZip(t, f), photo) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the photo after the deleted file is missing: %v", names(zr))
+	}
+}

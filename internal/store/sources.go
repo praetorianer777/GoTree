@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -657,24 +658,6 @@ func (s *Store) loadCitations(ctx context.Context, q queryer, a Actor, where str
 	for i, c := range cits {
 		ids[i] = c.ID
 	}
-	// Labels name the target: the person, the event with its person (or
-	// couple), or the family's couple.
-	lrows, err := q.QueryContext(ctx, `
-		SELECT l.citation_id, l.entity_type, l.entity_id, l.field, l.status, l.status_reason,
-			CASE l.entity_type
-				WHEN 'person' THEN l.entity_id
-				WHEN 'name' THEN (SELECT person_id FROM person_names WHERE id = l.entity_id)
-				WHEN 'event' THEN coalesce(
-					(SELECT person_id FROM events WHERE id = l.entity_id),
-					(SELECT coalesce(f.partner1_id, f.partner2_id) FROM events e JOIN families f ON f.id = e.family_id WHERE e.id = l.entity_id))
-				WHEN 'family' THEN (SELECT coalesce(partner1_id, partner2_id) FROM families WHERE id = l.entity_id)
-			END,
-			CASE WHEN l.entity_type = 'event' THEN (SELECT type || char(31) || custom_label FROM events WHERE id = l.entity_id) END
-		FROM citation_links l WHERE l.citation_id IN (`+placeholders(len(ids))+`)
-		ORDER BY l.entity_type, l.entity_id`, int64Args(ids)...)
-	if err != nil {
-		return nil, err
-	}
 	type row struct {
 		citationID int64
 		link       CitationLink
@@ -682,23 +665,45 @@ func (s *Store) loadCitations(ctx context.Context, q queryer, a Actor, where str
 	}
 	var found []row
 	var personIDs []int64
-	for lrows.Next() {
-		var r row
-		var personID sql.NullInt64
-		if err := lrows.Scan(&r.citationID, &r.link.EntityType, &r.link.EntityID, &r.link.Field, &r.link.Status,
-			&r.link.StatusReason, &personID, &r.eventType); err != nil {
-			lrows.Close()
+	// A source can be cited thousands of times; the links are read in
+	// chunks to stay below SQLite's parameter limit.
+	for chunk := range slices.Chunk(ids, maxQueryIDs) {
+		// Labels name the target: the person, the event with its person (or
+		// couple), or the family's couple.
+		lrows, err := q.QueryContext(ctx, `
+			SELECT l.citation_id, l.entity_type, l.entity_id, l.field, l.status, l.status_reason,
+				CASE l.entity_type
+					WHEN 'person' THEN l.entity_id
+					WHEN 'name' THEN (SELECT person_id FROM person_names WHERE id = l.entity_id)
+					WHEN 'event' THEN coalesce(
+						(SELECT person_id FROM events WHERE id = l.entity_id),
+						(SELECT coalesce(f.partner1_id, f.partner2_id) FROM events e JOIN families f ON f.id = e.family_id WHERE e.id = l.entity_id))
+					WHEN 'family' THEN (SELECT coalesce(partner1_id, partner2_id) FROM families WHERE id = l.entity_id)
+				END,
+				CASE WHEN l.entity_type = 'event' THEN (SELECT type || char(31) || custom_label FROM events WHERE id = l.entity_id) END
+			FROM citation_links l WHERE l.citation_id IN (`+placeholders(len(chunk))+`)
+			ORDER BY l.entity_type, l.entity_id`, int64Args(chunk)...)
+		if err != nil {
 			return nil, err
 		}
-		r.link.PersonID = ptrID(personID)
-		if personID.Valid {
-			personIDs = append(personIDs, personID.Int64)
+		for lrows.Next() {
+			var r row
+			var personID sql.NullInt64
+			if err := lrows.Scan(&r.citationID, &r.link.EntityType, &r.link.EntityID, &r.link.Field, &r.link.Status,
+				&r.link.StatusReason, &personID, &r.eventType); err != nil {
+				lrows.Close()
+				return nil, err
+			}
+			r.link.PersonID = ptrID(personID)
+			if personID.Valid {
+				personIDs = append(personIDs, personID.Int64)
+			}
+			found = append(found, r)
 		}
-		found = append(found, r)
-	}
-	lrows.Close()
-	if err := lrows.Err(); err != nil {
-		return nil, err
+		lrows.Close()
+		if err := lrows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	refs, err := s.personRefs(ctx, q, a, personIDs)
 	if err != nil {
@@ -858,6 +863,49 @@ func (s *Store) Unlink(ctx context.Context, a Actor, citationID int64, entityTyp
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		return s.unlink(ctx, tx, a, citationID, entityType, entityID)
 	})
+}
+
+// citedBy returns the citations linked to the given entities of one type.
+func citedBy(ctx context.Context, q queryer, entityType string, ids []int64) ([]int64, error) {
+	var out []int64
+	for chunk := range slices.Chunk(ids, 500) {
+		found, err := queryIDs(ctx, q, `SELECT DISTINCT citation_id FROM citation_links WHERE entity_type = ? AND entity_id IN (`+
+			placeholders(len(chunk))+`)`, append([]any{entityType}, int64Args(chunk)...)...)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+// pruneCitations deletes those of the given citations that are left
+// without any link once the records they cited are gone, as unlink does
+// when the last link is removed.
+func (s *Store) pruneCitations(ctx context.Context, tx *sql.Tx, a Actor, ids []int64) error {
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		var linked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM citation_links WHERE citation_id = ?)`, id).Scan(&linked); err != nil {
+			return err
+		}
+		if linked {
+			continue
+		}
+		before, err := s.getCitation(ctx, tx, a, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM citations WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if err := s.logChange(ctx, tx, a, "citation", id, "delete", before, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // removeCitations unlinks the given citations from one entity.

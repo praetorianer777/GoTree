@@ -120,8 +120,12 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	buffered := bufio.NewReaderSize(body, 4096)
 	head, _ := buffered.Peek(512)
 	mimeType, kind, ok := media.Detect(head, part.FileName())
+	if !ok && media.UnsupportedPhotos[mimeType] {
+		writeError(w, http.StatusUnsupportedMediaType, "HEIC and AVIF photos are not supported; save the photo as JPEG and upload that")
+		return
+	}
 	if !ok {
-		writeError(w, http.StatusUnsupportedMediaType, "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM")
+		writeError(w, http.StatusUnsupportedMediaType, "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4, MOV or WebM")
 		return
 	}
 	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)
@@ -147,7 +151,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		s.readImageMeta(&in)
 		if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
 			release()
-			s.removeUnusedFiles(stored.SHA256)
+			s.removeFiles(stored.SHA256)
 			writeError(w, http.StatusUnprocessableEntity, media.ErrTooManyPixels.Error())
 			return
 		}
@@ -155,7 +159,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	m, created, err := s.Store.CreateMedia(r.Context(), actorFrom(r), in, link)
 	release()
 	if err != nil {
-		s.removeUnusedFiles(stored.SHA256)
+		s.removeFiles(stored.SHA256)
 		writeStoreError(w, s.Log, err)
 		return
 	}

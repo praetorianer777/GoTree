@@ -773,9 +773,11 @@ func (s *Server) addImmichAsset(ctx context.Context, a store.Actor, c immich.Cli
 	}
 	nm, preview := linkedMedia(as), false
 	if keepCopy {
-		if nm, preview, err = s.fetchImmichFile(ctx, c, as); err != nil {
+		var release func()
+		if nm, release, preview, err = s.fetchImmichFile(ctx, c, as); err != nil {
 			return immichAddResult{}, err
 		}
+		defer s.releaseFile(nm.SHA256, release)
 		in, err := s.Store.ImmichAssetsInTree(ctx, a, []string{id})
 		if err != nil {
 			return immichAddResult{}, err
@@ -839,71 +841,80 @@ func immichFileName(as immich.Asset) string {
 
 // fetchImmichFile stores the original of an asset, or Immich's preview
 // when the original is not a photo GoTree can show or is too large to keep
-// (in bytes or in pixels).
-func (s *Server) fetchImmichFile(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, bool, error) {
-	nm, preview, err := s.fetchImmichBytes(ctx, c, as)
+// (in bytes or in pixels). The stored file is held until the caller has
+// recorded it; it must pass release to releaseFile once it has, or has
+// given up.
+func (s *Server) fetchImmichFile(ctx context.Context, c immich.Client, as immich.Asset) (nm store.NewMedia, release func(), preview bool, err error) {
+	nm, release, preview, err = s.fetchImmichBytes(ctx, c, as)
 	if err == nil && nm.TakenAt == "" {
 		nm.TakenAt = immichTakenAt(as.TakenAt)
 	}
-	return nm, preview, err
+	return nm, release, preview, err
 }
 
-func (s *Server) fetchImmichBytes(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, bool, error) {
+func (s *Server) fetchImmichBytes(ctx context.Context, c immich.Client, as immich.Asset) (store.NewMedia, func(), bool, error) {
 	name := immichFileName(as)
 	o, err := c.Original(ctx, as.ID, s.MaxUpload)
 	if err != nil && !errors.Is(err, immich.ErrTooLarge) {
-		return store.NewMedia{}, false, err
+		return store.NewMedia{}, nil, false, err
 	}
 	if err == nil {
-		nm, ok, err := s.storeImmichStream(o.Body, name)
+		nm, release, err := s.storeImmichStream(o.Body, name)
 		o.Body.Close()
 		if err != nil && !errors.Is(err, media.ErrTooManyPixels) {
-			return store.NewMedia{}, false, err
+			return store.NewMedia{}, nil, false, err
 		}
-		if ok {
-			return nm, false, nil
+		if release != nil {
+			return nm, release, false, nil
 		}
 	}
 	img, err := c.AssetPreview(ctx, as.ID)
 	if err != nil {
-		return store.NewMedia{}, false, err
+		return store.NewMedia{}, nil, false, err
 	}
-	nm, ok, err := s.storeImmichStream(bytes.NewReader(img.Data), previewName(name))
-	if err == nil && !ok {
+	nm, release, err := s.storeImmichStream(bytes.NewReader(img.Data), previewName(name))
+	if err == nil && release == nil {
 		err = immich.ErrNotImmich
 	}
-	return nm, true, err
+	return nm, release, true, err
+}
+
+// releaseFile gives up the hold on a stored file and deletes it if no
+// medium refers to it, as when recording it failed.
+func (s *Server) releaseFile(sha string, release func()) {
+	release()
+	s.removeFiles(sha)
 }
 
 func previewName(name string) string {
 	return strings.TrimSuffix(name, filepath.Ext(name)) + ".jpg"
 }
 
-// storeImmichStream saves a photo; ok is false when it is not an image of
-// a kind GoTree keeps or larger than the upload limit. An image with more
-// than media.MaxPixels is not kept and fails with media.ErrTooManyPixels.
-func (s *Server) storeImmichStream(body io.Reader, name string) (store.NewMedia, bool, error) {
+// storeImmichStream saves a photo and holds it, like media.Files.SaveHeld;
+// release is nil when it is not an image of a kind GoTree keeps or larger
+// than the upload limit. An image with more than media.MaxPixels is not
+// kept and fails with media.ErrTooManyPixels.
+func (s *Server) storeImmichStream(body io.Reader, name string) (store.NewMedia, func(), error) {
 	buffered := bufio.NewReaderSize(body, 4096)
 	head, _ := buffered.Peek(512)
 	mimeType, kind, ok := media.Detect(head, name)
 	if !ok || kind != media.KindImage {
-		return store.NewMedia{}, false, nil
+		return store.NewMedia{}, nil, nil
 	}
 	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)
 	if errors.Is(err, media.ErrTooLarge) {
-		return store.NewMedia{}, false, nil
+		return store.NewMedia{}, nil, nil
 	}
 	if err != nil {
-		return store.NewMedia{}, false, err
+		return store.NewMedia{}, nil, err
 	}
 	in := store.NewMedia{SHA256: stored.SHA256, Mime: mimeType, Kind: string(kind), Size: stored.Size, OriginalName: name, Orientation: 1}
 	s.readImageMeta(&in)
-	release()
 	if in.Width != nil && media.CheckPixels(*in.Width, *in.Height) != nil {
-		s.removeUnusedFiles(stored.SHA256)
-		return store.NewMedia{}, false, media.ErrTooManyPixels
+		s.releaseFile(stored.SHA256, release)
+		return store.NewMedia{}, nil, media.ErrTooManyPixels
 	}
-	return in, true, nil
+	return in, release, nil
 }
 
 type immichPortraitInput struct {
@@ -976,11 +987,12 @@ func (s *Server) copyLinkedMedia(w http.ResponseWriter, r *http.Request) {
 		s.writeImmichError(w, err)
 		return
 	}
-	nm, preview, err := s.fetchImmichFile(r.Context(), c, as)
+	nm, release, preview, err := s.fetchImmichFile(r.Context(), c, as)
 	if err != nil {
 		s.writeImmichError(w, err)
 		return
 	}
+	defer s.releaseFile(nm.SHA256, release)
 	copied, unused, err := s.Store.CopyLinkedMedia(r.Context(), a, id, nm)
 	if errors.Is(err, store.ErrSameFileInTree) {
 		writeError(w, http.StatusConflict, err.Error())

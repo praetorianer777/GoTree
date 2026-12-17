@@ -237,12 +237,25 @@ func (g *Graph) ancestors(start int64, bloodOnly bool, blocked map[int64]bool, t
 func (g *Graph) commonAncestry(a, b int64, bloodOnly bool) []Kinship {
 	upA, upB := g.ancestors(a, bloodOnly, nil, 0), g.ancestors(b, bloodOnly, nil, 0)
 	common := map[int64]bool{}
-	var ids []int64
 	for id := range upA {
 		if _, ok := upB[id]; ok {
 			common[id] = true
-			ids = append(ids, id)
 		}
+	}
+	// One search per side that stops at every common ancestor answers for
+	// all of them at once: a search that may pass through x as well reaches
+	// x on the same path, since x is expanded only after it is reached.
+	viaA, viaB := g.ancestors(a, bloodOnly, common, 0), g.ancestors(b, bloodOnly, common, 0)
+	return g.kinshipsThrough(common, func(int64) (map[int64]visit, map[int64]visit) { return viaA, viaB })
+}
+
+// kinshipsThrough groups the common ancestors into relationships. via
+// returns the searches from both sides that stop at common ancestors other
+// than x.
+func (g *Graph) kinshipsThrough(common map[int64]bool, via func(x int64) (viaA, viaB map[int64]visit)) []Kinship {
+	ids := make([]int64, 0, len(common))
+	for id := range common {
+		ids = append(ids, id)
 	}
 	slices.Sort(ids)
 
@@ -257,8 +270,7 @@ func (g *Graph) commonAncestry(a, b int64, bloodOnly bool) []Kinship {
 		// without passing another common ancestor; otherwise it is just an
 		// ancestor of a closer one. With pedigree collapse, an ancestor can
 		// be both.
-		viaA := g.ancestors(a, bloodOnly, common, x)
-		viaB := g.ancestors(b, bloodOnly, common, x)
+		viaA, viaB := via(x)
 		va, okA := viaA[x]
 		vb, okB := viaB[x]
 		if !okA || !okB {

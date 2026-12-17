@@ -517,7 +517,7 @@
     "importTitle": "Stammbaum importieren",
     "importIntro": "Hol deinen Stammbaum aus einem anderen Programm herüber. GEDCOM ist das Austauschformat der Genealogieprogramme: Exportiere aus Ancestry, MyHeritage, FamilySearch, webtrees oder RootsMagic und importiere die Datei hier. Aus Gramps importierst du besser dessen eigenes Format, das mehr erhält und die Fotos mitbringen kann. Nichts geht verloren: Was GoTree nicht nutzt, wird aufbewahrt und beim Export zurückgeschrieben oder im Bericht aufgeführt.",
     "file": "Zu importierende Datei",
-    "fileHint": "Eine GEDCOM-Datei (.ged oder eine .zip / .gdz, die eine enthält; GEDCOM 5.5, 5.5.1 und 7.0), eine Gramps-XML-Datei (.gramps) oder ein Gramps-Paket mit seinen Medien (.gpkg).",
+    "fileHint": "Eine GEDCOM-Datei (.ged oder eine .zip / .gdz, die eine samt Fotos enthält; GEDCOM 5.5, 5.5.1 und 7.0), eine Gramps-XML-Datei (.gramps) oder ein Gramps-Paket mit seinen Medien (.gpkg).",
     "mediaFile": "Mediendateien (optional)",
     "mediaHint": "Eine .gramps-Datei enthält keine Fotos. Füge ein Zip des Medienordners oder den Medienexport von Gramps Web hinzu; Dateien werden über den Namen oder ihre Prüfsumme zugeordnet.",
     "importButton": "Importieren",
@@ -609,7 +609,10 @@
       "heirlooms": "Erbstücke",
       "custody": "Besitzer von Erbstücken",
       "stories": "Geschichten",
-      "story links": "Verknüpfungen von Geschichten"
+      "story links": "Verknüpfungen von Geschichten",
+      "name texts": "Namen unverändert",
+      "place texts": "Ortsnamen unverändert",
+      "source texts": "Quellentitel unverändert"
     }
   },
   "relationship": {
@@ -1724,7 +1727,8 @@
     "notFound": "nicht gefunden",
     "stillInUse": "wird noch verwendet",
     "internal": "interner Fehler",
-    "fileType": "Diese Dateiart wird nicht unterstützt; nutze JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 oder WebM.",
+    "fileType": "Diese Dateiart wird nicht unterstützt; nutze JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4, MOV oder WebM.",
+    "heicPhoto": "HEIC- und AVIF-Fotos werden nicht unterstützt; speichere das Foto als JPEG und lade das hoch.",
     "noFile": "Der Upload enthält keine Datei.",
     "invalidUpload": "ungültiger Upload",
     "fileMissing": "Die Datei fehlt auf dem Server.",
