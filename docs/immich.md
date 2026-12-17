@@ -31,12 +31,15 @@ The key acts as its Immich user: GoTree sees the people and photos that user can
 
 ## Set it up in GoTree
 
-The tree's owner or an instance admin enters the Immich address and the key under
+An instance admin enters the Immich address and the key under
 **Settings → Apps & integrations → Immich**, then presses **Test connection**: it checks each permission once and lists
 the missing ones. The key is stored on the GoTree server (it is part of the database, so also of
 backups) and is never sent back to the browser; the form only shows its last four characters. To
 change the address you need to enter the key again, so the stored key cannot be redirected to
-another server.
+another server. Only instance admins choose the address: GoTree sends requests to it from the server and
+the test reports how they went, which would otherwise let a tree owner probe hosts and ports on the
+server's network. Once it is set, the tree's owner can replace the key, test the connection and
+remove the settings.
 
 The address is the one the GoTree server reaches Immich at, e.g. `http://immich:2283` when both
 run in the same Docker network. Addresses on the local network are fine. GoTree does not follow

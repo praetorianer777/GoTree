@@ -22,6 +22,10 @@ type Store struct {
 	DB *sql.DB
 	// Now is the clock; tests replace it.
 	Now func() time.Time
+	// TempDir holds working copies of the database, such as backup
+	// snapshots, which contain password hashes and the Immich key. It
+	// belongs in the data directory; "" means the system's temp directory.
+	TempDir string
 }
 
 // New returns a Store using the real clock.

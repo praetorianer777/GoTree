@@ -27,13 +27,15 @@ export function ImmichSettings() {
       {settings.isPending && <p role="status">{t('app.loading')}</p>}
       {settings.isError && <p role="alert">{t('common.loadFailed')}</p>}
       {settings.data &&
-        (settings.data.canManage ? (
+        (settings.data.canManage && (settings.data.configured || settings.data.canChangeUrl) ? (
           <ImmichForm settings={settings.data} />
         ) : (
           <p className="text-slate-700 dark:text-slate-300">
             {settings.data.configured
               ? t('immich.settings.configuredReadOnly')
-              : t('immich.settings.notConfiguredReadOnly')}
+              : settings.data.canManage
+                ? t('immich.settings.notConfiguredOwner')
+                : t('immich.settings.notConfiguredReadOnly')}
           </p>
         ))}
     </section>
@@ -84,7 +86,8 @@ function ImmichForm({ settings }: { settings: Settings }) {
         <FormError message={formError} />
         <TextField
           label={t('immich.settings.url')}
-          hint={t('immich.settings.urlHint')}
+          hint={settings.canChangeUrl ? t('immich.settings.urlHint') : t('immich.settings.urlAdminOnly')}
+          readOnly={!settings.canChangeUrl}
           type="url"
           inputMode="url"
           autoComplete="off"

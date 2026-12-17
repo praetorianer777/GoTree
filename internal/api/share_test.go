@@ -65,3 +65,36 @@ func TestShareEndpoints(t *testing.T) {
 	c.call("GET", "/api/share-links", nil, http.StatusForbidden, nil)
 	c.call("POST", "/api/share-links", map[string]any{"label": "x", "scope": "tree", "privacy": "deceased", "expiresOn": ""}, http.StatusForbidden, nil)
 }
+
+// A link limited to one branch shows only stories about someone in it; a
+// story about nobody could be about any branch.
+func TestBranchShareLinkHidesStoriesAboutNobody(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	root := mustID(t, c, "/api/persons", map[string]any{"givenNames": "Root", "isLiving": false})
+	unlinked := mustID(t, c, "/api/stories", map[string]any{"title": "About nobody", "text": "the other branch", "date": "3 MAR 1950", "privacy": "family"})
+	linked := mustID(t, c, "/api/stories", map[string]any{"title": "About root", "text": "x", "date": "3 MAR 1951", "privacy": "family",
+		"links": []map[string]any{{"entityType": "person", "entityId": root}}})
+
+	var branch, whole struct{ Token string }
+	c.call("POST", "/api/share-links", map[string]any{"label": "Branch", "scope": "descendants", "rootPersonId": root, "privacy": "deceased"}, http.StatusCreated, &branch)
+	c.call("POST", "/api/share-links", map[string]any{"label": "Whole", "scope": "tree", "privacy": "deceased"}, http.StatusCreated, &whole)
+	visitor := newClient(t, ts)
+	for _, tc := range []struct {
+		token   string
+		story   int64
+		status  int
+		stories int
+	}{
+		{branch.Token, unlinked, http.StatusNotFound, 1},
+		{branch.Token, linked, http.StatusOK, 1},
+		{whole.Token, unlinked, http.StatusOK, 2},
+	} {
+		visitor.call("GET", fmt.Sprintf("/api/share/%s/stories/%d", tc.token, tc.story), nil, tc.status, nil)
+		var day store.DayReport
+		visitor.call("GET", fmt.Sprintf("/api/share/%s/onthisday?month=3&day=3", tc.token), nil, http.StatusOK, &day)
+		if len(day.Stories) != tc.stories {
+			t.Errorf("on this day: %+v, want %d stories", day.Stories, tc.stories)
+		}
+	}
+}

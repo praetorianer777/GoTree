@@ -644,3 +644,40 @@ func TestCompanionTreeReadMigration(t *testing.T) {
 		t.Errorf("companion token after down: %q", got[1])
 	}
 }
+
+// An install bootstrapped from GOTREE_ADMIN_PASSWORD before v0.4.0 must not
+// have the only administrator's password expire; a temporary password an
+// administrator gave out still does.
+func TestBootstrapAdminPasswordDoesNotExpire(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 17); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"admin", "second", "ada"} {
+		if _, err := conn.ExecContext(ctx, `INSERT INTO users (username, display_name, password_hash, role, must_change_password, created_at, updated_at)
+			VALUES (?, '', 'x', iif(? = 'ada', 'user', 'admin'), 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`, name, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"admin": false, "second": true, "ada": true} {
+		var exp sql.NullString
+		if err := conn.QueryRowContext(ctx, `SELECT password_expires_at FROM users WHERE username = ?`, name).Scan(&exp); err != nil {
+			t.Fatal(err)
+		}
+		if exp.Valid != want {
+			t.Errorf("%s: password_expires_at = %v, want set = %v", name, exp, want)
+		}
+	}
+}

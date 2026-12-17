@@ -32,11 +32,16 @@ type Server struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// names the client; see clientIP.
 	TrustedProxies []netip.Prefix
+	// SetupCode must be entered on the setup screen when it is opened from
+	// another machine (see NewSetupCode). Left empty, a random code nobody
+	// knows is used, so setup works only from the server's own machine.
+	SetupCode string
 
 	throttle      *loginThrottle
 	tokenThrottle *loginThrottle
 	immichOnce    sync.Once
 	immichCache   *immichState
+	heavy         chan struct{}
 }
 
 // Handler builds the complete HTTP handler.
@@ -44,10 +49,16 @@ func (s *Server) Handler() http.Handler {
 	if s.throttle == nil {
 		s.throttle = newLoginThrottle()
 	}
+	if s.SetupCode == "" {
+		s.SetupCode = NewSetupCode()
+	}
 	// Separate from the login throttle, so a script with a stale token
 	// does not lock its owner out of the browser.
 	if s.tokenThrottle == nil {
 		s.tokenThrottle = newLoginThrottle()
+	}
+	if s.heavy == nil {
+		s.heavy = make(chan struct{}, 1)
 	}
 
 	r := chi.NewRouter()
@@ -56,7 +67,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(securityHeaders)
 
 	r.Route("/api", func(r chi.Router) {
-		r.Use(middleware.NoCache)
+		r.Use(noCache)
 		// Refuses state-changing requests from other origins (CSRF), based on
 		// Sec-Fetch-Site and Origin; same-origin requests and non-browser
 		// clients pass.
@@ -107,7 +118,7 @@ func (s *Server) Handler() http.Handler {
 			// Without the private flag the export reduces living people to
 			// their names.
 			r.With(s.need(store.ScopeExportRead)).Get("/export/gedcom", s.exportGEDCOM)
-			r.With(s.need(store.ScopeExportRead)).Get("/export/verify", s.verifyExport)
+			r.With(s.allow(need(store.ScopeExportRead).withPrivate())).Get("/export/verify", s.verifyExport)
 			s.shareLinkRoutes(r)
 			s.calendarFeedRoutes(r)
 			s.researchRoutes(r)
@@ -149,6 +160,20 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusServiceUnavailable
 	}
 	writeJSON(w, status, resp)
+}
+
+// noCache marks API responses as not cacheable. Unlike chi's NoCache it
+// keeps If-None-Match and If-Modified-Since, so media handlers that opt into
+// caching with privateMediaCache can still answer a revalidation with 304.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-cache, no-store, no-transform, must-revalidate, private, max-age=0")
+		h.Set("Expires", "Thu, 01 Jan 1970 00:00:00 GMT")
+		h.Set("Pragma", "no-cache")
+		h.Set("X-Accel-Expires", "0")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {

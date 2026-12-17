@@ -21,6 +21,14 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = store.ImportIntoEmpty
 	}
+	if !s.checkImport(w, r, mode) {
+		return
+	}
+	release, ok := s.startHeavy(w)
+	if !ok {
+		return
+	}
+	defer release()
 	r.Body = http.MaxBytesReader(w, r.Body, s.MaxUpload+1<<20)
 	mr, err := r.MultipartReader()
 	if err != nil {
@@ -73,6 +81,8 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	report, err := s.Store.ImportGEDCOM(r.Context(), actorFrom(r), doc, mode)
+	// A replace drops every person, and with them their Immich links.
+	s.state().forgetSeen(actorFrom(r).TreeID)
 	if errors.Is(err, store.ErrTreeNotEmpty) {
 		writeError(w, http.StatusConflict, err.Error())
 		return

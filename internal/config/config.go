@@ -16,7 +16,9 @@ import (
 type Config struct {
 	// DataDir holds the SQLite database and uploaded media.
 	DataDir string
-	// ListenAddr is the address the HTTP server binds to, e.g. ":8080".
+	// ListenAddr is the address the HTTP server binds to, e.g. ":8080". The
+	// default, 127.0.0.1:8080, keeps a fresh instance off the network; the
+	// container image sets :8080 and compose publishes it on 127.0.0.1.
 	ListenAddr string
 	// AdminUser and AdminPassword create the first account on startup when
 	// there is none yet, instead of the setup screen. Ignored afterwards.
@@ -37,6 +39,12 @@ func (c Config) MediaDir() string {
 	return filepath.Join(c.DataDir, "media")
 }
 
+// TempDir holds working copies of the database inside DataDir. Nothing in
+// it outlives a request, so it is emptied at startup.
+func (c Config) TempDir() string {
+	return filepath.Join(c.DataDir, "tmp")
+}
+
 // DBPath is the location of the SQLite database inside DataDir.
 func (c Config) DBPath() string {
 	return filepath.Join(c.DataDir, "gotree.db")
@@ -47,7 +55,7 @@ func (c Config) DBPath() string {
 func Load(args []string, getenv func(string) string) (Config, error) {
 	cfg := Config{
 		DataDir:           envOr(getenv, "GOTREE_DATA_DIR", "data"),
-		ListenAddr:        envOr(getenv, "GOTREE_LISTEN_ADDR", ":8080"),
+		ListenAddr:        envOr(getenv, "GOTREE_LISTEN_ADDR", "127.0.0.1:8080"),
 		AdminUser:         envOr(getenv, "GOTREE_ADMIN_USER", "admin"),
 		AdminPassword:     getenv("GOTREE_ADMIN_PASSWORD"),
 		AdminPasswordFile: getenv("GOTREE_ADMIN_PASSWORD_FILE"),

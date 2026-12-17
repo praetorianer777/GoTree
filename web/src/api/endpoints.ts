@@ -293,7 +293,7 @@ export const resetUserPassword = (id: number, input: { password: string } | { li
   postJSON<ResetResult>(`/users/${id}/password`, input)
 export const listServiceTokens = (id: number, signal?: AbortSignal) =>
   getJSON<ServiceToken[]>(`/users/${id}/tokens`, signal)
-export const createServiceToken = (id: number, input: ApiTokenInput & { treeId: number }) =>
+export const createServiceToken = (id: number, input: ApiTokenInput & { treeId: number; currentPassword: string }) =>
   postJSON<ServiceToken>(`/users/${id}/tokens`, input)
 export const revokeServiceToken = (id: number, tokenId: number) => del(`/users/${id}/tokens/${tokenId}`)
 

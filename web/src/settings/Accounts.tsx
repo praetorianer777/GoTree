@@ -24,8 +24,9 @@ import {
   RenameDialog,
   ResetPasswordDialog,
   TokensDialog,
+  YourPassword,
 } from './accountDialogs'
-import { nameOf, type Tree } from './accountHelpers'
+import { fieldsOf, nameOf, type Tree } from './accountHelpers'
 import { treeRoles } from './treeRoles'
 
 /**
@@ -90,6 +91,7 @@ export function Accounts({
     },
     onSettled: refresh,
   })
+  const [currentPassword, setCurrentPassword] = useState('')
   const act = useMutation({
     mutationFn: async ({ kind, row }: Pending) => {
       switch (kind) {
@@ -99,7 +101,7 @@ export function Accounts({
           return tree && removeMember(tree.id, row.id)
         case 'makeAdmin':
         case 'removeAdmin':
-          return updateUser(row.id, { role: kind === 'makeAdmin' ? 'admin' : 'user' })
+          return updateUser(row.id, kind === 'makeAdmin' ? { role: 'admin', currentPassword } : { role: 'user' })
         default:
           return updateUser(row.id, { disabled: kind === 'disable' })
       }
@@ -300,13 +302,26 @@ export function Accounts({
         message={pending ? confirmMessage(t, pending, selfId, tree) : ''}
         confirmLabel={pending ? confirmLabel(t, pending.kind) : ''}
         busy={act.isPending}
-        error={act.error ? t('common.saveFailed', { message: act.error.message }) : null}
+        error={
+          act.error && !fieldsOf(act.error).currentPassword
+            ? t('common.saveFailed', { message: act.error.message })
+            : null
+        }
         onConfirm={() => pending && act.mutate(pending)}
         onClose={() => {
           setPending(null)
+          setCurrentPassword('')
           act.reset()
         }}
-      />
+      >
+        {pending?.kind === 'makeAdmin' && (
+          <YourPassword
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            error={fieldsOf(act.error).currentPassword}
+          />
+        )}
+      </ConfirmDialog>
     </section>
   )
 }

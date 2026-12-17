@@ -3,6 +3,7 @@ package api
 import (
 	"archive/zip"
 	"bufio"
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
@@ -27,6 +28,14 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = store.ImportIntoEmpty
 	}
+	if !s.checkImport(w, r, mode) {
+		return
+	}
+	release, ok := s.startHeavy(w)
+	if !ok {
+		return
+	}
+	defer release()
 	// A package or media archive carries every photo of the tree, so it may
 	// be far larger than one uploaded file.
 	limit := s.MaxUpload * 20
@@ -93,7 +102,7 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	sp := newGrampsSpool(filepath.Join(dir, "files"), db, s.MaxUpload, lim.Total)
+	sp := newGrampsSpool(r.Context(), filepath.Join(dir, "files"), db, s.MaxUpload, lim.Total)
 	if err := os.Mkdir(sp.dir, 0o750); err != nil {
 		writeStoreError(w, s.Log, err)
 		return
@@ -104,6 +113,9 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, gramps.ErrTooLarge) {
 		writeError(w, http.StatusRequestEntityTooLarge, tooLargeUnpacked(lim))
+		return
+	}
+	if r.Context().Err() != nil {
 		return
 	}
 	if err != nil {
@@ -121,6 +133,9 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 		s.removeUnusedFiles(saved...)
 	}()
 	for _, o := range db.Objects {
+		if r.Context().Err() != nil {
+			return
+		}
 		file := sp.find(o.File.Src, o.File.Checksum)
 		if file == "" {
 			continue
@@ -138,6 +153,8 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	report, err := s.Store.ImportGramps(r.Context(), actorFrom(r), db, files, mode)
+	// A replace drops every person, and with them their Immich links.
+	s.state().forgetSeen(actorFrom(r).TreeID)
 	if errors.Is(err, store.ErrTreeNotEmpty) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
@@ -149,6 +166,21 @@ func (s *Server) importGramps(w http.ResponseWriter, r *http.Request) {
 	s.Log.Info("gramps imported", "file", name, "persons", report.Counts["persons"], "media", len(files),
 		"missing", len(report.MissingMedia), "ms", report.DurationMS)
 	writeJSON(w, http.StatusOK, report)
+}
+
+// checkImport refuses an import the tree cannot take before any of the
+// upload is read, so that a refused import costs no parsing.
+func (s *Server) checkImport(w http.ResponseWriter, r *http.Request, mode string) bool {
+	err := s.Store.CheckImport(r.Context(), actorFrom(r), mode)
+	if errors.Is(err, store.ErrTreeNotEmpty) {
+		writeError(w, http.StatusConflict, err.Error())
+		return false
+	}
+	if err != nil {
+		writeStoreError(w, s.Log, err)
+		return false
+	}
+	return true
 }
 
 func tooLargeUnpacked(lim gramps.Limits) string {
@@ -197,15 +229,23 @@ type grampsSpool struct {
 	bases   map[string]bool
 	sums    map[string]bool
 	byPath  map[string]string
-	byBase  map[string][]string
-	byMD5   map[string]string
+	// bySuffix holds the shorter paths each spooled path ends in, so that
+	// find needs no scan over all files.
+	bySuffix map[string]string
+	byBase   map[string][]string
+	byMD5    map[string]string
+	// kept and maxKept bound the spooled files to twice the objects in
+	// the XML, as a package and a media zip may both hold them; any more
+	// can only be padding.
+	kept, maxKept int
+	ctx           context.Context
 }
 
-func newGrampsSpool(dir string, db *gramps.Database, maxFile, total int64) *grampsSpool {
+func newGrampsSpool(ctx context.Context, dir string, db *gramps.Database, maxFile, total int64) *grampsSpool {
 	sp := &grampsSpool{
-		dir: dir, maxFile: maxFile, left: total,
+		dir: dir, maxFile: maxFile, left: total, maxKept: 2 * len(db.Objects), ctx: ctx,
 		bases: map[string]bool{}, sums: map[string]bool{},
-		byPath: map[string]string{}, byBase: map[string][]string{}, byMD5: map[string]string{},
+		byPath: map[string]string{}, bySuffix: map[string]string{}, byBase: map[string][]string{}, byMD5: map[string]string{},
 	}
 	for _, o := range db.Objects {
 		sp.bases[strings.ToLower(path.Base(gramps.CleanPath(o.File.Src)))] = true
@@ -237,6 +277,9 @@ func (sp *grampsSpool) addPackage(dataPath string) error {
 // add spools a file whose name or, failing that, checksum the XML refers
 // to. Files larger than maxFile would not be stored, so are skipped.
 func (sp *grampsSpool) add(name string, size int64, r io.Reader) error {
+	if err := sp.ctx.Err(); err != nil {
+		return err
+	}
 	name = gramps.CleanPath(name)
 	base := strings.ToLower(path.Base(name))
 	byName := sp.bases[base]
@@ -245,6 +288,9 @@ func (sp *grampsSpool) add(name string, size int64, r io.Reader) error {
 	}
 	if size > sp.left {
 		return gramps.ErrTooLarge
+	}
+	if sp.kept >= sp.maxKept {
+		return nil
 	}
 	sp.n++
 	target := filepath.Join(sp.dir, strconv.Itoa(sp.n))
@@ -269,11 +315,23 @@ func (sp *grampsSpool) add(name string, size int64, r io.Reader) error {
 	case n > sp.maxFile || (!byName && !sp.sums[sum]):
 		return os.Remove(target)
 	}
+	sp.kept++
 	sp.byPath[name] = target
+	for i, depth := strings.IndexByte(name, '/'), 0; i >= 0 && depth < maxSuffixDepth; i, depth = strings.IndexByte(name, '/'), depth+1 {
+		name = name[i+1:]
+		if _, ok := sp.bySuffix[name]; !ok {
+			sp.bySuffix[name] = target
+		}
+	}
 	sp.byBase[base] = append(sp.byBase[base], target)
 	sp.byMD5[sum] = target
 	return nil
 }
+
+// maxSuffixDepth bounds how many of its shorter paths a spooled path is
+// indexed under, so that a path of thousands of folders cannot blow up
+// the index. Real media paths are far shallower.
+const maxSuffixDepth = 32
 
 func (sp *grampsSpool) addZip(zipPath string) error {
 	zr, err := zip.OpenReader(zipPath)
@@ -299,18 +357,24 @@ func (sp *grampsSpool) addZip(zipPath string) error {
 	return nil
 }
 
-// find looks a Gramps media path up by its path, then by its file name if
-// that is unambiguous, then by the checksum Gramps keeps of the file:
-// media archives rarely keep the folders the paths in the XML name.
+// find looks a Gramps media path up by its path, or a path one of the
+// two ends in, then by its file name if that is unambiguous, then by the
+// checksum Gramps keeps of the file: media archives rarely keep the
+// folders the paths in the XML name.
 func (sp *grampsSpool) find(src, checksum string) string {
 	clean := gramps.CleanPath(src)
-	if f, ok := sp.byPath[clean]; ok {
-		return f
-	}
-	for p, f := range sp.byPath {
-		if strings.HasSuffix(clean, "/"+p) || strings.HasSuffix(p, "/"+clean) {
+	for p := clean; ; {
+		if f, ok := sp.byPath[p]; ok {
 			return f
 		}
+		i := strings.IndexByte(p, '/')
+		if i < 0 {
+			break
+		}
+		p = p[i+1:]
+	}
+	if f, ok := sp.bySuffix[clean]; ok {
+		return f
 	}
 	if fs := sp.byBase[strings.ToLower(path.Base(clean))]; len(fs) == 1 {
 		return fs[0]

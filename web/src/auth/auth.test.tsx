@@ -65,6 +65,39 @@ describe('first-run setup', () => {
       expect.stringContaining('must be at least 10 characters'),
     )
   })
+
+  it('asks for the setup code from the server log when the server wants it', async () => {
+    let sent: unknown
+    mockApi({
+      'GET /api/auth/state': [200, { setupRequired: true, setupCodeRequired: true, user: null, tree: null }],
+      'POST /api/auth/setup': (body) => {
+        sent = body
+        return [403, { error: 'the setup code is missing or wrong', fields: { setupCode: 'is missing or wrong' }, code: 'setup_code' }]
+      },
+    })
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    await screen.findByRole('heading', { name: 'Set up GoTree' })
+    expect(await axeViolations(container)).toEqual([])
+
+    await user.type(screen.getByLabelText(/^Setup code/), 'abcd-efgh')
+    await user.type(screen.getByLabelText(/^Password/), 'correct horse battery')
+    await user.type(screen.getByLabelText('Repeat password'), 'correct horse battery')
+    await user.click(screen.getByRole('button', { name: 'Create account and start' }))
+
+    await waitFor(() => expect(screen.getByLabelText(/^Setup code/)).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getByLabelText(/^Setup code/)).toHaveAccessibleDescription(
+      expect.stringContaining('This is not the setup code from the server log.'),
+    )
+    expect(sent).toMatchObject({ setupCode: 'abcd-efgh' })
+  })
+
+  it('does not ask for a setup code on the server\'s own machine', async () => {
+    mockApi({ 'GET /api/auth/state': [200, { setupRequired: true, setupCodeRequired: false, user: null, tree: null }] })
+    renderApp()
+    await screen.findByRole('heading', { name: 'Set up GoTree' })
+    expect(screen.queryByLabelText(/^Setup code/)).toBeNull()
+  })
 })
 
 describe('login', () => {
