@@ -56,6 +56,21 @@ describe('media page', () => {
     expect(await axeViolations(container)).toEqual([])
   })
 
+  it('says when removing a face or a link fails (#157)', async () => {
+    mockApi({
+      'GET /api/media/4': [200, photo],
+      'DELETE /api/media/regions/9': [500, { error: 'disk full' }],
+      'DELETE /api/media/4/links/person/1': [403, { error: 'forbidden' }],
+    })
+    const user = userEvent.setup()
+    renderApp('/media/4')
+    await screen.findByRole('heading', { level: 1, name: 'Wedding 1950' })
+    await user.click(screen.getAllByRole('button', { name: 'Remove face' })[0]!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not do that: disk full')
+    await user.click(screen.getByRole('button', { name: 'Remove: Anna Müller' }))
+    expect(await screen.findByText('Could not do that: forbidden')).toHaveAttribute('role', 'alert')
+  })
+
   it('offers face drawing as a toggle with a keyboard alternative explained', async () => {
     mockApi({ 'GET /api/media/4': [200, photo] })
     const user = userEvent.setup()

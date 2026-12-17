@@ -48,7 +48,7 @@ function FamilyForm({ family, onClose }: Omit<Props, 'open'>) {
     onSuccess: done,
   })
   const remove = useMutation({ mutationFn: () => deleteFamily(family.id), onSuccess: done })
-  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }))
+  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }), [])
 
   return (
     <>

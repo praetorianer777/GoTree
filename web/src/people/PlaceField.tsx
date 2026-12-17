@@ -29,7 +29,11 @@ export function PlaceField({ value, onChange, error }: Props) {
       let parentId: number | null = null
       let created: PlaceRef | null = null
       for (const name of parts) {
-        const existing = (await listPlaces(name)).find((p) => p.name === name && p.parentId === parentId)
+        // The search ranks an exact full name first; "germany" reuses "Germany".
+        const full = created ? `${name}, ${created.fullName}` : name
+        const existing = (await listPlaces(full)).find(
+          (p) => p.parentId === parentId && p.name.localeCompare(name, undefined, { sensitivity: 'accent' }) === 0,
+        )
         const place: Place = existing ?? (await createPlace({ parentId, name, placeType: '', lat: null, lng: null, notes: '' }))
         parentId = place.id
         created = { id: place.id, fullName: place.fullName }

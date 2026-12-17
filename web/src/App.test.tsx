@@ -43,6 +43,15 @@ describe('app shell', () => {
     expect(document.title).toBe('People · GoTree')
   })
 
+  it('says when logging out fails (#157)', async () => {
+    mockApi({ 'POST /api/auth/logout': [500, { error: 'database is locked' }] })
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: /account menu/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not log out: database is locked')
+  })
+
   it('shows a not-found page for unknown routes', async () => {
     mockApi({})
     renderApp('/does/not/exist')

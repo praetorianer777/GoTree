@@ -115,7 +115,17 @@ function EventForm({ owner, event, defaultType, defaultDate, defaultDescription,
       onClose()
     },
   })
-  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }))
+  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }), [
+    'type',
+    'customLabel',
+    'date',
+    'placeId',
+    'description',
+    'participants',
+    'citations.sourceId',
+    'removeCitations',
+    'statusReason',
+  ])
   const typeLabel = (tag: string) => t(`eventType.${tag}`, { defaultValue: tag })
   const excluded = ['personId' in owner ? owner.personId : 0, ...participants.map((p) => p.person.id)]
 
@@ -184,6 +194,16 @@ function EventForm({ owner, event, defaultType, defaultDate, defaultDescription,
                 {t('common.remove')}
                 <span className="sr-only">: {fullName(p.person)}</span>
               </Button>
+              {p.role === 'other' && (
+                <TextField
+                  className="sm:col-span-3"
+                  label={t('event.customRole')}
+                  value={p.customRole}
+                  onChange={(e) =>
+                    setParticipants(participants.map((q, j) => (j === i ? { ...q, customRole: e.target.value } : q)))
+                  }
+                />
+              )}
             </div>
           ))}
           {errors.fields.participants && (

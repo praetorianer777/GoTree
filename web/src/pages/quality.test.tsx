@@ -82,6 +82,19 @@ const missing: MissingReport = {
   taskIds: { 'missing:missing_parents:1': 7 },
 }
 
+describe('findings', () => {
+  it('says when a task cannot be made (#157)', async () => {
+    mockApi({
+      'GET /api/checks': [200, checks],
+      'GET /api/dates/proposals': [200, { items: [], unreadable: 0, persons: {} }],
+      'POST /api/research/tasks': [500, { error: 'database is locked' }],
+    })
+    renderApp('/quality')
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a task: Anna Weber was born after they died.' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not do that: database is locked')
+  })
+})
+
 describe('missing information tab', () => {
   it('filters people by what is missing and makes a research task', async () => {
     let sent: unknown

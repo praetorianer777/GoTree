@@ -144,6 +144,22 @@ describe('Recorder', () => {
     expect(r.state.status).toBe('idle')
   })
 
+  it('does not start recording when discarded while asking for the microphone (#157)', async () => {
+    let grant: (s: MediaStream) => void = () => {}
+    const stopTrack = vi.fn()
+    const { env } = fakeEnv({ getUserMedia: () => new Promise((resolve) => (grant = resolve)) })
+    FakeMediaRecorder.last = null
+    const r = new Recorder(env)
+    const started = r.start()
+    expect(r.state.status).toBe('requesting')
+    r.discard()
+    grant({ getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream)
+    await started
+    expect(r.state.status).toBe('idle')
+    expect(FakeMediaRecorder.last).toBeNull()
+    expect(stopTrack).toHaveBeenCalled()
+  })
+
   it('reports a refused microphone', async () => {
     const { env } = fakeEnv({
       getUserMedia: () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })),

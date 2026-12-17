@@ -19,6 +19,11 @@ interface Props<T> {
   error?: string
   /** Rendered below the results, e.g. a "create new" action. */
   footer?: (query: string) => ReactNode
+  /**
+   * Results not to offer. Applied when rendering, not in `search`, whose
+   * results are cached by query text alone.
+   */
+  hide?: (item: T) => boolean
 }
 
 /**
@@ -27,7 +32,7 @@ interface Props<T> {
  * keyboard and screen readers, with nothing to get wrong.
  */
 export function SearchSelect<T>(props: Props<T>) {
-  const { label, queryKey, search, getKey, renderItem, itemText, value, onChange, hint, error, footer } = props
+  const { label, queryKey, search, getKey, renderItem, itemText, value, onChange, hint, error, footer, hide } = props
   const { t } = useTranslation()
   const id = useId()
   const [query, setQuery] = useState('')
@@ -57,7 +62,7 @@ export function SearchSelect<T>(props: Props<T>) {
     )
   }
 
-  const items = debounced === '' ? [] : (results.data ?? [])
+  const items = debounced === '' ? [] : (results.data ?? []).filter((item) => !hide?.(item))
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="block text-sm font-medium text-slate-800 dark:text-slate-200">

@@ -13,6 +13,7 @@ import {
   setSpeaker,
 } from '../api/endpoints'
 import type { Media, PersonRef } from '../api/types'
+import { ActionError } from '../components/ActionError'
 import { Button } from '../components/Button'
 import { fullName } from '../lib/people'
 import { PersonPicker } from '../people/PersonPicker'
@@ -84,6 +85,7 @@ export function TranscriptImport({ media: m, onChanged }: { media: Media; onChan
           {t('voice.importFailed', { message: error })}
         </p>
       )}
+      <ActionError errors={[remove.error]} />
     </div>
   )
 }
@@ -128,11 +130,7 @@ export function Voices({ media: m, onChanged }: { media: Media; onChanged: (m?: 
           if (p) add.mutate(p)
         }}
       />
-      {add.error && (
-        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
-          {add.error.message}
-        </p>
-      )}
+      <ActionError errors={[add.error, remove.error]} />
     </div>
   )
 }
@@ -156,33 +154,36 @@ export function Speakers({ media: m, onChanged }: { media: Media; onChanged: () 
   }
   if (speakers.size === 0) return null
   return (
-    <ul className="space-y-3">
-      {[...speakers].map(([speaker, person]) => (
-        <li key={speaker} className="space-y-1">
-          {person ? (
-            <p className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {t('voice.speakerIs', { speaker })}{' '}
-                <Link to={`/people/${person.id}`} className={linkClass}>
-                  {fullName(person) ?? t('person.unknown')}
-                </Link>
-              </span>
-              <Button variant="ghost" onClick={() => set.mutate({ speaker, person: null })}>
-                {t('common.remove')}
-                <span className="sr-only">: {speaker}</span>
-              </Button>
-            </p>
-          ) : (
-            <PersonPicker
-              label={t('voice.whoIsSpeaker', { speaker })}
-              value={null}
-              onChange={(p) => {
-                if (p) set.mutate({ speaker, person: p })
-              }}
-            />
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="space-y-3">
+        {[...speakers].map(([speaker, person]) => (
+          <li key={speaker} className="space-y-1">
+            {person ? (
+              <p className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {t('voice.speakerIs', { speaker })}{' '}
+                  <Link to={`/people/${person.id}`} className={linkClass}>
+                    {fullName(person) ?? t('person.unknown')}
+                  </Link>
+                </span>
+                <Button variant="ghost" onClick={() => set.mutate({ speaker, person: null })}>
+                  {t('common.remove')}
+                  <span className="sr-only">: {speaker}</span>
+                </Button>
+              </p>
+            ) : (
+              <PersonPicker
+                label={t('voice.whoIsSpeaker', { speaker })}
+                value={null}
+                onChange={(p) => {
+                  if (p) set.mutate({ speaker, person: p })
+                }}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <ActionError errors={[set.error]} />
+    </>
   )
 }

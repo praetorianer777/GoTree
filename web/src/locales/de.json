@@ -5,6 +5,7 @@
     "mainNavigation": "Hauptnavigation",
     "loading": "Wird geladen …",
     "logOut": "Abmelden",
+    "logOutFailed": "Abmelden fehlgeschlagen: {{message}}",
     "updateReady": "Eine neue Version von GoTree ist bereit.",
     "reload": "Jetzt neu laden",
     "reloadAnyway": "Trotzdem neu laden",
@@ -94,6 +95,7 @@
     "resultCount_other": "{{count}} Treffer",
     "saveFailed": "Speichern fehlgeschlagen: {{message}}",
     "deleteFailed": "Löschen fehlgeschlagen: {{message}}",
+    "actionFailed": "Das hat nicht geklappt: {{message}}",
     "loadFailed": "Die Daten konnten nicht geladen werden. Bitte versuche es erneut."
   },
   "shortcuts": {
@@ -237,6 +239,7 @@
     "participantsHint": "Für gemeinsame Einträge wie einen Haushalt in der Volkszählung, Trauzeugen oder Paten.",
     "addParticipant": "Person hinzufügen",
     "role": "Rolle",
+    "customRole": "Bezeichnung der Rolle",
     "status": "Stimmt das?",
     "statusHint": "Behalte zweifelhafte oder falsche Angaben mit Begründung, statt sie zu löschen.",
     "statusReason": "Warum?",

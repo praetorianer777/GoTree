@@ -9,7 +9,7 @@ import { Form } from '../components/Form'
 import { formErrors } from '../lib/errors'
 import { SourcePicker } from '../sources/SourcePicker'
 import { TextField } from '../components/TextField'
-import { emptyPerson, fullName } from '../lib/people'
+import { emptyPerson, fullName, personFieldKeys } from '../lib/people'
 import { parentsLabel, partnerLabel } from './familyLabel'
 import { PersonFields } from './PersonFields'
 import { PersonPicker } from './PersonPicker'
@@ -70,7 +70,16 @@ function RelativeForm({ anchor, relation, onClose, onSaved }: Omit<Props, 'open'
       onSaved(r)
     },
   })
-  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }))
+  const errors = formErrors(save.error, (m) => t('common.saveFailed', { message: m }), [
+    ...personFieldKeys,
+    'person',
+    'personId',
+    'familyId',
+    'childRelation',
+    'citations.sourceId',
+    'relation',
+    'childId',
+  ])
   const personError = errors.fields.person ?? errors.fields.personId
 
   return (

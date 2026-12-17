@@ -99,4 +99,68 @@ describe('transcription', () => {
       expect(sent.create).toMatchObject({ templateKey: 'census', rows: [{ action: 'person', personId: 5 }] }),
     )
   })
+
+  it('keeps the editor and its status when a save refreshes the draft (#157)', async () => {
+    let version = 1
+    const sent: unknown[] = []
+    const fetchMock = mockApi({
+      'GET /api/templates': [200, [census]],
+      'GET /api/transcriptions/9': () => [200, { ...draft([]), updatedAt: String(version) }],
+      'PUT /api/transcriptions/9': (body) => {
+        sent.push(body)
+        version++
+        return [200, { ...draft([]), updatedAt: String(version) }]
+      },
+    })
+    renderApp('/transcribe/9')
+    const title = await screen.findByLabelText('Title')
+    fireEvent.change(title, { target: { value: 'Census 1900, Halle' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('Draft saved.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/transcriptions/9')).length).toBeGreaterThan(2),
+    )
+    expect(screen.getByText('Draft saved.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toBe(title)
+    expect(sent).toEqual([expect.objectContaining({ title: 'Census 1900, Halle' })])
+  })
+
+  it('keeps the editor when a new draft is saved for the first time (#157)', async () => {
+    let posts = 0
+    mockApi({
+      'GET /api/templates': [200, [census]],
+      'GET /api/transcriptions/9': [200, draft([])],
+      'POST /api/transcriptions': () => {
+        posts++
+        return [201, draft([])]
+      },
+      'PUT /api/transcriptions/9': [200, draft([])],
+    })
+    renderApp('/transcribe/new?template=census')
+    const title = await screen.findByLabelText('Title')
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('Draft saved.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toBe(title)
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(screen.getByText('Draft saved.')).toBeInTheDocument())
+    expect(posts).toBe(1)
+  })
+
+  it('keeps matches with their rows when a row is removed while matching (#157)', async () => {
+    mockApi({
+      'GET /api/templates': [200, [census]],
+      'POST /api/transcriptions/match': [200, [[{ person: johann, score: 0.92 }], []]],
+    })
+    renderApp('/transcribe/new?template=census')
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a person' }))
+    const second = screen.getByRole('group', { name: 'Person 2' })
+    fireEvent.change(within(second).getByLabelText('Given names'), { target: { value: 'Maria' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches in the tree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove person 1' }))
+    expect(await screen.findByText('No similar person in the tree.')).toBeInTheDocument()
+    const left = screen.getByRole('group', { name: 'Person 1' })
+    expect(within(left).getByLabelText('Given names')).toHaveValue('Maria')
+    expect(within(left).getByRole('radio', { name: 'A new person' })).toBeChecked()
+    expect(within(left).queryByRole('radio', { name: /Johann/ })).not.toBeInTheDocument()
+  })
 })
