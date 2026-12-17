@@ -125,10 +125,33 @@ func Run(d Data, now time.Time) []Finding {
 	for _, f := range d.Families {
 		c.family(f)
 	}
+	familyOf := map[int64]Family{}
+	for _, f := range d.Families {
+		familyOf[f.ID] = f
+	}
 	for _, e := range d.Events {
-		if e.Invalid {
-			c.add(Finding{Rule: RuleInvalidDate, Severity: Warning, PersonID: e.PersonID, FamilyID: e.FamilyID, EventID: e.ID, EventType: e.Type})
+		if !e.Invalid {
+			continue
 		}
+		f := Finding{Rule: RuleInvalidDate, Severity: Warning, PersonID: e.PersonID, FamilyID: e.FamilyID, EventID: e.ID, EventType: e.Type}
+		if e.FamilyID != 0 {
+			// A family event is shown, and researched, on a partner's page.
+			fam := familyOf[e.FamilyID]
+			f.PersonID, f.OtherPersonID = fam.Partner1, fam.Partner2
+			if f.PersonID == 0 {
+				f.PersonID, f.OtherPersonID = f.OtherPersonID, 0
+			}
+			if f.PersonID == 0 {
+				for _, ch := range fam.Children {
+					f.PersonID = ch.PersonID
+					break
+				}
+			}
+			if f.PersonID == 0 {
+				continue
+			}
+		}
+		c.add(f)
 	}
 	sort.SliceStable(c.out, func(i, j int) bool {
 		if c.out[i].Severity != c.out[j].Severity {
@@ -190,23 +213,22 @@ func FromSortKeys(start, end int, qualifier string) Range {
 		r.Lo = math.MinInt
 	case "AFT", "FROM":
 		r.Hi = math.MaxInt
-	case "ABT", "EST":
+	case "ABT", "EST", "CAL":
 		r.Lo -= 2 * yearDays
 		r.Hi += 2 * yearDays
 	}
 	return r
 }
 
+// split decodes a sort key. BC keys are the negative year times 10000
+// plus a positive month and day, so the year is rounded down, not toward
+// zero.
 func split(k int) (y, m, d int) {
-	neg := k < 0
-	if neg {
-		k = -k
+	md := k % 10000
+	if md < 0 {
+		md += 10000
 	}
-	y, m, d = k/10000, k/100%100, k%100
-	if neg {
-		y = -y
-	}
-	return y, m, d
+	return (k - md) / 10000, md / 100, md % 100
 }
 
 var open = Range{math.MinInt, math.MaxInt}

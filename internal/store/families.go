@@ -191,11 +191,38 @@ func (s *Store) DeleteFamily(ctx context.Context, a Actor, id int64) error {
 		if err := s.checkLivingFamily(ctx, tx, a, partnerID(before.Partner1), partnerID(before.Partner2)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM families WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
+		cited, err := s.deleteFamily(ctx, tx, a, id)
+		if err != nil {
 			return err
 		}
-		return s.logChange(ctx, tx, a, "family", id, "delete", before, nil)
+		return s.pruneCitations(ctx, tx, a, cited)
 	})
+}
+
+// deleteFamily removes a family with its events and logs it. It returns
+// the citations that cited them, for pruneCitations.
+func (s *Store) deleteFamily(ctx context.Context, tx *sql.Tx, a Actor, id int64) ([]int64, error) {
+	before, err := s.getFamily(ctx, tx, a, id)
+	if err != nil {
+		return nil, err
+	}
+	cited, err := citedBy(ctx, tx, "family", []int64{id})
+	if err != nil {
+		return nil, err
+	}
+	eventIDs := make([]int64, len(before.Events))
+	for i, e := range before.Events {
+		eventIDs[i] = e.ID
+	}
+	c, err := citedBy(ctx, tx, "event", eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	cited = append(cited, c...)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM families WHERE id = ? AND tree_id = ?`, id, a.TreeID); err != nil {
+		return nil, err
+	}
+	return cited, s.logChange(ctx, tx, a, "family", id, "delete", before, nil)
 }
 
 // SetChild adds a child to a family, or updates how it relates to the

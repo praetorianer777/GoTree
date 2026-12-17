@@ -92,16 +92,18 @@ func (s *Store) validatePlace(ctx context.Context, q queryer, a Actor, id int64,
 	return v.err()
 }
 
-// placeIsAncestorOf reports whether ancestor is candidate or one of its parents.
+// placeIsAncestorOf reports whether ancestor is candidate or one of its
+// parents. The walk has no depth limit, so no hierarchy is too deep to
+// check; UNION ends it should the data already hold a cycle.
 func placeIsAncestorOf(ctx context.Context, q queryer, ancestor, candidate int64) (bool, error) {
 	var found int
 	err := q.QueryRowContext(ctx, `
-		WITH RECURSIVE up(id, parent_id, depth) AS (
-			SELECT id, parent_id, 0 FROM places WHERE id = ?
-			UNION ALL
-			SELECT p.id, p.parent_id, up.depth + 1 FROM places p JOIN up ON p.id = up.parent_id WHERE up.depth < ?
+		WITH RECURSIVE up(id) AS (
+			SELECT ?
+			UNION
+			SELECT p.parent_id FROM places p JOIN up ON p.id = up.id WHERE p.parent_id IS NOT NULL
 		)
-		SELECT count(*) FROM up WHERE id = ?`, candidate, maxPlaceDepth, ancestor).Scan(&found)
+		SELECT count(*) FROM up WHERE id = ?`, candidate, ancestor).Scan(&found)
 	return found > 0, err
 }
 

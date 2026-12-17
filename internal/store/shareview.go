@@ -73,6 +73,10 @@ func (s *Store) descendantsWithPartners(ctx context.Context, a Actor, root int64
 		}
 	}
 	out := map[int64]bool{root: true}
+	// Descendants are tracked apart from out, which also holds partners:
+	// someone who married into the line can be a descendant as well, and
+	// their own branch must still be walked.
+	walked := map[int64]bool{root: true}
 	queue := []int64{root}
 	for len(queue) > 0 {
 		id := queue[0]
@@ -84,8 +88,9 @@ func (s *Store) descendantsWithPartners(ctx context.Context, a Actor, root int64
 				}
 			}
 			for _, c := range f.children {
-				if !out[c.id] {
-					out[c.id] = true
+				out[c.id] = true
+				if !walked[c.id] {
+					walked[c.id] = true
 					queue = append(queue, c.id)
 				}
 			}
