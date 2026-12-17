@@ -47,7 +47,7 @@ type Export struct {
 }
 
 // extensionTags are GoTree's own tags, declared in a GEDCOM 7 header.
-var extensionTags = []string{"_AUTH", "_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_IMMICH", "_LOC", "_MILT", "_MOOD", "_MREL", "_PRIV", "_STAT", "_STORY", "_TO"}
+var extensionTags = []string{"_AUTH", "_CUST", "_DESC", "_FREL", "_FROM", "_HEIRLOOM", "_IMMICH", "_LOC", "_MILT", "_MOOD", "_MREL", "_PRIV", "_STAT", "_STORY", "_TO", "_UNION"}
 
 const extensionDocs = "https://github.com/praetorianer777/GoTree/blob/main/docs/gedcom-extensions.md#"
 
@@ -130,8 +130,9 @@ type placeInfo struct {
 }
 
 type participantRow struct {
-	personID int64
-	role     string
+	personID         int64
+	role, customRole string
+	notes            string
 }
 
 // ExportGEDCOM builds the records of a GEDCOM file for the actor's tree.
@@ -337,14 +338,15 @@ func (ex *exporter) load(ctx context.Context) error {
 	}
 
 	rows, err = db.QueryContext(ctx, `
-		SELECT p.event_id, p.person_id, p.role FROM event_participants p JOIN events e ON e.id = p.event_id WHERE e.tree_id = ?`, a.TreeID)
+		SELECT p.event_id, p.person_id, p.role, p.custom_role, p.notes FROM event_participants p JOIN events e ON e.id = p.event_id
+		WHERE e.tree_id = ? ORDER BY p.event_id, p.rowid`, a.TreeID)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var eid int64
 		var pr participantRow
-		if err := rows.Scan(&eid, &pr.personID, &pr.role); err != nil {
+		if err := rows.Scan(&eid, &pr.personID, &pr.role, &pr.customRole, &pr.notes); err != nil {
 			rows.Close()
 			return err
 		}
@@ -410,8 +412,8 @@ func node(tag, value string, children ...*gedcom.Node) *gedcom.Node {
 	return &gedcom.Node{Tag: tag, Value: value, Children: children}
 }
 
-func pointer(tag, xref string) *gedcom.Node {
-	return &gedcom.Node{Tag: tag, Pointer: xref}
+func pointer(tag, xref string, children ...*gedcom.Node) *gedcom.Node {
+	return &gedcom.Node{Tag: tag, Pointer: xref, Children: children}
 }
 
 // add appends a child when it has a value or children.
@@ -604,20 +606,32 @@ func (ex *exporter) personRecord(p exportPerson, events []exportEvent, partnerFa
 	return r
 }
 
-// participations writes the shared events a person takes part in as 5.5.1
-// ASSO lines on the person; GEDCOM 7 has them on the event itself.
+// participations writes the participants of a person's or family's events
+// as 5.5.1 ASSO lines on the record, "RELA witness (MARR)"; the second
+// event of a type is "(CENS 2)", a custom role "other: midwife (BIRT)".
+// GEDCOM 7 has them on the event itself.
 func (ex *exporter) participations(r *gedcom.Node, events []exportEvent) {
 	if ex.opt.Version7 {
 		return
 	}
+	seen := map[string]int{}
 	for _, e := range events {
+		seen[e.typ]++
+		which := e.typ
+		if seen[e.typ] > 1 {
+			which = fmt.Sprintf("%s %d", e.typ, seen[e.typ])
+		}
 		for _, p := range ex.parts[e.id] {
 			if !ex.included[p.personID] {
 				continue
 			}
-			r.Children = append(r.Children, pointer("ASSO", personXref(p.personID)))
-			asso := r.Children[len(r.Children)-1]
-			asso.Children = append(asso.Children, node("RELA", fmt.Sprintf("%s (%s)", p.role, e.typ)))
+			role := p.role
+			if p.customRole != "" {
+				role += ": " + p.customRole
+			}
+			asso := pointer("ASSO", personXref(p.personID), node("RELA", fmt.Sprintf("%s (%s)", role, which)))
+			add(asso, "NOTE", p.notes)
+			r.Children = append(r.Children, asso)
 		}
 	}
 }
@@ -664,8 +678,8 @@ func (ex *exporter) eventNode(e exportEvent) *gedcom.Node {
 	if ex.opt.Version7 {
 		for _, p := range ex.parts[e.id] {
 			if ex.included[p.personID] {
-				asso := pointer("ASSO", personXref(p.personID))
-				asso.Children = append(asso.Children, roleNode(p.role))
+				asso := pointer("ASSO", personXref(p.personID), roleNode(p.role, p.customRole))
+				add(asso, "NOTE", p.notes)
 				n.Children = append(n.Children, asso)
 			}
 		}
@@ -674,7 +688,14 @@ func (ex *exporter) eventNode(e exportEvent) *gedcom.Node {
 	ex.citations(n, "event", e.id)
 	ex.mediaRefs(n, "event", e.id)
 	ex.storyRefs(n, "event", e.id)
-	n.Children = append(n.Children, ex.kept(e.extra)...)
+	for _, k := range ex.kept(e.extra) {
+		// Imports before 0.6.0 kept _STAT verbatim; the status written
+		// above replaces it.
+		if k.Tag == "_STAT" && e.status != StatusAccepted {
+			continue
+		}
+		n.Children = append(n.Children, k)
+	}
 	// 5.5.1 marks an event that happened without details with "Y".
 	if n.Value == "" && len(n.Children) == 0 && !ex.opt.Version7 {
 		n.Value = "Y"
@@ -687,11 +708,16 @@ var roles7 = map[string]string{
 	"spouse": "SPOU", "neighbor": "NGHBR", "officiant": "OFFICIATOR", "witness": "WITN",
 }
 
-func roleNode(role string) *gedcom.Node {
-	if r, ok := roles7[role]; ok {
+// roleNode writes a participant's role; a role GEDCOM 7 has no word for,
+// such as informant, and a custom role go into the phrase of OTHER.
+func roleNode(role, custom string) *gedcom.Node {
+	if r, ok := roles7[role]; ok && custom == "" {
 		return node("ROLE", r)
 	}
-	return node("ROLE", "OTHER", node("PHRASE", role))
+	if custom == "" {
+		custom = role
+	}
+	return node("ROLE", "OTHER", node("PHRASE", custom))
 }
 
 func coord(v float64, pos, neg string) string {
@@ -841,9 +867,13 @@ func (ex *exporter) familyRecord(f exportFamily, events []exportEvent) *gedcom.N
 	}
 	hidden := (f.p1.Valid && ex.nameOnly[f.p1.Int64]) || (f.p2.Valid && ex.nameOnly[f.p2.Int64])
 	if !hidden {
+		if f.union != "unknown" {
+			r.Children = append(r.Children, node("_UNION", f.union))
+		}
 		for _, e := range events {
 			r.Children = append(r.Children, ex.eventNode(e))
 		}
+		ex.participations(r, events)
 		add(r, "NOTE", f.notes)
 		ex.citations(r, "family", f.id)
 		ex.mediaRefs(r, "family", f.id)
