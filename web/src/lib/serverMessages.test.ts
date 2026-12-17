@@ -12,6 +12,18 @@ describe('server messages', () => {
     expect(err.fields).toEqual({ surname: 'ist zu lang', x: 'something new' })
   })
 
+  it('are translated with the numbers they carry', async () => {
+    await i18n.changeLanguage('de')
+    expect(new ApiError(413, 'the file is larger than 100 MB').message).toBe('Die Datei ist größer als 100 MB.')
+    expect(new ApiError(422, 'this does not look like a GEDCOM file (line 3)').message).toBe(
+      'Das sieht nicht wie eine GEDCOM-Datei aus (Zeile 3).',
+    )
+    expect(new ApiError(409, 'another import or export check is running; try again in a moment').message).toBe(
+      'Gerade läuft ein anderer Import oder eine andere Exportprüfung; versuche es gleich noch einmal.',
+    )
+    expect(new ApiError(413, 'the file is larger than many MB or so').message).toBe('the file is larger than many MB or so')
+  })
+
   it('stay as they are in English', () => {
     expect(new ApiError(404, 'not found').message).toBe('not found')
   })

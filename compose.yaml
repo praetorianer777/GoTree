@@ -18,6 +18,9 @@ services:
   gotree:
     image: ghcr.io/praetorianer777/gotree:${GOTREE_TAG:-latest}
     restart: unless-stopped
+    # GoTree waits up to a minute for running imports and downloads when it
+    # stops; Docker would kill it after 10 seconds.
+    stop_grace_period: 75s
     ports:
       - "${GOTREE_BIND:-127.0.0.1}:${GOTREE_PORT:-8080}:8080"
     volumes:

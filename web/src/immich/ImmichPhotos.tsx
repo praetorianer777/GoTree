@@ -69,7 +69,7 @@ export function ImmichPhotos({ personId, canEdit }: { personId: number; canEdit:
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t('immich.photos.count', { count: data.total })}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t(data.hasNext ? 'immich.photos.countMore' : 'immich.photos.count', { count: data.total })}</p>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={selected.length === 0} busy={add.isPending} onClick={() => add.mutate()}>

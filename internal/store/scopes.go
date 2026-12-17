@@ -36,18 +36,18 @@ const (
 	ScopeTreeWrite      Scope = "tree:write"
 	ScopeExportRead     Scope = "export:read"
 	ScopeImportWrite    Scope = "import:write"
-	ScopeChangesRead    Scope = "changes:read"
 )
 
 // AllScopes lists every scope a token can have, in the order the app
-// shows them.
+// shows them. Tokens made before v0.6.0 may still hold "changes:read",
+// which no endpoint ever checked; ParseScopes drops it.
 var AllScopes = []Scope{
 	ScopePersonsRead, ScopePersonsWrite, ScopeFamiliesRead, ScopeFamiliesWrite,
 	ScopeEventsRead, ScopeEventsWrite, ScopePlacesRead, ScopePlacesWrite,
 	ScopeSourcesRead, ScopeSourcesWrite, ScopeStoriesRead, ScopeStoriesWrite,
 	ScopeMediaRead, ScopeMediaWrite, ScopeHeirloomsRead, ScopeHeirloomsWrite,
 	ScopeResearchRead, ScopeResearchWrite, ScopeTreeRead, ScopeTreeWrite,
-	ScopeExportRead, ScopeImportWrite, ScopeChangesRead,
+	ScopeExportRead, ScopeImportWrite,
 }
 
 // Area is the part before the colon.

@@ -107,7 +107,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid upload")
+			writeUploadError(w, err, s.MaxUpload)
 			return
 		}
 		if part.FormName() == "file" {
@@ -116,7 +116,8 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	defer part.Close()
 
-	buffered := bufio.NewReaderSize(part, 4096)
+	body := &bodyReader{r: part}
+	buffered := bufio.NewReaderSize(body, 4096)
 	head, _ := buffered.Peek(512)
 	mimeType, kind, ok := media.Detect(head, part.FileName())
 	if !ok && media.UnsupportedPhotos[mimeType] {
@@ -129,7 +130,11 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)
 	if errors.Is(err, media.ErrTooLarge) {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the file is larger than %d MB", s.MaxUpload>>20))
+		writeError(w, http.StatusRequestEntityTooLarge, tooLargeMsg(s.MaxUpload))
+		return
+	}
+	if body.err != nil {
+		writeBodyError(w, body.err, tooLargeMsg(s.MaxUpload))
 		return
 	}
 	if err != nil {

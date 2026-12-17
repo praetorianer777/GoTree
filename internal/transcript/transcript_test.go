@@ -168,6 +168,7 @@ func TestWriteVTTRoundTrip(t *testing.T) {
 	cues := []Cue{
 		{StartMs: 0, EndMs: 1500, Text: "A <b> & c --> d", Speaker: "Anna <W>"},
 		{StartMs: 3723004, EndMs: 3724000, Text: "two\n\nlines"},
+		{StartMs: 3725000, EndMs: 3726000, Text: "carriage\r\rreturn\r\nend", Speaker: "Old\rMac"},
 	}
 	var b strings.Builder
 	if err := WriteVTT(&b, cues); err != nil {
@@ -185,6 +186,7 @@ func TestWriteVTTRoundTrip(t *testing.T) {
 	want := []Cue{
 		{StartMs: 0, EndMs: 1500, Text: "A <b> & c --> d", Speaker: "Anna <W"},
 		{StartMs: 3723004, EndMs: 3724000, Text: "two\nlines"},
+		{StartMs: 3725000, EndMs: 3726000, Text: "carriage\nreturn\nend", Speaker: "Old Mac"},
 	}
 	if !reflect.DeepEqual(back, want) {
 		t.Errorf("round trip: %#v", back)

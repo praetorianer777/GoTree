@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"flag"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -37,6 +39,7 @@ func TestLoad(t *testing.T) {
 		},
 		{name: "empty data dir", args: []string{"-data-dir", ""}, wantErr: true},
 		{name: "unknown flag", args: []string{"-nope"}, wantErr: true},
+		{name: "command after a flag", args: []string{"-data-dir", "/x", "reset-password", "admin"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,6 +57,17 @@ func TestLoad(t *testing.T) {
 				t.Errorf("got %+v, want dir %q addr %q", cfg, tt.wantDir, tt.wantAddr)
 			}
 		})
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	if _, err := Load([]string{"-h"}, env(nil)); !errors.Is(err, flag.ErrHelp) {
+		t.Errorf("-h: %v, want flag.ErrHelp", err)
+	}
+	for _, args := range [][]string{{"-nope"}, {"-data-dir", "/x", "users"}} {
+		if _, err := Load(args, env(nil)); !errors.Is(err, ErrUsage) {
+			t.Errorf("%q: %v, want ErrUsage", args, err)
+		}
 	}
 }
 

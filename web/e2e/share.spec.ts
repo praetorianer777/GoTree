@@ -96,4 +96,13 @@ test('subscribe to the birthday calendar', async ({ page, playwright }) => {
   expect(feed.headers()['content-type']).toContain('text/calendar')
   expect(await feed.text()).toContain(`SUMMARY:Birthday: Anna ${surname} (born 1850)`)
   await app.dispose()
+
+  // Opened in a browser that has the app installed, the address still
+  // gives the calendar file rather than the app.
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  const download = page.waitForEvent('download')
+  await page.goto(url).catch(() => {})
+  expect((await download).suggestedFilename()).toMatch(/\.ics$/)
 })

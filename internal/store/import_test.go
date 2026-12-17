@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -335,6 +336,59 @@ func TestImportedRepositoryURLsAreHTTP(t *testing.T) {
 		}
 		if list[0].URL != "" || !strings.Contains(list[0].Notes, tc.note) {
 			t.Errorf("repository %+v", list[0])
+		}
+	}
+}
+
+type appTexts struct {
+	EventType map[string]string `json:"eventType"`
+	Transfer  struct {
+		Kinds map[string]string `json:"kinds"`
+	} `json:"transfer"`
+}
+
+func englishTexts(t *testing.T) appTexts {
+	t.Helper()
+	raw, err := os.ReadFile("../../web/src/locales/en.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var en appTexts
+	if err := json.Unmarshal(raw, &en); err != nil {
+		t.Fatal(err)
+	}
+	return en
+}
+
+// Every event type an import can create has a name in the app; otherwise
+// the timeline shows the bare GEDCOM tag.
+func TestImportedEventTypesAreTranslated(t *testing.T) {
+	en := englishTexts(t)
+	tags := map[string]bool{}
+	for _, m := range []map[string]bool{personEventTags, attributeTags, familyEventTagsIn} {
+		for tag := range m {
+			tags[tag] = true
+		}
+	}
+	for _, tag := range grampsEventTags {
+		tags[tag] = true
+	}
+	for _, tag := range grampsAttributeTags {
+		tags[tag] = true
+	}
+	delete(tags, "_MIL")
+	for tag := range tags {
+		if en.EventType[tag] == "" {
+			t.Errorf("eventType.%s is missing in en.json", tag)
+		}
+	}
+}
+
+func TestExportCheckRowsAreTranslated(t *testing.T) {
+	en := englishTexts(t)
+	for _, q := range countQueries {
+		if en.Transfer.Kinds[q.kind] == "" {
+			t.Errorf("transfer.kinds.%s is missing in en.json", q.kind)
 		}
 	}
 }

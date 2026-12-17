@@ -78,8 +78,9 @@ describe('API tokens', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Importer' } })
     fireEvent.click(within(dialog).getByLabelText('Custom'))
     expect(within(dialog).getByLabelText(/^Only its own content/)).toBeDisabled()
+    expect(within(dialog).queryByLabelText(/^Change log/)).not.toBeInTheDocument()
     const others = ['Families', 'Events', 'Places', 'Sources', 'Stories', 'Media', 'Heirlooms', 'Research', 'Tree']
-    for (const area of [...others, 'Export', 'Change log']) {
+    for (const area of [...others, 'Export']) {
       fireEvent.change(within(dialog).getByLabelText(new RegExp(`^${area}`)), { target: { value: 'none' } })
     }
     fireEvent.change(within(dialog).getByLabelText(/^Import/), { target: { value: 'write' } })

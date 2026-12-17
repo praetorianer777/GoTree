@@ -4,12 +4,15 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,10 +33,28 @@ func main() {
 		os.Exit(runCommand(os.Args[1], os.Args[2:]))
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(log); err != nil {
+	cfg, err := config.FromOS()
+	if err != nil {
+		os.Exit(configFailure(err, log))
+	}
+	if err := run(cfg, log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
 	}
+}
+
+// configFailure reports a configuration gotree cannot start with and
+// returns the exit code: 0 after -h, 2 for a command line that config has
+// already explained, 1 for anything else.
+func configFailure(err error, log *slog.Logger) int {
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		return 0
+	case errors.Is(err, config.ErrUsage):
+		return 2
+	}
+	log.Error("fatal", "err", err)
+	return 1
 }
 
 // runCommand runs a subcommand instead of the server. An unknown one is an
@@ -77,15 +98,15 @@ func clearTemp(cfg config.Config, files media.Files) error {
 	return nil
 }
 
-func run(log *slog.Logger) error {
-	cfg, err := config.FromOS()
-	if err != nil {
-		return err
-	}
+func run(cfg config.Config, log *slog.Logger) error {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("create data dir: %w", err)
 	}
 
+	// sigs is for the running server; ctx cancels the start-up.
+	sigs := make(chan os.Signal, 2)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -134,27 +155,75 @@ func run(log *slog.Logger) error {
 		IdleTimeout:       2 * time.Minute,
 	}
 
-	errc := make(chan error, 1)
-	go func() {
-		log.Info("gotree listening", "addr", cfg.ListenAddr, "version", version, "data", cfg.DataDir)
-		errc <- srv.ListenAndServe()
-	}()
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		return err
+	}
+	log.Info("gotree listening", "addr", cfg.ListenAddr, "version", version, "data", cfg.DataDir)
+	return serve(srv, ln, sigs, shutdownGrace, log)
+}
 
+// shutdownGrace is how long a stop waits for running requests, such as an
+// import or a backup download, to finish. compose.yaml gives the container
+// a little longer before Docker kills it.
+const shutdownGrace = time.Minute
+
+// serve runs srv on ln until it fails or a signal comes. Then it waits up
+// to grace for the running requests; a second signal stops it at once.
+func serve(srv *http.Server, ln net.Listener, sigs <-chan os.Signal, grace time.Duration, log *slog.Logger) error {
+	var handlers sync.WaitGroup
+	inner := srv.Handler
+	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handlers.Add(1)
+		defer handlers.Done()
+		inner.ServeHTTP(w, r)
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
 	select {
 	case err := <-errc:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return err
-		}
-	case <-ctx.Done():
-		log.Info("shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown: %w", err)
-		}
+		return err
+	case <-sigs:
 	}
-	return nil
+
+	log.Info("shutting down; waiting for running requests, a second Ctrl-C stops at once", "grace", grace)
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), grace)
+	defer cancelShutdown()
+	done := make(chan error, 1)
+	go func() { done <- srv.Shutdown(shutdownCtx) }()
+	var err error
+	select {
+	case err = <-done:
+	case <-sigs:
+		err = errors.New("stopped before the running requests finished")
+	}
+	if err == nil {
+		return nil
+	}
+	// Cancelling the requests' context makes the handlers drop their
+	// database work, so the caller closes the database under as few of
+	// them as possible.
+	cancel()
+	srv.Close()
+	stopped := make(chan struct{})
+	go func() {
+		handlers.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(handlerStop):
+	case <-sigs:
+	}
+	return fmt.Errorf("shutdown: %w", err)
 }
+
+// handlerStop is how long cancelled handlers get to return.
+const handlerStop = 5 * time.Second
 
 // bootstrapAdmin creates the first account from the environment, for
 // unattended installs. Without GOTREE_ADMIN_PASSWORD(_FILE) the web UI asks

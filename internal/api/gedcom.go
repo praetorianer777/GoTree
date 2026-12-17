@@ -46,7 +46,7 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid upload")
+			writeUploadError(w, err, s.MaxUpload)
 			return
 		}
 		if part.FormName() == "file" {
@@ -54,7 +54,7 @@ func (s *Server) importGEDCOM(w http.ResponseWriter, r *http.Request) {
 			data, err = io.ReadAll(part)
 			part.Close()
 			if err != nil {
-				writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the file is larger than %d MB", s.MaxUpload>>20))
+				writeBodyError(w, err, tooLargeMsg(s.MaxUpload))
 				return
 			}
 			break

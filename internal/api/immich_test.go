@@ -145,6 +145,10 @@ func TestImmichLinkAddAndPortrait(t *testing.T) {
 	if cands.Total != 1 || cands.Candidates[0].ID != immichKarl {
 		t.Errorf("search: %+v", cands)
 	}
+	c.call("GET", base+"/candidates?offset=9223372036854775807", nil, http.StatusOK, &cands)
+	if cands.Total != 2 || len(cands.Candidates) != 0 {
+		t.Errorf("offset past the end: %+v", cands)
+	}
 	resp, _ := get(t, c.base+"/api/immich/people/"+immichAnna+"/thumbnail")
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("thumbnail without a session: %d", resp.StatusCode)
@@ -164,8 +168,12 @@ func TestImmichLinkAddAndPortrait(t *testing.T) {
 
 	var page immichPhotoPage
 	c.call("GET", base+"/assets?size=1", nil, http.StatusOK, &page)
-	if len(page.Photos) != 1 || !page.HasNext || page.Total != 2 || page.Photos[0].MediaID != nil {
+	if len(page.Photos) != 1 || !page.HasNext || page.Total != 1 || page.Photos[0].MediaID != nil {
 		t.Errorf("page: %+v", page)
+	}
+	c.call("GET", base+"/assets?size=1&page=2", nil, http.StatusOK, &page)
+	if len(page.Photos) != 1 || page.HasNext || page.Total != 2 {
+		t.Errorf("last page: %+v", page)
 	}
 	if status, _ := c.do("GET", "/api/immich/assets/"+immichBeach+"/preview", nil); status != http.StatusOK {
 		t.Errorf("preview: %d", status)

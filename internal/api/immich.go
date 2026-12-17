@@ -455,8 +455,9 @@ func (s *Server) immichCandidates(w http.ResponseWriter, r *http.Request) {
 		}
 		ranked = filtered
 	}
-	limit, offset := min(max(queryInt(r, "limit", 48), 1), 200), max(queryInt(r, "offset", 0), 0)
-	out := immichCandidates{Total: len(ranked), Candidates: ranked[min(offset, len(ranked)):min(offset+limit, len(ranked))]}
+	limit := min(max(queryInt(r, "limit", 48), 1), 200)
+	offset := min(max(queryInt(r, "offset", 0), 0), len(ranked))
+	out := immichCandidates{Total: len(ranked), Candidates: ranked[offset:min(offset+limit, len(ranked))]}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -525,8 +526,13 @@ type immichPhotoPage struct {
 	Photos  []immichPhoto `json:"photos"`
 	Page    int           `json:"page"`
 	HasNext bool          `json:"hasNext"`
-	Total   int           `json:"total"`
+	// Total counts the photos up to the end of this page, as Immich does
+	// not tell the total; it is the total once HasNext is false.
+	Total int `json:"total"`
 }
+
+// maxPhotoPage keeps (page-1)*size from overflowing.
+const maxPhotoPage = 1 << 20
 
 func (s *Server) personLinkAndClient(w http.ResponseWriter, r *http.Request) (int64, store.ImmichLink, immich.Client, bool) {
 	id, ok := pathID(w, r, "id")
@@ -553,8 +559,9 @@ func (s *Server) personImmichAssets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := actorFrom(r)
-	page := max(queryInt(r, "page", 1), 1)
-	res, err := c.PersonAssets(r.Context(), l.ImmichPersonID, page, min(max(queryInt(r, "size", 24), 1), 100))
+	page := min(max(queryInt(r, "page", 1), 1), maxPhotoPage)
+	size := min(max(queryInt(r, "size", 24), 1), 100)
+	res, err := c.PersonAssets(r.Context(), l.ImmichPersonID, page, size)
 	if err != nil {
 		s.writeImmichError(w, err)
 		return
@@ -569,7 +576,7 @@ func (s *Server) personImmichAssets(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	out := immichPhotoPage{Photos: []immichPhoto{}, Page: page, HasNext: res.HasNext, Total: res.Total}
+	out := immichPhotoPage{Photos: []immichPhoto{}, Page: page, HasNext: res.HasNext, Total: (page-1)*size + len(res.Assets)}
 	for _, as := range res.Assets {
 		p := immichPhoto{ID: as.ID, FileName: as.OriginalFileName, TakenAt: as.TakenAt, Width: as.Width, Height: as.Height}
 		if in, ok := inTree[as.ID]; ok {

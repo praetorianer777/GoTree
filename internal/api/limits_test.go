@@ -2,19 +2,26 @@ package api
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/png"
 	"io/fs"
+	"log/slog"
+	"mime/multipart"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/praetorianer777/gotree/internal/gramps"
@@ -173,5 +180,78 @@ func TestGrampsSpoolKeepsOnlyReferencedFiles(t *testing.T) {
 	}
 	if err := add("karl.jpg", make([]byte, 1<<20)); !errors.Is(err, gramps.ErrTooLarge) {
 		t.Errorf("past the total budget: %v", err)
+	}
+}
+
+func TestTooLargeJSONIs413(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	big := map[string]string{"notes": strings.Repeat("x", maxBody)}
+	if status, body := c.do("POST", "/api/persons", big); status != http.StatusRequestEntityTooLarge {
+		t.Errorf("status %d, want 413: %s", status, body)
+	}
+}
+
+// errorLog counts the records logged at error level.
+type errorLog struct{ n atomic.Int32 }
+
+func (l *errorLog) Enabled(context.Context, slog.Level) bool { return true }
+func (l *errorLog) WithAttrs([]slog.Attr) slog.Handler       { return l }
+func (l *errorLog) WithGroup(string) slog.Handler            { return l }
+func (l *errorLog) Handle(_ context.Context, r slog.Record) error {
+	if r.Level >= slog.LevelError {
+		l.n.Add(1)
+	}
+	return nil
+}
+
+// abortUpload sends half of a multipart upload and then stops sending, as
+// a browser does when its tab is closed, and returns the answer.
+func (c *client) abortUpload(path string) int {
+	c.t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("file", "photo.jpg")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	fw.Write(jpegBytes(c.t, 8, 8))
+	fw.Write(make([]byte, 64<<10))
+	mw.Close()
+	u, _ := url.Parse(c.base)
+	conn, err := net.Dial("tcp", u.Host)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer conn.Close()
+	var head strings.Builder
+	fmt.Fprintf(&head, "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n", path, u.Host, mw.FormDataContentType(), body.Len())
+	for _, ck := range c.http.Jar.Cookies(u) {
+		fmt.Fprintf(&head, "Cookie: %s=%s\r\n", ck.Name, ck.Value)
+	}
+	head.WriteString("\r\n")
+	conn.Write([]byte(head.String()))
+	conn.Write(body.Bytes()[:body.Len()/2])
+	conn.(*net.TCPConn).CloseWrite()
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestAbortedUploadIsNoServerError(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	logged := &errorLog{}
+	testServers[ts].Log = slog.New(logged)
+	for _, path := range []string{"/api/media", "/api/import/gedcom", "/api/import/gramps"} {
+		if status := c.abortUpload(path); status != http.StatusBadRequest {
+			t.Errorf("%s: status %d, want 400", path, status)
+		}
+	}
+	if n := logged.n.Load(); n != 0 {
+		t.Errorf("%d errors logged for uploads the client gave up", n)
 	}
 }

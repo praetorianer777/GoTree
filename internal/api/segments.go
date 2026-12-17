@@ -70,7 +70,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxTranscript))
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "the transcript is larger than 8 MB")
+		writeBodyError(w, err, "the transcript is larger than 8 MB")
 		return
 	}
 	cues, _, err := transcript.Parse(body, format)
