@@ -875,7 +875,7 @@ func (ex *exporter) repositoryRecords(ctx context.Context) ([]*gedcom.Node, erro
 var mediaExt = map[string]string{
 	"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf",
 	"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/webm": ".weba",
-	"video/mp4": ".mp4", "video/webm": ".webm",
+	"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm",
 }
 
 func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
