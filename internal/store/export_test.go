@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"sort"
 	"strings"
@@ -270,6 +271,39 @@ func TestVerifyExport(t *testing.T) {
 	}
 }
 
+// Issue #150: a long note full of umlauts is cut into CONC lines; the check
+// compares names and places as text, so an export whose encoding garbles
+// them is reported even when every count matches.
+func TestVerifyExportComparesText(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	p, err := s.CreatePerson(ctx, a, PersonInput{GivenNames: "Jürgen", Surname: "Müller", Notes: strings.Repeat("ü ", 300)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	place, err := s.CreatePlace(ctx, a, PlaceInput{Name: "Österreich"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateEvent(ctx, a, EventInput{PersonID: &p.ID, Type: "BIRT", Date: "1850", PlaceID: &place.ID}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.VerifyExport(ctx, a, false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.OK {
+		t.Errorf("not lossless: %+v", r.Rows)
+	}
+	kinds := map[string]VerifyRow{}
+	for _, row := range r.Rows {
+		kinds[row.Kind] = row
+	}
+	if kinds["name texts"].Tree != 1 || kinds["place texts"].Tree != 1 {
+		t.Errorf("text rows: %+v", r.Rows)
+	}
+}
+
 // Issue #142: an export that leaves living people out, or keeps only their
 // names, also leaves out their photos.
 func TestExportLeavesOutLivingPeoplesMedia(t *testing.T) {
@@ -392,5 +426,62 @@ func TestVerifyExportCountsWhatTheActorSees(t *testing.T) {
 	token.Token = &TokenLimits{ID: 1}
 	if _, err := s.VerifyExport(ctx, token, true, "test"); err != ErrNeedsPrivate {
 		t.Errorf("token without the private flag: %v", err)
+	}
+}
+
+// Issue #155: the export reads the tree in one transaction, so an edit
+// made while it runs cannot leave a pointer to a record it no longer has.
+func TestExportIsASnapshot(t *testing.T) {
+	s := newStore(t)
+	a := setup(t, s)
+	src, err := s.CreateSource(ctx, a, SourceInput{Title: "Kirchenbuch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePerson(ctx, a, PersonInput{GivenNames: "Anna", Surname: "Müller",
+		AddCitations: []NewCitation{{SourceID: src.ID, Page: "p. 3"}}}); err != nil {
+		t.Fatal(err)
+	}
+	exportLoaded = func() {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM sources WHERE id = ?`, src.ID); err != nil {
+			t.Error(err)
+		}
+	}
+	defer func() { exportLoaded = nil }()
+	out := exportText(t, s, a, ExportOptions{})
+	ref := fmt.Sprintf("SOUR @S%d@", src.ID)
+	if strings.Contains(out, ref) && !strings.Contains(out, fmt.Sprintf("0 @S%d@ SOUR", src.ID)) {
+		t.Errorf("the export points at a source it does not contain:\n%s", out)
+	}
+}
+
+// BenchmarkExport551 exports a tree of people with one event each as
+// GEDCOM 5.5.1; issue #155 found it quadratic in the number of people.
+func BenchmarkExport551(b *testing.B) {
+	s := newStore(b)
+	a := setup(b, s)
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		for i := range 20000 {
+			res, err := tx.ExecContext(ctx, `INSERT INTO persons (tree_id, given_names, surname, created_at, updated_at) VALUES (?, 'P', ?, '', '')`,
+				a.TreeID, fmt.Sprint(i))
+			if err != nil {
+				return err
+			}
+			id, _ := res.LastInsertId()
+			if _, err := tx.ExecContext(ctx, `INSERT INTO events (tree_id, person_id, type, date_raw, created_at, updated_at) VALUES (?, ?, 'BIRT', '1850', '', '')`,
+				a.TreeID, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ResetTimer()
+	for range b.N {
+		if _, err := s.ExportGEDCOM(ctx, a, ExportOptions{}); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

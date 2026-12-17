@@ -1260,6 +1260,7 @@
           "Import/Export"
         ],
         "summary": "Round-trip test of the export",
+        "description": "Exports the tree, imports the file into a throwaway database and compares record counts. The rows `name texts`, `place texts` and `source texts` count the names, place names and source titles in the tree (`tree`) and how many of them came back unchanged (`roundTrip`).",
         "parameters": [
           {
             "name": "version",
@@ -2747,7 +2748,7 @@
           "Media"
         ],
         "summary": "Upload a file",
-        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201. Images larger than 150 megapixels are refused with 422.",
+        "description": "Streams one file to the server. The body is multipart/form-data; only the part named `file` is read (other parts before it are skipped, anything after it is ignored). The type is detected from the content: JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4, MOV (QuickTime) or WebM. HEIC, HEIF and AVIF photos are refused with 415, as GoTree cannot render them. Photo metadata (EXIF date, GPS, orientation, face regions) is read from JPEGs. Optional query parameters entityType and entityId link the upload in the same step. Files are content-addressed: uploading a file that already exists in the tree returns the existing media item with 200 instead of 201. Images larger than 150 megapixels are refused with 422.",
         "parameters": [
           {
             "name": "entityType",

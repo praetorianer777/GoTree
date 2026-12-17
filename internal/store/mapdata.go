@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"sort"
+	"strings"
 )
 
 // MapPlace is a place with coordinates.
@@ -158,39 +159,45 @@ func (s *Store) MapData(ctx context.Context, a Actor, scope string, root int64) 
 // placeCoordinates gives every place coordinates: its own, or those of
 // the nearest enclosing place that has them.
 func (s *Store) placeCoordinates(ctx context.Context, a Actor) (map[int64]MapPlace, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, parent_id, lat, lng FROM places WHERE tree_id = ?`, a.TreeID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, parent_id, name, lat, lng FROM places WHERE tree_id = ?`, a.TreeID)
 	if err != nil {
 		return nil, err
 	}
 	type place struct {
 		parent   sql.NullInt64
+		name     string
 		lat, lng sql.NullFloat64
 	}
 	all := map[int64]place{}
-	var ids []int64
 	for rows.Next() {
 		var id int64
 		var p place
-		if err := rows.Scan(&id, &p.parent, &p.lat, &p.lng); err != nil {
+		if err := rows.Scan(&id, &p.parent, &p.name, &p.lat, &p.lng); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		all[id] = p
-		ids = append(ids, id)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	names := map[int64]PlaceRef{}
-	for start := 0; start < len(ids); start += 500 {
-		refs, err := placeRefs(ctx, s.DB, a, ids[start:min(start+500, len(ids))])
-		if err != nil {
-			return nil, err
+	// The full names are joined here from the places already loaded rather
+	// than by placeRefs, which would query the database once per chunk.
+	fullName := func(id int64) string {
+		var parts []string
+		for cur, depth := id, 0; depth <= maxPlaceDepth; depth++ {
+			p, ok := all[cur]
+			if !ok {
+				break
+			}
+			parts = append(parts, p.name)
+			if !p.parent.Valid {
+				break
+			}
+			cur = p.parent.Int64
 		}
-		for id, r := range refs {
-			names[id] = r
-		}
+		return strings.Join(parts, ", ")
 	}
 	out := map[int64]MapPlace{}
 	for id := range all {
@@ -203,7 +210,7 @@ func (s *Store) placeCoordinates(ctx context.Context, a Actor) (map[int64]MapPla
 				break
 			}
 			if p.lat.Valid && p.lng.Valid {
-				out[id] = MapPlace{Name: names[id].FullName, Lat: p.lat.Float64, Lng: p.lng.Float64, Approximate: approx}
+				out[id] = MapPlace{Name: fullName(id), Lat: p.lat.Float64, Lng: p.lng.Float64, Approximate: approx}
 				break
 			}
 			if !p.parent.Valid {

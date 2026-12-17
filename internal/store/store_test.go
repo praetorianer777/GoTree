@@ -12,7 +12,7 @@ import (
 
 var ctx = context.Background()
 
-func newStore(t *testing.T) *Store {
+func newStore(t testing.TB) *Store {
 	t.Helper()
 	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -25,7 +25,7 @@ func newStore(t *testing.T) *Store {
 }
 
 // setup creates the admin and returns an actor in their tree.
-func setup(t *testing.T, s *Store) Actor {
+func setup(t testing.TB, s *Store) Actor {
 	t.Helper()
 	u, err := s.Setup(ctx, SetupInput{Username: "admin", Password: "correct horse battery"})
 	if err != nil {
