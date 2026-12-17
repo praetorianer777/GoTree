@@ -9,6 +9,10 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- A password change that was already running when an administrator reset the account (on the
+  Users page or with `gotree reset-password`) no longer undoes the reset: the change now only
+  succeeds if the password it checked is still the account's password, and otherwise fails with
+  "is not your current password" (#143).
 - Imports, the export check and thumbnail renders can no longer tie up the server. Matching the
   media of a Gramps import to its objects no longer compares every file with every object, which
   let one upload of a few megabytes keep a core busy for minutes. Both importers refuse a tree
