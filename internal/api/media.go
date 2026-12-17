@@ -119,8 +119,12 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	buffered := bufio.NewReaderSize(part, 4096)
 	head, _ := buffered.Peek(512)
 	mimeType, kind, ok := media.Detect(head, part.FileName())
+	if !ok && media.UnsupportedPhotos[mimeType] {
+		writeError(w, http.StatusUnsupportedMediaType, "HEIC and AVIF photos are not supported; save the photo as JPEG and upload that")
+		return
+	}
 	if !ok {
-		writeError(w, http.StatusUnsupportedMediaType, "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4 or WebM")
+		writeError(w, http.StatusUnsupportedMediaType, "this kind of file is not supported; use JPEG, PNG, GIF, WebP, PDF, MP3, M4A, OGG, WAV, MP4, MOV or WebM")
 		return
 	}
 	stored, release, err := s.Files.SaveHeld(buffered, s.MaxUpload)

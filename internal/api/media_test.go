@@ -188,3 +188,18 @@ func TestMediaUpload(t *testing.T) {
 	}
 	c.call("GET", fmt.Sprintf("/api/media/%d/file", m.ID), nil, http.StatusNotFound, nil)
 }
+
+func TestHEICUploadIsRefusedClearly(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	c := loggedIn(t, ts)
+	heic := []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic\x00\x00\x00\x00")
+	status, body := c.upload("/api/media", "IMG_0001.HEIC", heic)
+	if status != http.StatusUnsupportedMediaType || !strings.Contains(string(body), "HEIC") {
+		t.Errorf("heic: %d %s", status, body)
+	}
+	var list []store.MediaRef
+	c.call("GET", "/api/media", nil, http.StatusOK, &list)
+	if len(list) != 0 {
+		t.Errorf("a HEIC photo was kept as %+v", list)
+	}
+}
