@@ -301,6 +301,37 @@ func TestDeleteUser(t *testing.T) {
 	}
 }
 
+// A tree must keep an owner who can sign in: a disabled owner does not
+// count, and the only active owner cannot be disabled.
+func TestDisabledOwnersDoNotCount(t *testing.T) {
+	s := newStore(t)
+	admin := setup(t, s)
+	ada := mustCreateUser(t, s, admin, NewUserInput{Username: "ada", Password: newPassword(t), TreeRole: RoleOwner}).User
+	other := otherTree(t, s)
+	if _, err := s.UpdateUser(ctx, admin, other.UserID, UserPatch{Disabled: ptr(true)}); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("disable the only owner: %v", err)
+	}
+	if _, err := s.UpdateUser(ctx, admin, ada.ID, UserPatch{Disabled: ptr(true)}); err != nil {
+		t.Fatalf("disable one of two owners: %v", err)
+	}
+	if _, err := s.SetMemberRole(ctx, admin, admin.TreeID, admin.UserID, RoleEditor); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("demote with only a disabled owner left: %v", err)
+	}
+	if err := s.RemoveMember(ctx, admin, admin.TreeID, admin.UserID); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("remove with only a disabled owner left: %v", err)
+	}
+	second := mustCreateUser(t, s, admin, NewUserInput{Username: "root2", Role: UserRoleAdmin, Password: newPassword(t)}).User
+	if err := s.DeleteUser(ctx, Actor{UserID: second.ID}, admin.UserID); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("delete with only a disabled owner left: %v", err)
+	}
+	if _, err := s.UpdateUser(ctx, admin, ada.ID, UserPatch{Disabled: ptr(false)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetMemberRole(ctx, admin, admin.TreeID, admin.UserID, RoleEditor); err != nil {
+		t.Errorf("demote with another active owner: %v", err)
+	}
+}
+
 func TestMembers(t *testing.T) {
 	s := newStore(t)
 	admin := setup(t, s)

@@ -9,6 +9,70 @@ and the versioning [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Creating an administrator, making someone an administrator and creating a service account's API
+  token now ask for the administrator's own password again, like creating your own token, so a
+  hijacked session alone cannot mint a lasting credential or a new admin (#163).
+- A sign-in now ends 90 days after it started however often it is used; before, a session used at
+  least once a month never expired (#163).
+- Only instance administrators can set or change the Immich address. Tree owners who are not
+  administrators may still replace the key, test the connection and remove the settings; before,
+  they could point the server at internal hosts and tell from the test which ones answered (#163).
+- Photos listed for a person linked to Immich stop being viewable through GoTree as soon as the
+  person is unlinked, linked to someone else or deleted, or a replacing import removes them; before,
+  they stayed viewable for up to six hours (#163).
+- A share link limited to one person's descendants no longer shows family stories about nobody
+  (no linked person, no author), neither by address nor under "on this day" (#163).
+- Backup snapshots and the export check now write their copy of the database to `tmp/` in the
+  data directory instead of the system's temp directory, and GoTree empties `tmp/` and `media/tmp/`
+  on start, so copies and partial uploads left by a crash do not linger (#163).
+- A failed login logs the username only if the account exists, and otherwise a fingerprint of what
+  was typed, so a password typed into the username field does not end up in the log (#163).
+- GEDCOM and Gramps imports keep a repository URL only if it is http(s) (or a bare host, which gets
+  `https://`); anything else, such as `javascript:`, goes into the repository's notes (#163).
+- A tree must keep an owner who can sign in: disabled owners no longer count, and the only active
+  owner of a tree cannot be disabled (#163).
+- Removing someone from a tree now revokes their API tokens for that tree (each revocation is in
+  the change log). Before, the tokens only stopped working while the person was not a member, and
+  adding them back made the old tokens work again with their old permissions (#145).
+- An administrator's password reset now says how many share links and calendar addresses the
+  person created that still work. The reset leaves them alone, since relatives use them; they can
+  be withdrawn under Sharing (#145).
+- When a session ends without "Log out" (it expired, an administrator disabled the account, or
+  "sign out other sessions" was used) and someone else signs in at the same browser, the app no
+  longer shows the previous person's cached people, stories and photos. All cached data except
+  the sign-in state is now dropped whenever the signed-in user or tree changes and after every
+  sign-in, setup or invitation link, so a failed request of the new user cannot leave the old
+  data on screen either (#144).
+- Uploaded photos, documents and thumbnails are no longer cached by the browser for a year
+  (`private, immutable`). They are now sent as `private, no-cache` with an `ETag` or
+  `Last-Modified`, so the browser asks the server before each use and the server checks access
+  every time; an unchanged file costs a 304 without a body. Their URLs name a media id, not the
+  content, and access to them can change, and `Clear-Site-Data` on logout only works over HTTPS.
+  API routes now pass `If-None-Match` and `If-Modified-Since` through instead of dropping them
+  (#144).
+- An export that leaves living people out, or keeps only their names, also leaves out their photos
+  and recordings: it now keeps only the media that an exported record points at, so a GEDZIP no
+  longer contains the photo of a living person. The export check no longer shows people who may
+  not see private stories how many there are, nor reports their absence as a loss; API tokens need
+  the private flag for it (#142).
+- Private stories keep their media and titles from tokens without the private flag: such a token
+  can no longer unlink a private story's photo or recording (which made it readable to everyone),
+  link its own medium to a story it cannot see or to an heirloom, or read story titles, heirloom
+  names and living people's event types from media and citation link labels. Viewers and others
+  who cannot see private stories no longer read the citations of private stories on a source, and
+  the citation counts leave them out; replacing a citation's links keeps the links to stories the
+  token cannot see (#140).
+- API tokens limited to their own content, or without the private flag, are held to those limits
+  on more writes (#141):
+  - An import with `mode=replace` deletes the whole tree first; it now needs the private flag and
+    is refused for tokens limited to their own content.
+  - `POST /api/dates/normalize` refuses changes to a living person's events without the private
+    flag, before it compares any date, so its counts no longer confirm a guessed birth date.
+  - Changing or deleting a citation, or unlinking it from a fact, needs the private flag, as
+    reading it does.
+  - Adding photos to or removing them from a living person's (or their event's or family's)
+    gallery, tagging or untagging their face, and linking or unlinking them in Immich need the
+    private flag.
 - A password change that was already running when an administrator reset the account (on the
   Users page or with `gotree reset-password`) no longer undoes the reset: the change now only
   succeeds if the password it checked is still the account's password, and otherwise fails with
@@ -26,6 +90,22 @@ and the versioning [Semantic Versioning](https://semver.org/).
   skipped, and nothing is restored from the Actions cache, which CI jobs on `main` can write to.
   Binaries and the Docker image now get a build provenance attestation; the README shows how to
   check one with `gh attestation verify` (#161).
+- A fresh instance can no longer be claimed from the network by whoever opens it first. The binary
+  now listens on `127.0.0.1:8080` by default (the Docker image keeps `:8080` inside the
+  container, and compose still publishes it on `127.0.0.1`), and the README's `docker run` line
+  publishes on `127.0.0.1` too. Setup from anywhere but the server's own machine, including
+  through a reverse proxy or Docker's port mapping, needs a setup code that GoTree prints to its
+  log at startup while no account exists; the setup screen asks for it. Use `-listen :8080` or
+  `GOTREE_LISTEN_ADDR=:8080` to listen on every interface again (#146).
+- `POST /api/auth/setup` answers 409 before validating or hashing anything once an account exists,
+  and its attempts count against the login throttle, so it can no longer be used to burn CPU on
+  bcrypt hashes (#146).
+
+### Fixed
+
+- Upgrading no longer makes the password of the administrator created from
+  `GOTREE_ADMIN_PASSWORD` expire after 72 hours if it was never replaced: migration 00018 had
+  given it an expiry, which locked out installs whose only administrator it was (#163).
 
 ## [0.5.0] - 2026-12-16
 

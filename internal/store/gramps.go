@@ -146,7 +146,10 @@ func (gi *grampsImporter) repositories(ctx context.Context) error {
 		var notes []string
 		for i, u := range r.URLs {
 			if i == 0 {
-				url = u.Href
+				var note string
+				if url, note = repositoryURL(u.Href); note != "" {
+					notes = append(notes, note)
+				}
 				gi.mapped("repository.url")
 			} else {
 				notes = append(notes, gi.urlNotes("repository", []gramps.URL{u})...)

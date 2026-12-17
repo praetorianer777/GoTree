@@ -338,6 +338,11 @@ func (s *Store) UpdateUser(ctx context.Context, a Actor, id int64, p UserPatch) 
 				return err
 			}
 		}
+		if disabled && before.DisabledAt == nil {
+			if err := keepOwnersOf(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 
 		disabledAt := sql.NullString{String: s.now(), Valid: disabled}
 		if disabled && before.DisabledAt != nil {
@@ -376,6 +381,11 @@ type ResetInput struct {
 type ResetResult struct {
 	Link          *AccountLink `json:"link,omitempty"`
 	RevokedTokens int          `json:"revokedTokens"`
+	// ShareLinks and CalendarFeeds count the person's links and feeds that
+	// still work. A reset leaves them alone because relatives use them; an
+	// owner reviews them under Sharing.
+	ShareLinks    int `json:"shareLinks"`
+	CalendarFeeds int `json:"calendarFeeds"`
 }
 
 // ResetUserPassword replaces a person's password as an administrator,
@@ -416,6 +426,13 @@ func (s *Store) ResetUserPassword(ctx context.Context, a Actor, id int64, in Res
 		if out.RevokedTokens, err = s.revokeUserTokens(ctx, tx, a, id); err != nil {
 			return err
 		}
+		now := s.now()
+		if err := tx.QueryRowContext(ctx, `
+			SELECT (SELECT count(*) FROM share_links WHERE created_by = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)),
+				(SELECT count(*) FROM calendar_feeds WHERE created_by = ? AND revoked_at IS NULL)`,
+			id, now, id).Scan(&out.ShareLinks, &out.CalendarFeeds); err != nil {
+			return err
+		}
 		after := before.audit()
 		after.Password = "temporary"
 		if in.Link {
@@ -445,16 +462,8 @@ func (s *Store) DeleteUser(ctx context.Context, a Actor, id int64) error {
 				return err
 			}
 		}
-		var lastOwner int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT count(*) FROM tree_members m
-			WHERE m.user_id = ? AND m.role = 'owner'
-				AND (SELECT count(*) FROM tree_members o WHERE o.tree_id = m.tree_id AND o.role = 'owner') = 1`,
-			id).Scan(&lastOwner); err != nil {
+		if err := keepOwnersOf(ctx, tx, id); err != nil {
 			return err
-		}
-		if lastOwner > 0 {
-			return ErrLastOwner
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
 			return err
@@ -547,7 +556,18 @@ func (s *Store) temporaryExpiry() sql.NullString {
 // revokeUserTokens revokes every API token of the user in all trees, each
 // logged in its tree, and returns how many there were.
 func (s *Store) revokeUserTokens(ctx context.Context, q queryer, by Actor, userID int64) (int, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, tree_id FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL ORDER BY id`, userID)
+	return s.revokeTokensWhere(ctx, q, by, userID, `1 = 1`)
+}
+
+// revokeTreeTokens revokes the user's API tokens for one tree, logged
+// there, and returns how many there were.
+func (s *Store) revokeTreeTokens(ctx context.Context, q queryer, by Actor, userID, treeID int64) (int, error) {
+	return s.revokeTokensWhere(ctx, q, by, userID, `tree_id = ?`, treeID)
+}
+
+func (s *Store) revokeTokensWhere(ctx context.Context, q queryer, by Actor, userID int64, where string, args ...any) (int, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, tree_id FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND `+where+` ORDER BY id`,
+		append([]any{userID}, args...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -782,6 +802,34 @@ func (s *Store) SignOutOtherSessions(ctx context.Context, userID int64, sessionT
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// keepOwnersOf returns ErrLastOwner if userID owns a tree that has no other
+// owner who can sign in.
+func keepOwnersOf(ctx context.Context, q queryer, userID int64) error {
+	var trees []int64
+	rows, err := q.QueryContext(ctx, `SELECT tree_id FROM tree_members WHERE user_id = ? AND role = 'owner'`, userID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		trees = append(trees, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, tree := range trees {
+		if err := keepAnOwner(ctx, q, tree, userID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keepAnAdmin returns ErrLastAdmin unless an active administrator other

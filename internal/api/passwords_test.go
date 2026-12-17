@@ -124,6 +124,29 @@ func TestAdminResetRevokesTokensAndSeesThem(t *testing.T) {
 	}
 }
 
+// A reset leaves the person's share links and calendar addresses working,
+// since relatives use them, but tells the admin they exist.
+func TestAdminResetReportsSharingThatStillWorks(t *testing.T) {
+	ts := newServer(t, builtFrontend)
+	admin := loggedIn(t, ts)
+	var created store.CreatedUser
+	temp := generatedPassword(t)
+	admin.call("POST", "/api/users", map[string]any{"username": "olga", "password": temp, "treeRole": "owner"}, http.StatusCreated, &created)
+	olga := signInAndChange(t, ts, "olga", temp)
+	var withdrawn store.ShareLink
+	olga.call("POST", "/api/share-links", map[string]any{"label": "Cousins", "scope": "tree", "privacy": "living_names", "expiresOn": ""}, http.StatusCreated, nil)
+	olga.call("POST", "/api/share-links", map[string]any{"label": "Old", "scope": "tree", "privacy": "deceased", "expiresOn": ""}, http.StatusCreated, &withdrawn)
+	olga.call("DELETE", fmt.Sprintf("/api/share-links/%d", withdrawn.ID), nil, http.StatusNoContent, nil)
+	olga.call("POST", "/api/calendar-feeds", map[string]any{"label": "Phone", "includeLiving": true}, http.StatusCreated, nil)
+	admin.call("POST", "/api/share-links", map[string]any{"label": "Admin's", "scope": "tree", "privacy": "deceased", "expiresOn": ""}, http.StatusCreated, nil)
+
+	var reset store.ResetResult
+	admin.call("POST", fmt.Sprintf("/api/users/%d/password", created.User.ID), map[string]any{"link": true}, http.StatusOK, &reset)
+	if reset.ShareLinks != 1 || reset.CalendarFeeds != 1 {
+		t.Errorf("reset %+v, want 1 share link and 1 calendar feed", reset)
+	}
+}
+
 // Someone holding a session and the password keeps changing it; an admin
 // reset in between must not be undone by a change that was already running.
 func TestPasswordChangeInFlightDoesNotUndoAReset(t *testing.T) {

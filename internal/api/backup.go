@@ -36,7 +36,7 @@ func (s *Server) backup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "only administrators can download a backup")
 		return
 	}
-	dir, err := os.MkdirTemp("", "gotree-backup-")
+	dir, err := os.MkdirTemp(s.Store.TempDir, "gotree-backup-")
 	if err != nil {
 		writeStoreError(w, s.Log, err)
 		return

@@ -118,6 +118,7 @@ type exporter struct {
 	stories     []exportStory
 	storyPtrs   map[string][]int64 // "entity:id" → story ids
 	hiddenMedia map[int64]bool     // media of private stories left out
+	usedMedia   map[int64]bool     // media an exported record points at
 }
 
 type placeInfo struct {
@@ -145,7 +146,7 @@ func (s *Store) ExportGEDCOM(ctx context.Context, a Actor, opt ExportOptions) (E
 		s: s, a: a, opt: opt, now: s.Now(), out: Export{Counts: map[string]int{}},
 		included: map[int64]bool{}, nameOnly: map[int64]bool{}, names: map[int64][]exportName{},
 		places: map[int64]placeInfo{}, cites: map[string][]exportCitation{}, parts: map[int64][]participantRow{},
-		media: map[string][]int64{}, xrefMap: map[string]string{},
+		media: map[string][]int64{}, xrefMap: map[string]string{}, usedMedia: map[int64]bool{},
 	}
 	if err := ex.load(ctx); err != nil {
 		return Export{}, err
@@ -717,6 +718,7 @@ func (ex *exporter) mediaRefs(n *gedcom.Node, entity string, id int64) {
 			continue
 		}
 		n.Children = append(n.Children, pointer("OBJE", fmt.Sprintf("O%d", m)))
+		ex.usedMedia[m] = true
 	}
 }
 
@@ -891,6 +893,12 @@ func (ex *exporter) mediaRecords(ctx context.Context) ([]*gedcom.Node, error) {
 			return nil, err
 		}
 		if ex.hiddenMedia[id] {
+			continue
+		}
+		// An export that leaves living people out, or keeps only their
+		// names, keeps only the media of what it exports: a photo linked to
+		// nothing else than a living person is theirs.
+		if ex.opt.Privacy != PrivacyAll && !ex.usedMedia[id] {
 			continue
 		}
 		linked := storage == StorageImmich

@@ -155,8 +155,9 @@ func (s *Store) SetMemberRole(ctx context.Context, a Actor, treeID, userID int64
 	return m, err
 }
 
-// RemoveMember takes an account out of the tree; its API tokens for the
-// tree stop working. The last owner stays.
+// RemoveMember takes an account out of the tree and revokes its API tokens
+// for the tree, so adding the account back does not revive them. The last
+// owner stays.
 func (s *Store) RemoveMember(ctx context.Context, a Actor, treeID, userID int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := s.member(ctx, tx, treeID, userID)
@@ -171,13 +172,20 @@ func (s *Store) RemoveMember(ctx context.Context, a Actor, treeID, userID int64)
 		if _, err := tx.ExecContext(ctx, `DELETE FROM tree_members WHERE tree_id = ? AND user_id = ?`, treeID, userID); err != nil {
 			return err
 		}
+		if _, err := s.revokeTreeTokens(ctx, tx, a, userID, treeID); err != nil {
+			return err
+		}
 		return s.logChange(ctx, tx, memberActor(a, treeID), "tree_member", userID, "delete", memberAudit{before.Username, before.Role}, nil)
 	})
 }
 
+// keepAnOwner returns ErrLastOwner unless the tree has an owner other than
+// userID who can sign in; a disabled owner does not count.
 func keepAnOwner(ctx context.Context, q queryer, treeID, userID int64) error {
 	var others int
-	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM tree_members WHERE tree_id = ? AND role = 'owner' AND user_id <> ?`,
+	if err := q.QueryRowContext(ctx, `
+		SELECT count(*) FROM tree_members m JOIN users u ON u.id = m.user_id
+		WHERE m.tree_id = ? AND m.role = 'owner' AND m.user_id <> ? AND u.disabled_at IS NULL`,
 		treeID, userID).Scan(&others); err != nil {
 		return err
 	}

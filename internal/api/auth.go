@@ -2,7 +2,12 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -32,9 +37,13 @@ type treeInfo struct {
 }
 
 type authState struct {
-	SetupRequired bool        `json:"setupRequired"`
-	User          *store.User `json:"user"`
-	Tree          *treeInfo   `json:"tree"`
+	SetupRequired bool `json:"setupRequired"`
+	// SetupCodeRequired is set while setup is required and the request does
+	// not come from the server's own machine; the setup screen then asks
+	// for the code from the server log.
+	SetupCodeRequired bool        `json:"setupCodeRequired"`
+	User              *store.User `json:"user"`
+	Tree              *treeInfo   `json:"tree"`
 	// PasswordChangeRequired is set while the user signs in with a password
 	// an administrator chose; the app asks for a new one first.
 	PasswordChangeRequired bool `json:"passwordChangeRequired"`
@@ -46,7 +55,7 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, s.Log, err)
 		return
 	}
-	state := authState{SetupRequired: need}
+	state := authState{SetupRequired: need, SetupCodeRequired: need && !localRequest(r)}
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		if sess, err := s.Store.SessionByToken(r.Context(), c.Value); err == nil {
 			state.User = &sess.User
@@ -64,20 +73,48 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, state)
 }
 
+type setupInput struct {
+	store.SetupInput
+	// SetupCode is the code from the server log, needed unless the request
+	// comes from the server's own machine.
+	SetupCode string `json:"setupCode"`
+}
+
+// setup creates the first account. Until it exists anyone who reaches the
+// server could claim it, so a request from another machine also needs the
+// code the server printed to its log, and attempts share the login
+// throttle.
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
-	var in store.SetupInput
+	var in setupInput
 	if !decode(w, r, &in) {
 		return
 	}
-	u, err := s.Store.Setup(r.Context(), in)
+	ip := s.clientIP(r)
+	try, ok := s.throttle.reserve(ip, "")
+	if !ok {
+		tooManyAttempts(w)
+		return
+	}
+	if !localRequest(r) && !s.setupCodeMatches(in.SetupCode) {
+		s.Log.Warn("setup with a wrong setup code", "ip", ip)
+		writeJSON(w, http.StatusForbidden, errorBody{
+			Error:  "the setup code is missing or wrong; the server prints it to its log",
+			Fields: map[string]string{"setupCode": "is missing or wrong"},
+			Code:   codeSetupCode,
+		})
+		return
+	}
+	u, err := s.Store.Setup(r.Context(), in.SetupInput)
 	if errors.Is(err, store.ErrSetupDone) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	if err != nil {
+		try.release()
 		writeStoreError(w, s.Log, err)
 		return
 	}
+	try.release()
 	if !s.startSession(w, r, u.ID) {
 		return
 	}
@@ -104,7 +141,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	u, err := s.Store.Authenticate(r.Context(), in.Username, in.Password)
 	switch {
 	case errors.Is(err, store.ErrBadCredentials):
-		s.Log.Warn("failed login", "user", in.Username, "ip", ip)
+		s.Log.Warn("failed login", s.attemptedUser(r.Context(), in.Username), "ip", ip)
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	case errors.Is(err, store.ErrAccountDisabled):
@@ -128,6 +165,29 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// unknownUserKey keys the fingerprints of unknown usernames in the log. It
+// is random per process so the log cannot be searched for guessed names,
+// yet repeated attempts with one name still look alike.
+var unknownUserKey = func() []byte {
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		panic(err)
+	}
+	return k
+}()
+
+// attemptedUser is how a failed login names its username in the log: as
+// typed if it is an account, otherwise only as a fingerprint, because
+// people type their password into the username field.
+func (s *Server) attemptedUser(ctx context.Context, username string) slog.Attr {
+	if u, err := s.Store.UserByUsername(ctx, username); err == nil {
+		return slog.String("user", u.Username)
+	}
+	mac := hmac.New(sha256.New, unknownUserKey)
+	mac.Write([]byte(username))
+	return slog.String("unknownUser", hex.EncodeToString(mac.Sum(nil))[:12])
+}
+
 func tooManyAttempts(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "900")
 	writeError(w, http.StatusTooManyRequests, "too many failed logins, try again later")
@@ -141,8 +201,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, s.cookie(r, "", -1))
-	// Media is served "private, immutable"; without this the next person at
-	// a shared computer could still open it from the browser cache.
+	// Media is revalidated before every use anyway (privateMediaCache);
+	// this also drops the copies themselves where the browser honours it,
+	// which is only in a secure context.
 	w.Header().Set("Clear-Site-Data", `"cache"`)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -243,6 +304,10 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 // codePasswordChange marks the error for a user who signed in with a
 // temporary password; the app then asks for a new one.
 const codePasswordChange = "password_change_required"
+
+// codeSetupCode marks a setup from another machine without the right
+// setup code.
+const codeSetupCode = "setup_code"
 
 // codePasswordExpired marks a login with the right temporary password after
 // it expired.

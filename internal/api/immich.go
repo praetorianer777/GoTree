@@ -77,7 +77,7 @@ func (s *Server) immichRoutes(r chi.Router) {
 	// living people that GoTree does not hold.
 	r.Route("/persons/{id}/immich", func(r chi.Router) {
 		read := s.allow(need(store.ScopePersonsRead, store.ScopeMediaRead).withPrivate())
-		write := s.need(store.ScopePersonsWrite, store.ScopeMediaRead)
+		write := s.allow(need(store.ScopePersonsWrite, store.ScopeMediaRead).withPrivate())
 		r.With(read).Get("/", s.getPersonImmich)
 		r.With(write).Put("/", s.linkPersonImmich)
 		r.With(write).Delete("/", s.unlinkPersonImmich)
@@ -149,6 +149,14 @@ func canManageImmich(r *http.Request) bool {
 	return sess.TreeRole == store.RoleOwner || (sess.TokenID == 0 && sess.User.Role == store.UserRoleAdmin)
 }
 
+// canChangeImmichURL: instance admins only. The server sends requests to
+// whatever address is set and reports how they went, which would let an
+// owner map hosts and ports on the server's network.
+func canChangeImmichURL(r *http.Request) bool {
+	sess := sessionFrom(r.Context())
+	return sess.TokenID == 0 && sess.User.Role == store.UserRoleAdmin
+}
+
 func (s *Server) immichClient(ctx context.Context, a store.Actor) (immich.Client, error) {
 	cfg, err := s.Store.ImmichConfig(ctx, a)
 	if errors.Is(err, store.ErrNotFound) {
@@ -207,9 +215,18 @@ func (st *immichState) wasSeen(tree int64, id string) bool {
 
 func (st *immichState) forget(tree int64) {
 	st.mu.Lock()
-	defer st.mu.Unlock()
 	delete(st.people, tree)
 	delete(st.clients, tree)
+	st.mu.Unlock()
+	st.forgetSeen(tree)
+}
+
+// forgetSeen drops what the tree was allowed to see. Call it whenever a
+// link to an Immich person goes away, or the photos listed for that person
+// would stay viewable for up to seenTTL.
+func (st *immichState) forgetSeen(tree int64) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
 	for k := range st.seen {
 		if k.tree == tree {
 			delete(st.seen, k)
@@ -218,18 +235,21 @@ func (st *immichState) forget(tree int64) {
 }
 
 type immichSettingsView struct {
-	Configured bool   `json:"configured"`
-	CanManage  bool   `json:"canManage"`
-	URL        string `json:"url,omitempty"`
-	KeyHint    string `json:"keyHint,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
+	Configured bool `json:"configured"`
+	CanManage  bool `json:"canManage"`
+	// CanChangeURL is false for owners who are not administrators: they
+	// may replace the key or remove the settings, but not the address.
+	CanChangeURL bool   `json:"canChangeUrl"`
+	URL          string `json:"url,omitempty"`
+	KeyHint      string `json:"keyHint,omitempty"`
+	UpdatedAt    string `json:"updatedAt,omitempty"`
 	// Permissions the key needs, and the one that only adds the version.
 	Permissions        []string `json:"permissions"`
 	OptionalPermission string   `json:"optionalPermission"`
 }
 
 func (s *Server) immichSettingsView(r *http.Request) (immichSettingsView, error) {
-	v := immichSettingsView{CanManage: canManageImmich(r), Permissions: immich.Permissions, OptionalPermission: immich.OptionalPermission}
+	v := immichSettingsView{CanManage: canManageImmich(r), CanChangeURL: canChangeImmichURL(r), Permissions: immich.Permissions, OptionalPermission: immich.OptionalPermission}
 	cfg, err := s.Store.ImmichConfig(r.Context(), actorFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		return v, nil
@@ -271,6 +291,17 @@ func (s *Server) putImmichSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := actorFrom(r)
+	if !canChangeImmichURL(r) {
+		cfg, err := s.Store.ImmichConfig(r.Context(), a)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStoreError(w, s.Log, err)
+			return
+		}
+		if err != nil || cfg.URL != url {
+			writeJSON(w, http.StatusForbidden, errorBody{Error: "only an administrator can change the Immich address", Fields: map[string]string{"url": "only an administrator can change the address"}})
+			return
+		}
+	}
 	if _, err := s.Store.SetImmichConfig(r.Context(), a, url, in.APIKey); err != nil {
 		writeStoreError(w, s.Log, err)
 		return
@@ -463,12 +494,17 @@ func (s *Server) linkPersonImmich(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
+	// Linking replaces an earlier link of the person.
+	s.state().forgetSeen(a.TreeID)
 	s.respond(w, http.StatusOK, l, err)
 }
 
 func (s *Server) unlinkPersonImmich(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r, "id"); ok {
-		s.noContent(w, s.Store.UnlinkImmich(r.Context(), actorFrom(r), id))
+		a := actorFrom(r)
+		err := s.Store.UnlinkImmich(r.Context(), a, id)
+		s.state().forgetSeen(a.TreeID)
+		s.noContent(w, err)
 	}
 }
 

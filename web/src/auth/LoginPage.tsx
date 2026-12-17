@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, login } from '../api/client'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
+import { clearUserData } from '../lib/queryClient'
 import { AuthCard } from './AuthCard'
 import { FormError } from './FormError'
 
@@ -15,7 +16,10 @@ export function LoginPage() {
 
   const mutation = useMutation({
     mutationFn: () => login(username, password),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['auth'] }),
+    onSuccess: () => {
+      clearUserData(queryClient)
+      return queryClient.invalidateQueries({ queryKey: ['auth'] })
+    },
   })
 
   let formError: string | null = null
